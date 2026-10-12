@@ -1,0 +1,17 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: agent-service
+  group_by:
+    - alertname
+    - job
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 15m
+
+receivers:
+  - name: agent-service
+    webhook_configs:
+      - url: http://agent-service:8010/alerts/prometheus
+        send_resolved: false

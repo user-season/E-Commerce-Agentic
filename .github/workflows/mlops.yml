@@ -1,0 +1,53 @@
+name: MLOps lifecycle
+
+on:
+  pull_request:
+    paths: ["shared/**", "model_service/**", "mlops/**", "infra/**", "consumer/**", "database/**", "scripts/**", "tests/**", "requirements-ml.txt", "docker-compose*.yml", ".github/workflows/mlops.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_PROJECT_NAME: mlops-ci
+      MLFLOW_TRACKING_URI: http://127.0.0.1:5000
+      MLFLOW_TRACKING_USERNAME: trainer
+      MLFLOW_TRACKING_PASSWORD_FILE: .secrets/mlflow_trainer_password
+      SOURCE_REVISION: ${{ github.sha }}
+      MLOPS_INTEGRATION_TEST: "1"
+      BENTOML_DO_NOT_TRACK: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install pinned dependencies
+        run: python -m pip install -r mlops/requirements.txt -r requirements-dev.txt
+      - name: Unit and contract checks
+        run: python -m unittest discover -s tests -p test_mlops_unit.py -v
+      - name: Prepare isolated infrastructure
+        run: |
+          python scripts/init_mlops_secrets.py
+          docker compose -f docker-compose.mlops.yml config --quiet
+          docker compose -f docker-compose.mlops.yml up -d --build --wait --wait-timeout 180 mlflow
+          docker compose -f docker-compose.mlops.yml run --rm mlflow-init
+      - name: Train, log artifacts, register and package
+        run: python tests/mlops_integration.py
+      - name: Build and test serving with no network access
+        run: |
+          RELEASE_DIR="$(cat releases/integration-release.txt)"
+          docker build -t payment-risk:integration "$RELEASE_DIR"
+          python -c 'from pathlib import Path; from scripts.deploy_model import deploy; deploy(Path(Path("releases/integration-release.txt").read_text().strip()), "payment-risk:integration")'
+      - name: Dependency integrity
+        run: python -m pip check
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.mlops.yml logs --tail 100
+      - name: Remove only isolated CI resources
+        if: always()
+        run: docker compose -f docker-compose.mlops.yml down -v --remove-orphans
