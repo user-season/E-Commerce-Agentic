@@ -1,4 +1,0 @@
--r ../model_service/requirements.txt
-mlflow[auth]==3.10.1
-psycopg2-binary==2.9.10
-boto3==1.40.18
