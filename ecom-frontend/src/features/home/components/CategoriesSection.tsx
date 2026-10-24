@@ -1,0 +1,5 @@
+import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router';
+import { categories } from '../../../data/store';
+import {useMarketplace} from '../../../app/providers/MarketplaceProvider';
+export function CategoriesSection(){const m=useMarketplace();const entries=m.categories.map((name,index)=>({id:name,name,image:categories.find(c=>c.name===name)?.image??categories[index%categories.length].image}));return <section className="section container" id="categories"><div className="section-heading"><div><span className="eyebrow">DANH MỤC NỔI BẬT</span><h2>Mua sắm theo danh mục</h2><p>Khám phá những món đồ phù hợp với bạn.</p></div><Link className="section-more" to="/products">Tất cả sản phẩm <ArrowRight size={16}/></Link></div><div className="category-grid">{entries.map(cat=><Link className="category-card" to={`/products?category=${encodeURIComponent(cat.name)}`} key={cat.id}><div className="category-image"><img src={cat.image} alt={cat.name} loading="lazy"/></div><h3>{cat.name}</h3><span>{m.publicProducts.filter(p=>p.category===cat.name).length} sản phẩm demo</span><div className="cat-arrow"><ArrowRight size={16}/></div></Link>)}</div></section>}

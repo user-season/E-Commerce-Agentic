@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: ecommerce-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ecommerce_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mysecretpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-ecommerce_db}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+
+    ports:
+      - "${POSTGRES_PORT:-5432}:${POSTGRES_PORT:-5432}"
+    volumes:
+      - ecommerce_data:/var/lib/postgresql/data
+      - ./ecom-backend/init-db:/docker-entrypoint-initdb.d
+
+volumes:
+  ecommerce_data:

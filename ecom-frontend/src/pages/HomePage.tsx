@@ -1,0 +1,9 @@
+import {useMarketplace} from '../app/providers/MarketplaceProvider';
+import { HeroSection } from '../features/home/components/HeroSection';
+import { BenefitsSection } from '../features/home/components/BenefitsSection';
+import { CategoriesSection } from '../features/home/components/CategoriesSection';
+import { FlashSaleSection } from '../features/home/components/FlashSaleSection';
+import { FeaturedSection } from '../features/home/components/FeaturedSection';
+import { EditorialSection } from '../features/home/components/EditorialSection';
+import { NewsletterSection } from '../features/home/components/NewsletterSection';
+export default function HomePage(){const {platformNotice}=useMarketplace();return <main>{platformNotice&&<div className="platform-message">✦ {platformNotice}</div>}<HeroSection/><BenefitsSection/><CategoriesSection/><FlashSaleSection/><FeaturedSection/><EditorialSection/><NewsletterSection/></main>}
