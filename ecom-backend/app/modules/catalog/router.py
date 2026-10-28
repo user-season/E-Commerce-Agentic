@@ -1,0 +1,147 @@
+from uuid import UUID
+from fastapi import APIRouter, Query
+from sqlalchemy import select
+from app.api.deps import DB, CurrentUser, AdminUser, ensure_shop_access
+from app.core.errors import conflict, not_found
+from app.modules.catalog import schemas, service, repository
+from app.modules.catalog.models import Brand, Category, Product, ProductVariant, ProductImage
+from app.modules.sellers.models import Shop
+
+router = APIRouter(tags=["Catalog"])
+
+
+@router.get("/categories", response_model=list[schemas.CategoryRead])
+def list_categories(db: DB):
+    return db.scalars(select(Category).where(Category.is_active.is_(True))).all()
+
+
+@router.post("/admin/categories", response_model=schemas.CategoryRead, status_code=201)
+def create_category(payload: schemas.CategoryCreate, db: DB, admin: AdminUser):
+    if db.scalar(select(Category.id).where(Category.slug == payload.slug)):
+        raise conflict("Category slug exists")
+    if payload.parent_id and not db.get(Category, payload.parent_id):
+        raise not_found("Parent category")
+    item = Category(**payload.model_dump())
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.get("/brands", response_model=list[schemas.BrandRead])
+def list_brands(db: DB):
+    return db.scalars(select(Brand)).all()
+
+
+@router.post("/admin/brands", response_model=schemas.BrandRead, status_code=201)
+def create_brand(payload: schemas.BrandCreate, db: DB, admin: AdminUser):
+    if db.scalar(select(Brand.id).where(Brand.slug == payload.slug)):
+        raise conflict("Brand slug exists")
+    item = Brand(**payload.model_dump())
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.get("/products", response_model=list[schemas.PublicProductRead])
+def list_products(db: DB, category_id: UUID | None = None, search: str | None = Query(default=None, max_length=100), page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100)):
+    return repository.public_products(db, category_id, search, page, page_size)
+
+
+@router.get("/products/{product_id}", response_model=schemas.PublicProductDetail)
+def detail(product_id: UUID, db: DB):
+    product = db.get(Product, product_id)
+    if not product or product.status != "approved":
+        raise not_found("Product")
+    shop = db.get(Shop, product.shop_id)
+    if not shop or shop.status != "active" or shop.is_on_vacation:
+        raise not_found("Product")
+    variants = db.scalars(select(ProductVariant).where(
+        ProductVariant.product_id == product.id, ProductVariant.is_active.is_(True)
+    )).all()
+    if not variants:
+        raise not_found("Product")
+    images = db.scalars(select(ProductImage).where(ProductImage.product_id == product.id)
+                        .order_by(ProductImage.sort_order)).all()
+    return schemas.PublicProductDetail(
+        id=product.id, shop_id=shop.id, shop_name=shop.name,
+        name=product.name, slug=product.slug, category_id=product.category_id,
+        min_price=min(variant.price for variant in variants),
+        thumbnail_url=images[0].url if images else None,
+        description=product.description,
+        variants=[schemas.VariantRead.model_validate(variant) for variant in variants],
+        images=[schemas.ImageRead.model_validate(image) for image in images],
+    )
+
+
+@router.get("/products/{product_id}/variants", response_model=list[schemas.VariantRead])
+def public_variants(product_id: UUID, db: DB):
+    product = detail(product_id, db)
+    return db.scalars(select(ProductVariant).where(ProductVariant.product_id == product.id, ProductVariant.is_active.is_(True))).all()
+
+
+@router.post("/seller/products", response_model=schemas.ProductRead, status_code=201)
+def create_product(payload: schemas.ProductCreate, db: DB, user: CurrentUser):
+    return service.create_product(db, user, payload)
+
+
+@router.get("/seller/shops/{shop_id}/products", response_model=list[schemas.ProductRead])
+def seller_products(shop_id: UUID, db: DB, user: CurrentUser):
+    ensure_shop_access(db, user, shop_id)
+    return db.scalars(select(Product).where(Product.shop_id == shop_id)).all()
+
+
+@router.patch("/seller/products/{product_id}", response_model=schemas.ProductRead)
+def edit_product(product_id: UUID, payload: schemas.ProductUpdate, db: DB, user: CurrentUser):
+    product = db.get(Product, product_id)
+    if not product:
+        raise not_found("Product")
+    ensure_shop_access(db, user, product.shop_id)
+    if product.status not in ("draft", "rejected"):
+        raise conflict("Product is locked during/after moderation")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(product, key, value)
+    db.commit()
+    db.refresh(product)
+    return product
+
+
+@router.post("/seller/products/{product_id}/variants", response_model=schemas.VariantRead, status_code=201)
+def add_variant(product_id: UUID, payload: schemas.VariantCreate, db: DB, user: CurrentUser):
+    return service.add_variant(db, user, product_id, payload)
+
+
+@router.post("/seller/products/{product_id}/submit", response_model=schemas.ProductRead)
+def submit_product(product_id: UUID, db: DB, user: CurrentUser):
+    return service.submit_product(db, user, product_id)
+
+
+@router.get("/admin/products/pending", response_model=list[schemas.ProductRead])
+def pending_products(db: DB, admin: AdminUser):
+    return db.scalars(select(Product).where(Product.status == "pending")).all()
+
+
+@router.post("/admin/products/{product_id}/moderate", response_model=schemas.ProductRead)
+def moderate_product(product_id: UUID, payload: schemas.ProductModerate, db: DB, admin: AdminUser):
+    return service.moderate(db, admin, product_id, payload.decision, payload.reason)
+
+
+@router.post("/seller/products/{product_id}/images", response_model=schemas.ImageRead, status_code=201)
+def add_product_image(product_id: UUID, payload: schemas.ImageCreate, db: DB, user: CurrentUser):
+    product = db.get(Product, product_id)
+    if not product:
+        raise not_found("Product")
+    ensure_shop_access(db, user, product.shop_id)
+    if product.status not in ("draft", "rejected"):
+        raise conflict("Images are locked during/after moderation")
+    if payload.variant_id:
+        variant = db.get(ProductVariant, payload.variant_id)
+        if not variant or variant.product_id != product_id:
+            raise not_found("Variant")
+    image = ProductImage(product_id=product_id, variant_id=payload.variant_id,
+                         url=str(payload.url), sort_order=payload.sort_order)
+    db.add(image)
+    db.commit()
+    db.refresh(image)
+    return image

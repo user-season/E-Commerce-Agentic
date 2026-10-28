@@ -1,0 +1,99 @@
+from decimal import Decimal
+from uuid import UUID
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+
+
+class CategoryCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=150)
+    slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    parent_id: UUID | None = None
+
+
+class CategoryRead(CategoryCreate):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    is_active: bool
+
+
+class BrandCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=150)
+    slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+class BrandRead(BrandCreate):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+
+
+class ProductCreate(BaseModel):
+    shop_id: UUID
+    category_id: UUID
+    brand_id: UUID | None = None
+    name: str = Field(min_length=3, max_length=255)
+    slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=300)
+    description: str | None = None
+
+
+class ProductUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=3, max_length=255)
+    description: str | None = None
+
+
+class ProductRead(ProductCreate):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    status: str
+
+
+class VariantCreate(BaseModel):
+    sku: str = Field(min_length=1, max_length=100)
+    price: Decimal = Field(ge=0, max_digits=18, decimal_places=2)
+    attributes: dict[str, str] = Field(default_factory=dict)
+    stock: int = Field(default=0, ge=0)
+
+
+class VariantRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    product_id: UUID
+    sku: str
+    price: Decimal
+    attributes: dict
+    is_active: bool
+
+
+class ProductModerate(BaseModel):
+    decision: str = Field(pattern="^(approved|rejected)$")
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+class ImageCreate(BaseModel):
+    url: HttpUrl
+    variant_id: UUID | None = None
+    sort_order: int = Field(default=0, ge=0)
+
+
+class ImageRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    product_id: UUID
+    variant_id: UUID | None
+    url: str
+    sort_order: int
+
+
+class PublicProductRead(BaseModel):
+    id: UUID
+    shop_id: UUID
+    shop_name: str
+    name: str
+    slug: str
+    category_id: UUID
+    min_price: Decimal
+    thumbnail_url: str | None
+
+
+class PublicProductDetail(PublicProductRead):
+    description: str | None
+    variants: list[VariantRead]
+    images: list[ImageRead]

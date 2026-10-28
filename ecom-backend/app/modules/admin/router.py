@@ -1,0 +1,89 @@
+from uuid import UUID
+from fastapi import APIRouter
+from sqlalchemy import func, select
+from app.api.deps import DB, AdminUser
+from app.core.errors import not_found
+from app.modules.users.user_models import User
+from app.modules.catalog.models import Product
+from app.modules.sellers.models import Shop
+from app.modules.orders.models import Order
+from app.modules.admin.models import AuditLog
+from app.modules.admin.schemas import AccountStatusUpdate, ShopStatusUpdate
+from app.modules.admin.service import audit
+from app.core.errors import conflict
+
+router = APIRouter(prefix="/admin", tags=["Administration"])
+
+
+@router.get("/dashboard")
+def dashboard(db: DB, admin: AdminUser):
+    return {
+        "users": db.scalar(select(func.count()).select_from(User)),
+        "shops": db.scalar(select(func.count()).select_from(Shop)),
+        "products": db.scalar(select(func.count()).select_from(Product)),
+        "orders": db.scalar(select(func.count()).select_from(Order)),
+        "pending_products": db.scalar(select(func.count()).select_from(Product).where(Product.status == "pending")),
+    }
+
+
+@router.get("/users")
+def list_users(db: DB, admin: AdminUser, page: int = 1, page_size: int = 30):
+    from fastapi import HTTPException
+    if page < 1 or not 1 <= page_size <= 100:
+        raise HTTPException(status_code=422, detail="Invalid pagination")
+    rows = db.scalars(select(User).order_by(User.created_at.desc())
+                      .offset((page - 1) * page_size).limit(page_size)).all()
+    # Intentionally exclude password hashes and security-related fields.
+    return [{"id": str(user.id), "email": user.email, "full_name": user.full_name,
+             "status": user.status} for user in rows]
+
+
+@router.patch("/users/{user_id}/status")
+def update_user_status(user_id: UUID, payload: AccountStatusUpdate, db: DB, admin: AdminUser):
+    if user_id == admin.id and payload.status != "active":
+        raise conflict("You cannot suspend your own account")
+    user = db.get(User, user_id)
+    if not user:
+        raise not_found("User")
+    before = user.status
+    user.status = payload.status
+    audit(db, admin, "user.status_changed", "user", user.id,
+          {"before": before, "after": user.status, "reason": payload.reason})
+    db.commit()
+    return {"user_id": str(user.id), "status": user.status}
+
+
+@router.get("/shops")
+def list_all_shops(db: DB, admin: AdminUser, page: int = 1, page_size: int = 30):
+    from fastapi import HTTPException
+    if page < 1 or not 1 <= page_size <= 100:
+        raise HTTPException(status_code=422, detail="Invalid pagination")
+    shops = db.scalars(select(Shop).order_by(Shop.created_at.desc())
+                       .offset((page - 1) * page_size).limit(page_size)).all()
+    return [{"id": str(shop.id), "name": shop.name, "slug": shop.slug,
+             "status": shop.status, "owner_id": str(shop.owner_id)} for shop in shops]
+
+
+@router.patch("/shops/{shop_id}/status")
+def update_shop_status(shop_id: UUID, payload: ShopStatusUpdate, db: DB, admin: AdminUser):
+    shop = db.get(Shop, shop_id)
+    if not shop:
+        raise not_found("Shop")
+    before = shop.status
+    shop.status = payload.status
+    audit(db, admin, "shop.status_changed", "shop", shop.id,
+          {"before": before, "after": shop.status, "reason": payload.reason})
+    db.commit()
+    return {"shop_id": str(shop.id), "status": shop.status}
+
+
+@router.get("/audit-logs")
+def audit_logs(db: DB, admin: AdminUser, page: int = 1, page_size: int = 30):
+    from fastapi import HTTPException
+    if page < 1 or not 1 <= page_size <= 100:
+        raise HTTPException(status_code=422, detail="Invalid pagination")
+    logs = db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+                      .offset((page - 1) * page_size).limit(page_size)).all()
+    return [{"id": str(log.id), "action": log.action, "entity_type": log.entity_type,
+             "entity_id": str(log.entity_id), "detail": log.detail,
+             "created_at": log.created_at} for log in logs]

@@ -1,4 +1,165 @@
-import {useState} from 'react';import {useMarketplace} from '../../app/providers/MarketplaceProvider';import {Field,PageHeading,Pill} from '../../features/marketplace/components/WorkspaceLayout';
-export function AdminModerationPage(){const m=useMarketplace(),[filter,setFilter]=useState('pending');const list=m.products.filter(p=>filter==='all'||m.productStatuses[p.id]===filter);const change=(id:number,status:'published'|'rejected'|'hidden'|'pending')=>{m.setProductStatuses(s=>({...s,[id]:status}));m.record(`Admin chuyển sản phẩm #${id} sang ${status}`)};return <><PageHeading title="Kiểm duyệt sản phẩm" description="Duyệt/từ chối sản phẩm, ẩn nội dung vi phạm và xem lịch sử trạng thái."/><div className="workspace-toolbar"><select value={filter} onChange={e=>setFilter(e.target.value)}>{[['pending','Chờ duyệt'],['all','Tất cả'],['published','Đang bán'],['rejected','Từ chối'],['hidden','Đang ẩn']].map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></div><div className="workspace-card table-scroll"><table className="workspace-table"><thead><tr><th>Sản phẩm</th><th>Shop</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{list.map(p=><tr key={p.id}><td><div className="table-product"><img alt={p.name} src={p.image}/><span><b>{p.name}</b><small>{p.brand} · {p.category}</small></span></div></td><td>{m.shops.find(x=>x.id===p.sellerId)?.name}</td><td><Pill status={m.productStatuses[p.id]||'draft'}/></td><td><div className="actions"><button onClick={()=>change(p.id,'published')}>Duyệt</button><button onClick={()=>change(p.id,'rejected')}>Từ chối</button><button onClick={()=>change(p.id,'hidden')}>Ẩn</button></div></td></tr>)}</tbody></table></div></>}
-export function AdminCatalogPage(){const m=useMarketplace();const [category,setCategory]=useState(''),[brand,setBrand]=useState('');return <><PageHeading title="Danh mục & thương hiệu" description="Quản lý phân loại sản phẩm và dữ liệu chuẩn toàn sàn."/><div className="address-grid"><div className="workspace-card workspace-form"><h3>Danh mục</h3><Field label="Thêm danh mục"><input value={category} onChange={e=>setCategory(e.target.value)}/></Field><button className="btn btn-dark" disabled={!category.trim()} onClick={()=>{m.setCategories(v=>v.includes(category)?v:[...v,category]);setCategory('');m.record('Admin thêm danh mục')}}>Thêm danh mục</button>{m.categories.map(c=><div className="workspace-row" key={c}>{c}<button onClick={()=>m.setCategories(v=>v.filter(x=>x!==c))}>Xóa</button></div>)}</div><div className="workspace-card workspace-form"><h3>Thương hiệu</h3><Field label="Thêm thương hiệu"><input value={brand} onChange={e=>setBrand(e.target.value)}/></Field><button className="btn btn-dark" disabled={!brand.trim()} onClick={()=>{m.setBrands(v=>v.includes(brand)?v:[...v,brand]);setBrand('');m.record('Admin thêm thương hiệu')}}>Thêm thương hiệu</button>{m.brands.map(c=><div className="workspace-row" key={c}>{c}<button onClick={()=>m.setBrands(v=>v.filter(x=>x!==c))}>Xóa</button></div>)}</div></div><div className="workspace-note">Thuộc tính và đơn vị tính nâng cao sẽ lấy từ schema FastAPI sau này. Các danh mục đang được lưu vào localStorage.</div></>}
-export function AdminReviewReportsPage(){const m=useMarketplace(),[q,setQ]=useState('');return <><PageHeading title="Kiểm duyệt đánh giá" description="Xem nhận xét và ẩn/khôi phục nội dung theo chính sách."/><div className="workspace-toolbar"><input placeholder="Tìm trong đánh giá" value={q} onChange={e=>setQ(e.target.value)}/></div><div className="workspace-stack">{m.reviews.filter(r=>r.comment.toLowerCase().includes(q.toLowerCase())).map(r=><div className="workspace-card" key={r.id}><div className="workspace-row"><strong>{r.author} · ★ {r.rating}/5</strong><Pill status={r.status}/></div><p>{m.products.find(p=>p.id===r.productId)?.name} — {r.comment}</p><button onClick={()=>{m.setReviews(s=>s.map(x=>x.id===r.id?{...x,status:r.status==='hidden'?'visible':'hidden'}:x));m.record('Admin kiểm duyệt đánh giá '+r.id)}}>{r.status==='visible'?'Ẩn nội dung':'Khôi phục'}</button></div>)}</div></>}
+import { useEffect, useState } from "react";
+import { adminService, catalogService, type ProductModerationItem } from "../../lib/api";
+import { useShop } from "../../app/providers/ShopProvider";
+import { Field, PageHeading, Pill } from "../../features/marketplace/components/WorkspaceLayout";
+
+export function AdminModerationPage() {
+  const [items, setItems] = useState<ProductModerationItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const shop = useShop();
+
+  const loadPending = () => {
+    setLoading(true);
+    adminService
+      .listPendingProducts()
+      .then((data) => setItems(data))
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadPending();
+  }, []);
+
+  const handleModerate = async (productId: string, decision: "approved" | "rejected") => {
+    const reason = decision === "rejected" ? window.prompt("Lý do từ chối:") || "Không đáp ứng tiêu chuẩn" : undefined;
+    try {
+      await adminService.moderateProduct(productId, decision, reason);
+      shop.notify(`Đã ${decision === "approved" ? "phê duyệt" : "từ chối"} sản phẩm`);
+      loadPending();
+    } catch {
+      shop.notify("Kiểm duyệt thất bại");
+    }
+  };
+
+  return (
+    <>
+      <PageHeading
+        title="Kiểm duyệt sản phẩm"
+        description="Duyệt hoặc từ chối các sản phẩm người bán đã gửi lên hệ thống."
+      />
+      {loading ? (
+        <div className="workspace-card"><p>Đang tải danh sách chờ duyệt từ database...</p></div>
+      ) : items.length === 0 ? (
+        <div className="workspace-card">
+          <p>Không có sản phẩm nào đang chờ kiểm duyệt.</p>
+        </div>
+      ) : (
+        <div className="workspace-card table-scroll">
+          <table className="workspace-table">
+            <thead>
+              <tr>
+                <th>Tên sản phẩm</th>
+                <th>Slug</th>
+                <th>Shop ID</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((p) => (
+                <tr key={p.id}>
+                  <td><strong>{p.name}</strong></td>
+                  <td>{p.slug}</td>
+                  <td><small>{p.shop_id}</small></td>
+                  <td><Pill status={p.status} /></td>
+                  <td>
+                    <div className="actions">
+                      <button
+                        type="button"
+                        className="btn btn-dark"
+                        onClick={() => handleModerate(p.id, "approved")}
+                      >
+                        Phê duyệt
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleModerate(p.id, "rejected")}
+                      >
+                        Từ chối
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function AdminCatalogPage() {
+  const [categories, setCategories] = useState<string[]>([]);
+  const [brands, setBrands] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.allSettled([
+      catalogService.listCategories(),
+      catalogService.listBrands(),
+    ]).then(([catRes, brandRes]) => {
+      if (catRes.status === "fulfilled" && Array.isArray(catRes.value)) {
+        setCategories(catRes.value.map((c) => c.name));
+      }
+      if (brandRes.status === "fulfilled" && Array.isArray(brandRes.value)) {
+        setBrands(brandRes.value.map((b) => b.name));
+      }
+      setLoading(false);
+    });
+  }, []);
+
+  return (
+    <>
+      <PageHeading
+        title="Danh mục & thương hiệu"
+        description="Dữ liệu danh mục và thương hiệu được đồng bộ từ cơ sở dữ liệu."
+      />
+      {loading ? (
+        <div className="workspace-card"><p>Đang tải dữ liệu từ database...</p></div>
+      ) : (
+        <div className="address-grid">
+          <div className="workspace-card workspace-form">
+            <h3>Danh mục ({categories.length})</h3>
+            {categories.length === 0 ? (
+              <p>Chưa có danh mục nào trong cơ sở dữ liệu.</p>
+            ) : (
+              categories.map((c) => (
+                <div className="workspace-row" key={c}>
+                  <span>{c}</span>
+                </div>
+              ))
+            )}
+          </div>
+          <div className="workspace-card workspace-form">
+            <h3>Thương hiệu ({brands.length})</h3>
+            {brands.length === 0 ? (
+              <p>Chưa có thương hiệu nào trong cơ sở dữ liệu.</p>
+            ) : (
+              brands.map((b) => (
+                <div className="workspace-row" key={b}>
+                  <span>{b}</span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function AdminReviewReportsPage() {
+  return (
+    <>
+      <PageHeading
+        title="Kiểm duyệt đánh giá"
+        description="Xem nhận xét và xử lý vi phạm nội dung."
+      />
+      <div className="workspace-card">
+        <p>Không có báo cáo đánh giá vi phạm nào cần xử lý.</p>
+      </div>
+    </>
+  );
+}

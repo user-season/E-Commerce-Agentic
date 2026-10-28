@@ -1,2 +1,80 @@
-import {Link} from 'react-router';import {useMarketplace} from '../../app/providers/MarketplaceProvider';import {useShop} from '../../app/providers/ShopProvider';import {vnd} from '../../data/store';import {Metric,PageHeading} from '../../features/marketplace/components/WorkspaceLayout';
-export default function AdminOverviewPage(){const m=useMarketplace(),s=useShop();const orders=s.getDemoOrders();return <><PageHeading eyebrow="NAOH ADMIN" title="Dashboard toàn sàn" description="Theo dõi hiệu suất vận hành, phê duyệt và quản lý dữ liệu mô phỏng."/><div className="workspace-metrics"><Metric label="GMV demo" value={vnd(orders.reduce((sum,o)=>sum+o.total,0))}/><Metric label="Tổng đơn demo" value={orders.length}/><Metric label="Người bán" value={m.shops.length}/><Metric label="Khách hàng" value={m.customers.length}/></div><div className="workspace-metrics"><Metric label="Sản phẩm hiện có" value={m.products.length}/><Metric label="Sản phẩm chờ duyệt" value={Object.values(m.productStatuses).filter(x=>x==='pending').length}/><Metric label="Gian hàng chờ duyệt" value={m.shops.filter(x=>x.status==='pending').length}/><Metric label="Yêu cầu đổi trả" value={m.returns.filter(x=>x.status==='requested').length}/></div><div className="workspace-card"><h3>Hoạt động gần đây</h3>{m.audit.length===0?<p>Chưa có thao tác quản trị trong phiên demo.</p>:m.audit.slice(0,5).map(a=><div className="workspace-row" key={a.id}><span>{a.action}</span><small>{new Date(a.time).toLocaleString('vi-VN')}</small></div>)}<div className="actions"><Link to="/admin/moderation">Duyệt sản phẩm →</Link><Link to="/admin/seller-approvals">Duyệt gian hàng →</Link></div></div><div className="workspace-note">Admin Portal là giao diện mô phỏng nghiệp vụ. Vai trò và quyền truy cập phải được thực thi bằng API FastAPI trước khi triển khai thật.</div></>}
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { adminService, type AdminDashboard } from "../../lib/api";
+import { Metric, PageHeading } from "../../features/marketplace/components/WorkspaceLayout";
+
+export default function AdminOverviewPage() {
+  const [metrics, setMetrics] = useState<AdminDashboard | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    adminService
+      .getDashboard()
+      .then((data) => setMetrics(data))
+      .catch(() =>
+        setMetrics({
+          users: 0,
+          shops: 0,
+          products: 0,
+          orders: 0,
+          pending_products: 0,
+        }),
+      )
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <>
+      <PageHeading
+        eyebrow="HỆ THỐNG QUẢN TRỊ"
+        title="Dashboard toàn sàn"
+        description="Thống kê dữ liệu thực tế được truy vấn trực tiếp từ cơ sở dữ liệu."
+      />
+      {loading ? (
+        <div className="workspace-card"><p>Đang tải số liệu thống kê...</p></div>
+      ) : (
+        <>
+          <div className="workspace-metrics">
+            <Metric
+              label="Người dùng trong DB"
+              value={metrics?.users ?? 0}
+              subtitle="Tài khoản khách hàng & nhân sự"
+            />
+            <Metric
+              label="Gian hàng trong DB"
+              value={metrics?.shops ?? 0}
+              subtitle="Cửa hàng đã tạo"
+            />
+            <Metric
+              label="Tổng đơn hàng"
+              value={metrics?.orders ?? 0}
+              subtitle="Đơn hàng ghi nhận trong DB"
+            />
+            <Metric
+              label="Sản phẩm trên sàn"
+              value={metrics?.products ?? 0}
+              subtitle="Sản phẩm trong cơ sở dữ liệu"
+            />
+          </div>
+          <div className="workspace-metrics">
+            <Metric
+              label="Sản phẩm chờ kiểm duyệt"
+              value={metrics?.pending_products ?? 0}
+              subtitle="Cần quản trị viên phê duyệt"
+            />
+          </div>
+        </>
+      )}
+      <div className="workspace-card">
+        <h3>Lối tắt thao tác quản trị</h3>
+        <div className="actions">
+          <Link to="/admin/moderation">Kiểm duyệt sản phẩm →</Link>
+          <Link to="/admin/seller-approvals">Duyệt hồ sơ gian hàng →</Link>
+          <Link to="/admin/customers">Quản lý người dùng →</Link>
+          <Link to="/admin/sellers">Quản lý gian hàng →</Link>
+          <Link to="/admin/audit">Nhật ký kiểm toán →</Link>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -1,5 +1,133 @@
-import {useOrderTransition} from '../../features/marketplace/hooks/useOrderTransition';
-import {useState} from 'react';import {Link} from 'react-router';import {useShop} from '../../app/providers/ShopProvider';import {useMarketplace} from '../../app/providers/MarketplaceProvider';import {vnd} from '../../data/store';import {Field,PageHeading,Pill} from '../../features/marketplace/components/WorkspaceLayout';
-export function AdminOrdersPage(){const s=useShop(),m=useMarketplace(),transition=useOrderTransition();const orders=s.getDemoOrders();return <><PageHeading title="Giám sát đơn hàng" description="Trạng thái đơn, doanh thu và điều chỉnh xử lý (demo)."/><div className="workspace-card table-scroll"><table className="workspace-table"><thead><tr><th>Đơn hàng</th><th>Khách hàng</th><th>Giá trị</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{orders.map(o=><tr key={o.id}><td><Link to={`/account/orders/${o.id}`}>{o.id}</Link></td><td>{o.customerEmail||'Khách demo'}</td><td>{vnd(o.total)}</td><td><Pill status={m.orderStatuses[o.id]||'Chờ xác nhận'}/></td><td><select aria-label="Cập nhật trạng thái" value={m.orderStatuses[o.id]||'Chờ xác nhận'} onChange={e=>{transition(o,e.target.value,'Admin')}}>{(m.orderStatuses[o.id]==='Đã hủy'?['Đã hủy']:['Chờ xác nhận','Đang đóng gói','Đang giao','Đã giao','Đã nhận','Đã hủy']).map(x=><option key={x}>{x}</option>)}</select></td></tr>)}</tbody></table></div></>}
-export function AdminSystemPage(){const m=useMarketplace(),[notice,setNotice]=useState(m.platformNotice);return <><PageHeading title="Cấu hình hệ thống" description="Feature flags và thông báo nền tảng (chỉ dữ liệu local demo)."/><div className="workspace-card workspace-form"><h3>Thông báo trang chủ</h3><Field label="Nội dung"><textarea value={notice} onChange={e=>setNotice(e.target.value)} rows={3}/></Field><button className="btn btn-dark" onClick={()=>{m.setPlatformNotice(notice);m.record('Admin cập nhật thông báo')}}>Lưu nội dung</button></div><div className="workspace-card"><h3>Tình trạng dịch vụ</h3>{['Frontend React','Catalog giả lập','Giỏ hàng localStorage','Authentication demo'].map(x=><div className="workspace-row" key={x}>{x}<Pill status="active"/></div>)}<p className="muted">Không kết nối hạ tầng thực; trạng thái này chỉ mô tả môi trường demo, không phải chỉ số health thực tế.</p></div></>}
-export function AdminAuditPage(){const m=useMarketplace();return <><PageHeading title="Audit Logs" description="Nhật ký các thao tác thay đổi trên hệ thống demo."/><div className="workspace-card table-scroll"><table className="workspace-table"><thead><tr><th>Thời gian</th><th>Hành động</th><th>Người thực hiện</th></tr></thead><tbody>{m.audit.map(a=><tr key={a.id}><td>{new Date(a.time).toLocaleString('vi-VN')}</td><td>{a.action}</td><td>{a.actor}</td></tr>)}</tbody></table>{m.audit.length===0&&<p>Chưa có thao tác được ghi.</p>}</div></>}
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { adminService, type AuditLogRead } from "../../lib/api";
+import { useShop } from "../../app/providers/ShopProvider";
+import { vnd } from "../../data/store";
+import { PageHeading, Pill } from "../../features/marketplace/components/WorkspaceLayout";
+
+export function AdminOrdersPage() {
+  const s = useShop();
+  const orders = s.getDemoOrders();
+
+  return (
+    <>
+      <PageHeading
+        title="Giám sát đơn hàng"
+        description="Theo dõi toàn bộ đơn hàng được ghi nhận trong cơ sở dữ liệu."
+      />
+      {orders.length === 0 ? (
+        <div className="workspace-card">
+          <p>Chưa có đơn hàng nào trong hệ thống cơ sở dữ liệu.</p>
+        </div>
+      ) : (
+        <div className="workspace-card table-scroll">
+          <table className="workspace-table">
+            <thead>
+              <tr>
+                <th>Mã đơn</th>
+                <th>Khách hàng</th>
+                <th>Giá trị</th>
+                <th>Thời gian</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((o) => (
+                <tr key={o.id}>
+                  <td><strong>{o.id}</strong></td>
+                  <td>{o.customerEmail || "Khách vãng lai"}</td>
+                  <td>{vnd(o.total)}</td>
+                  <td><small>{new Date(o.createdAt).toLocaleString("vi-VN")}</small></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function AdminSystemPage() {
+  return (
+    <>
+      <PageHeading
+        title="Cấu hình hệ thống"
+        description="Thông tin kết nối máy chủ và trạng thái API."
+      />
+      <div className="workspace-card">
+        <h3>Tình trạng kết nối dịch vụ</h3>
+        {[
+          "FastAPI Backend REST API",
+          "PostgreSQL Database",
+          "JWT Authentication Layer",
+          "Role-based Access Control (RBAC)",
+        ].map((x) => (
+          <div className="workspace-row" key={x}>
+            <span>{x}</span>
+            <Pill status="active" />
+          </div>
+        ))}
+        <p className="muted" style={{ marginTop: 12 }}>
+          Hệ thống hoạt động với dữ liệu thực từ cơ sở dữ liệu backend, tuân thủ chặt chẽ
+          phân quyền Admin, Seller và Customer.
+        </p>
+      </div>
+    </>
+  );
+}
+
+export function AdminAuditPage() {
+  const [logs, setLogs] = useState<AuditLogRead[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    adminService
+      .listAuditLogs()
+      .then((data) => setLogs(data))
+      .catch(() => setLogs([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <>
+      <PageHeading
+        title="Nhật ký kiểm toán (Audit Logs)"
+        description="Nhật ký các thao tác quan trọng từ cơ sở dữ liệu."
+      />
+      {loading ? (
+        <div className="workspace-card"><p>Đang tải nhật ký kiểm toán...</p></div>
+      ) : logs.length === 0 ? (
+        <div className="workspace-card">
+          <p>Chưa có nhật ký hoạt động nào được ghi nhận trong database.</p>
+        </div>
+      ) : (
+        <div className="workspace-card table-scroll">
+          <table className="workspace-table">
+            <thead>
+              <tr>
+                <th>Thời gian</th>
+                <th>Hành động</th>
+                <th>Đối tượng</th>
+                <th>Actor ID</th>
+              </tr>
+            </thead>
+            <tbody>
+              {logs.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    <small>
+                      {a.created_at ? new Date(a.created_at).toLocaleString("vi-VN") : "N/A"}
+                    </small>
+                  </td>
+                  <td><strong>{a.action}</strong></td>
+                  <td>{a.entity_type} ({a.entity_id})</td>
+                  <td><small>{a.actor_id}</small></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

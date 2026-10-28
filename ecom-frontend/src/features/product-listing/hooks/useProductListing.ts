@@ -12,7 +12,7 @@ const readNumber = (value: string | null): number | null => {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 };
 
-export function useProductListing(wishlistIds: number[] = []) {
+export function useProductListing(wishlistIds: (number | string)[] = []) {
   const [params, setParams] = useSearchParams();
   const {publicProducts:products}=useMarketplace();
   const filters: ProductFilters = useMemo(() => {
@@ -32,7 +32,13 @@ export function useProductListing(wishlistIds: number[] = []) {
     };
   }, [params]);
   const wishlistOnly = params.get('wishlist') === '1';
-  const filtered = useMemo(() => filterProducts(products, filters).filter(p=>!wishlistOnly||wishlistIds.includes(p.id)), [filters, wishlistOnly, wishlistIds]);
+  const filtered = useMemo(
+    () =>
+      filterProducts(products, filters).filter(
+        (p) => !wishlistOnly || wishlistIds.some((id) => String(id) === String(p.id)),
+      ),
+    [products, filters, wishlistOnly, wishlistIds],
+  );
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const page = Math.min(filters.page, totalPages);
   const visibleProducts = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);

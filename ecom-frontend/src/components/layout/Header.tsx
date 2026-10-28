@@ -17,6 +17,9 @@ type Props = {
   onWishlist: () => void;
   onAccount: () => void;
   accountName?: string;
+  isAdmin?: boolean;
+  isSeller?: boolean;
+  isCustomer?: boolean;
   onLogout?: () => void;
 };
 export function Header({
@@ -27,6 +30,9 @@ export function Header({
   onWishlist,
   onAccount,
   accountName,
+  isAdmin = false,
+  isSeller = false,
+  isCustomer = true,
   onLogout,
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -96,28 +102,48 @@ export function Header({
               {accountName && accountOpen && (
                 <div className="auth-header-dropdown">
                   <strong>Xin chào, {accountName}</strong>
-                  <span>Đang dùng tài khoản demo</span>
-                  <Link to="/account" onClick={() => setAccountOpen(false)}>
-                    Tài khoản của tôi
-                  </Link>
-                  <Link
-                    to="/account/orders"
-                    onClick={() => setAccountOpen(false)}
-                  >
-                    Đơn hàng
-                  </Link>
-                  <Link
-                    to="/account/addresses"
-                    onClick={() => setAccountOpen(false)}
-                  >
-                    Sổ địa chỉ
-                  </Link>
-                  <Link to="/seller" onClick={() => setAccountOpen(false)}>
-                    Seller Center
-                  </Link>
-                  <Link to="/admin" onClick={() => setAccountOpen(false)}>
-                    Admin demo
-                  </Link>
+                  <span>
+                    {isAdmin
+                      ? "Vai trò: Quản trị viên"
+                      : isSeller
+                      ? "Vai trò: Người bán"
+                      : "Vai trò: Khách hàng"}
+                  </span>
+                  {isAdmin && (
+                    <Link to="/admin" onClick={() => setAccountOpen(false)}>
+                      Trang Quản trị viên
+                    </Link>
+                  )}
+                  {isSeller && (
+                    <Link to="/seller" onClick={() => setAccountOpen(false)}>
+                      Seller Center
+                    </Link>
+                  )}
+                  {isCustomer && (
+                    <>
+                      <Link to="/account" onClick={() => setAccountOpen(false)}>
+                        Tài khoản của tôi
+                      </Link>
+                      <Link
+                        to="/account/orders"
+                        onClick={() => setAccountOpen(false)}
+                      >
+                        Đơn hàng
+                      </Link>
+                      <Link
+                        to="/account/addresses"
+                        onClick={() => setAccountOpen(false)}
+                      >
+                        Sổ địa chỉ
+                      </Link>
+                      <Link
+                        to="/seller/register"
+                        onClick={() => setAccountOpen(false)}
+                      >
+                        Đăng ký mở gian hàng
+                      </Link>
+                    </>
+                  )}
                   <button
                     onClick={() => {
                       setAccountOpen(false);
@@ -208,19 +234,21 @@ export function Header({
             {[
               ["Trang chủ", "/"],
               ["Tất cả sản phẩm", "/products"],
-              ["Âm thanh", "/products?category=Âm thanh"],
-              ["Đồng hồ", "/products?category=Đồng hồ"],
-              ["Laptop", "/products?category=Laptop"],
               ["Giỏ hàng", "/cart"],
-              ["Tài khoản", "/account"],
-              ["Kênh người bán", "/seller"],
-              ["Quản trị demo", "/admin"],
-              ...(!accountName
+              ...(isAdmin
+                ? [["Trang Quản trị", "/admin"]]
+                : isSeller
+                ? [["Kênh người bán", "/seller"]]
+                : isCustomer
                 ? [
+                    ["Tài khoản", "/account"],
+                    ["Đơn hàng", "/account/orders"],
+                    ["Đăng ký bán hàng", "/seller/register"],
+                  ]
+                : [
                     ["Đăng nhập", "/auth/login"],
                     ["Đăng ký", "/auth/register"],
-                  ]
-                : []),
+                  ]),
             ].map(([label, to]) => (
               <Link key={to} to={to} onClick={() => setMenuOpen(false)}>
                 {label}
@@ -236,7 +264,7 @@ export function Header({
                   onLogout?.();
                 }}
               >
-                Đăng xuất khỏi tài khoản demo
+                Đăng xuất
               </button>
             )}
           </aside>

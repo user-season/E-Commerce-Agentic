@@ -2,7 +2,10 @@ import { createBrowserRouter } from "react-router";
 import { StorefrontLayout } from "./layouts/StorefrontLayout";
 import { WorkspaceLayout } from "../features/marketplace/components/WorkspaceLayout";
 import { customerNav, sellerNav, adminNav } from "../data/navigation";
-import { RequireDemoAuth } from "./router/RequireDemoAuth";
+import { RequireCustomerAuth } from "./router/RequireCustomerAuth";
+import { RequireSellerAuth } from "./router/RequireSellerAuth";
+import { RequireAdminAuth } from "./router/RequireAdminAuth";
+import ForbiddenPage from "../pages/ForbiddenPage";
 import HomePage from "../pages/HomePage";
 import ProductListingPage from "../pages/ProductListingPage";
 import ProductDetailPage from "../pages/ProductDetailPage";
@@ -74,15 +77,38 @@ import {
   AdminAuditPage,
 } from "../pages/admin/AdminOperationsPages";
 const customerLayout = (
-  <RequireDemoAuth>
+  <RequireCustomerAuth>
     <WorkspaceLayout
       type="customer"
       title="Tài khoản của bạn"
       description="Theo dõi đơn hàng, ưu đãi và thông tin cá nhân."
       nav={customerNav}
     />
-  </RequireDemoAuth>
+  </RequireCustomerAuth>
 );
+
+const sellerLayout = (
+  <RequireSellerAuth>
+    <WorkspaceLayout
+      type="seller"
+      title="Seller Center"
+      description="Quản lý cửa hàng và sản phẩm từ cơ sở dữ liệu."
+      nav={sellerNav}
+    />
+  </RequireSellerAuth>
+);
+
+const adminLayout = (
+  <RequireAdminAuth>
+    <WorkspaceLayout
+      type="admin"
+      title="Administration"
+      description="Điều hành và kiểm duyệt toàn hệ thống NAOH."
+      nav={adminNav}
+    />
+  </RequireAdminAuth>
+);
+
 export const router = createBrowserRouter([
   {
     path: "/",
@@ -98,9 +124,9 @@ export const router = createBrowserRouter([
       {
         path: "checkout",
         element: (
-          <RequireDemoAuth>
+          <RequireCustomerAuth>
             <CheckoutPage />
-          </RequireDemoAuth>
+          </RequireCustomerAuth>
         ),
       },
       { path: "orders/:orderId/success", Component: OrderSuccessPage },
@@ -108,6 +134,7 @@ export const router = createBrowserRouter([
       { path: "auth/register", Component: RegisterPage },
       { path: "auth/forgot-password", Component: ForgotPasswordPage },
       { path: "auth/verify-email", Component: VerifyEmailPage },
+      { path: "forbidden", Component: ForbiddenPage },
       {
         path: "account",
         element: customerLayout,
@@ -132,14 +159,7 @@ export const router = createBrowserRouter([
       },
       {
         path: "seller",
-        element: (
-          <WorkspaceLayout
-            type="seller"
-            title="Seller Center"
-            description="Quản lý cửa hàng và sản phẩm – môi trường trình diễn."
-            nav={sellerNav}
-          />
-        ),
+        element: sellerLayout,
         children: [
           { index: true, Component: SellerOverviewPage },
           { path: "register", Component: SellerRegistrationPage },
@@ -157,14 +177,7 @@ export const router = createBrowserRouter([
       },
       {
         path: "admin",
-        element: (
-          <WorkspaceLayout
-            type="admin"
-            title="Administration"
-            description="Điều hành và kiểm duyệt toàn hệ thống NAOH – bản demo."
-            nav={adminNav}
-          />
-        ),
+        element: adminLayout,
         children: [
           { index: true, Component: AdminOverviewPage },
           { path: "customers", Component: AdminCustomersPage },

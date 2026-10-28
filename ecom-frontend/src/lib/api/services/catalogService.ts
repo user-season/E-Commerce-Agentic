@@ -1,0 +1,98 @@
+/**
+ * Catalog service – sản phẩm, danh mục, thương hiệu.
+ * Tương ứng backend:
+ *   GET /products, GET /products/:id
+ *   GET /categories, GET /brands
+ */
+import { apiGet } from "../client";
+
+// ─── Types khớp với backend schemas ─────────────────────────────────────────
+
+export interface CategoryRead {
+  id: string;
+  name: string;
+  slug: string;
+  parent_id: string | null;
+  is_active: boolean;
+}
+
+export interface BrandRead {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface VariantRead {
+  id: string;
+  product_id: string;
+  sku: string;
+  price: number;
+  attributes: Record<string, string>;
+  is_active: boolean;
+}
+
+export interface ImageRead {
+  id: string;
+  product_id: string;
+  variant_id: string | null;
+  url: string;
+  sort_order: number;
+}
+
+export interface PublicProductRead {
+  id: string;
+  shop_id: string;
+  shop_name: string;
+  name: string;
+  slug: string;
+  category_id: string;
+  min_price: number;
+  thumbnail_url: string | null;
+}
+
+export interface PublicProductDetail extends PublicProductRead {
+  description: string | null;
+  variants: VariantRead[];
+  images: ImageRead[];
+}
+
+export interface ListProductsParams {
+  category_id?: string;
+  search?: string;
+  page?: number;
+  page_size?: number;
+}
+
+// ─── Service functions ───────────────────────────────────────────────────────
+
+/**
+ * Lấy danh sách sản phẩm công khai (có phân trang, tìm kiếm, lọc danh mục).
+ */
+export async function listProducts(
+  params?: ListProductsParams,
+): Promise<PublicProductRead[]> {
+  return apiGet<PublicProductRead[]>("/products", {
+    params: params as Record<string, string | number | undefined>,
+  });
+}
+
+/**
+ * Lấy chi tiết một sản phẩm theo ID.
+ */
+export async function getProduct(productId: string): Promise<PublicProductDetail> {
+  return apiGet<PublicProductDetail>(`/products/${productId}`);
+}
+
+/**
+ * Lấy danh sách danh mục đang hoạt động.
+ */
+export async function listCategories(): Promise<CategoryRead[]> {
+  return apiGet<CategoryRead[]>("/categories");
+}
+
+/**
+ * Lấy danh sách thương hiệu.
+ */
+export async function listBrands(): Promise<BrandRead[]> {
+  return apiGet<BrandRead[]>("/brands");
+}

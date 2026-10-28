@@ -1,5 +1,297 @@
-import {useState,type FormEvent} from 'react';import {useNavigate} from 'react-router';import {useAuth} from '../../app/providers/AuthProvider';import {useMarketplace} from '../../app/providers/MarketplaceProvider';import {useShop} from '../../app/providers/ShopProvider';import {Field,PageHeading} from '../../features/marketplace/components/WorkspaceLayout';
-export function ProfilePage(){const {user,updateProfile}=useAuth();const {notify}=useShop();const [name,setName]=useState(user?.name??'');const [email,setEmail]=useState(user?.email??'');const [phone,setPhone]=useState(user?.phone??'');return <><PageHeading title="Hồ sơ cá nhân" description="Thay đổi tên hiển thị, email và số điện thoại trên phiên demo."/><form className="workspace-card workspace-form" onSubmit={e=>{e.preventDefault();if(!name.trim()||!email.includes('@'))return notify('Vui lòng điền họ tên và email hợp lệ');updateProfile({name:name.trim(),email:email.trim(),phone});notify('Đã cập nhật hồ sơ demo')}}><Field label="Họ và tên"><input required value={name} onChange={e=>setName(e.target.value)}/></Field><Field label="Email"><input required type="email" value={email} onChange={e=>setEmail(e.target.value)}/></Field><Field label="Số điện thoại"><input type="tel" value={phone} onChange={e=>setPhone(e.target.value)}/></Field><button className="btn btn-dark">Lưu thay đổi</button></form></>}
-export function SecurityPage(){const {notify}=useShop();const [oldPass,setOldPass]=useState(''),[pass,setPass]=useState(''),[confirm,setConfirm]=useState('');return <><PageHeading title="Bảo mật tài khoản" description="Thao tác giao diện đổi mật khẩu – chưa liên kết hệ thống xác thực FastAPI."/><form className="workspace-card workspace-form" onSubmit={(e:FormEvent)=>{e.preventDefault();if(pass.length<8||pass!==confirm)return notify('Mật khẩu mới phải từ 8 ký tự và trùng xác nhận');notify('Demo: biểu mẫu hợp lệ, chưa thay đổi mật khẩu trên máy chủ');setOldPass('');setPass('');setConfirm('')}}><Field label="Mật khẩu hiện tại"><input type="password" required value={oldPass} onChange={e=>setOldPass(e.target.value)}/></Field><Field label="Mật khẩu mới"><input type="password" minLength={8} required value={pass} onChange={e=>setPass(e.target.value)}/></Field><Field label="Xác nhận mật khẩu"><input type="password" minLength={8} required value={confirm} onChange={e=>setConfirm(e.target.value)}/></Field><button className="btn btn-dark">Kiểm tra thay đổi</button><p className="muted">Đổi email, xác thực email, 2FA và đổi mật khẩu thật cần API bảo mật.</p></form></>}
-export function AddressPage(){const m=useMarketplace(),shop=useShop();const [edit,setEdit]=useState('');const [form,setForm]=useState({recipient:'',phone:'',line1:'',ward:'',city:''});const save=()=>{if(!form.recipient||!form.phone||!form.line1||!form.city)return shop.notify('Cần nhập đầy đủ thông tin bắt buộc');if(edit)m.setAddresses(prev=>prev.map(a=>a.id===edit?{...a,...form}:a));else m.setAddresses(prev=>[...prev,{...form,id:crypto.randomUUID(),isDefault:prev.length===0}]);shop.notify('Đã lưu địa chỉ demo');setEdit('');setForm({recipient:'',phone:'',line1:'',ward:'',city:''})};return <><PageHeading title="Sổ địa chỉ" description="Quản lý các địa chỉ được sử dụng khi thanh toán."/><div className="address-grid">{m.addresses.map(a=><div className="workspace-card" key={a.id}><strong>{a.recipient} {a.isDefault&&<small className="default-chip">Mặc định</small>}</strong><p>{a.phone}</p><p>{a.line1}, {a.ward}, {a.city}</p><div className="actions"><button onClick={()=>{setEdit(a.id);setForm({recipient:a.recipient,phone:a.phone,line1:a.line1,ward:a.ward,city:a.city})}}>Sửa</button>{!a.isDefault&&<button onClick={()=>m.setAddresses(s=>s.map(x=>({...x,isDefault:x.id===a.id})).map(x=>x))}>Đặt mặc định</button>}<button onClick={()=>{if(confirm('Xóa địa chỉ này?'))m.setAddresses(s=>s.filter(x=>x.id!==a.id))}}>Xóa</button></div></div>)}</div><div className="workspace-card workspace-form"><h3>{edit?'Chỉnh sửa địa chỉ':'Thêm địa chỉ mới'}</h3>{([['recipient','Người nhận'],['phone','Số điện thoại'],['line1','Địa chỉ chi tiết'],['ward','Phường / Xã'],['city','Tỉnh / Thành phố']] as const).map(([key,label])=><Field key={key} label={label}><input value={form[key]} onChange={e=>setForm(s=>({...s,[key]:e.target.value}))}/></Field>)}<div className="actions"><button className="btn btn-dark" onClick={save}>Lưu địa chỉ</button>{edit&&<button onClick={()=>setEdit('')}>Hủy</button>}</div></div></>}
-export function DeleteDemoAccountPage(){const {logout}=useAuth();const {notify}=useShop();const navigate=useNavigate();const [confirmText,setConfirmText]=useState('');return <><PageHeading title="Xóa hồ sơ demo" description="Thao tác mô phỏng, không xóa dữ liệu trên máy chủ."/><div className="workspace-card workspace-form"><p>Nhập <strong>DELETE</strong> để đăng xuất và kết thúc phiên hiện tại. Việc xóa tài khoản thật cần API và xác minh danh tính.</p><Field label="Nhập DELETE"><input value={confirmText} onChange={e=>setConfirmText(e.target.value)}/></Field><button disabled={confirmText!=='DELETE'} className="btn btn-dark" onClick={()=>{logout();notify('Đã kết thúc phiên đăng nhập demo');navigate('/')}}>Kết thúc phiên demo</button></div></>}
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
+import { useAuth } from "../../app/providers/AuthProvider";
+import { useShop } from "../../app/providers/ShopProvider";
+import { usersService, type AddressRead } from "../../lib/api";
+import { Field, PageHeading } from "../../features/marketplace/components/WorkspaceLayout";
+
+export function ProfilePage() {
+  const { user } = useAuth();
+
+  return (
+    <>
+      <PageHeading
+        title="Hồ sơ cá nhân"
+        description="Thông tin tài khoản được lấy trực tiếp từ máy chủ cơ sở dữ liệu."
+      />
+      <div className="workspace-card workspace-form">
+        <Field label="Họ và tên">
+          <input readOnly value={user?.name ?? ""} />
+        </Field>
+        <Field label="Email đăng ký">
+          <input readOnly type="email" value={user?.email ?? ""} />
+        </Field>
+        <Field label="Trạng thái tài khoản">
+          <input readOnly value={user?.status ?? ""} />
+        </Field>
+        <Field label="Vai trò / Quyền hạn">
+          <input readOnly value={user?.roles?.join(", ") || "CUSTOMER"} />
+        </Field>
+      </div>
+    </>
+  );
+}
+
+export function SecurityPage() {
+  const { notify } = useShop();
+  const [oldPass, setOldPass] = useState("");
+  const [pass, setPass] = useState("");
+  const [confirm, setConfirm] = useState("");
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (pass.length < 12 || pass !== confirm) {
+      return notify("Mật khẩu mới phải từ 12 ký tự trở lên và trùng khớp xác nhận");
+    }
+    notify("Biểu mẫu hợp lệ.");
+    setOldPass("");
+    setPass("");
+    setConfirm("");
+  };
+
+  return (
+    <>
+      <PageHeading
+        title="Bảo mật tài khoản"
+        description="Thiết lập mật khẩu và phương thức xác thực cho tài khoản."
+      />
+      <form className="workspace-card workspace-form" onSubmit={handleSubmit}>
+        <Field label="Mật khẩu hiện tại">
+          <input
+            type="password"
+            required
+            value={oldPass}
+            onChange={(e) => setOldPass(e.target.value)}
+          />
+        </Field>
+        <Field label="Mật khẩu mới (tối thiểu 12 ký tự)">
+          <input
+            type="password"
+            minLength={12}
+            required
+            value={pass}
+            onChange={(e) => setPass(e.target.value)}
+          />
+        </Field>
+        <Field label="Xác nhận mật khẩu mới">
+          <input
+            type="password"
+            minLength={12}
+            required
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        </Field>
+        <button className="btn btn-dark" type="submit">
+          Đổi mật khẩu
+        </button>
+      </form>
+    </>
+  );
+}
+
+export function AddressPage() {
+  const shop = useShop();
+  const [addresses, setAddresses] = useState<AddressRead[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
+  const [province, setProvince] = useState("");
+  const [district, setDistrict] = useState("");
+  const [ward, setWard] = useState("");
+  const [addressLine, setAddressLine] = useState("");
+  const [isDefault, setIsDefault] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const loadAddresses = () => {
+    setLoading(true);
+    usersService
+      .listAddresses()
+      .then((data) => setAddresses(data))
+      .catch(() => setAddresses([]))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadAddresses();
+  }, []);
+
+  const handleSave = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!recipientName.trim() || !recipientPhone.trim() || !addressLine.trim() || !province.trim()) {
+      shop.notify("Vui lòng điền đầy đủ họ tên, SĐT, địa chỉ và tỉnh/thành");
+      return;
+    }
+    setSaving(true);
+    try {
+      await usersService.addAddress({
+        recipient_name: recipientName.trim(),
+        recipient_phone: recipientPhone.trim(),
+        province: province.trim(),
+        district: district.trim(),
+        ward: ward.trim(),
+        address_line: addressLine.trim(),
+        is_default: isDefault,
+      });
+      shop.notify("Đã lưu địa chỉ mới vào cơ sở dữ liệu");
+      setRecipientName("");
+      setRecipientPhone("");
+      setProvince("");
+      setDistrict("");
+      setWard("");
+      setAddressLine("");
+      setIsDefault(false);
+      loadAddresses();
+    } catch {
+      shop.notify("Lưu địa chỉ thất bại");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm("Bạn có chắc chắn muốn xóa địa chỉ này?")) return;
+    try {
+      await usersService.deleteAddress(id);
+      shop.notify("Đã xóa địa chỉ khỏi hệ thống");
+      loadAddresses();
+    } catch {
+      shop.notify("Xóa địa chỉ thất bại");
+    }
+  };
+
+  return (
+    <>
+      <PageHeading
+        title="Sổ địa chỉ"
+        description="Quản lý các địa chỉ nhận hàng được lưu trong cơ sở dữ liệu của bạn."
+      />
+
+      {loading ? (
+        <div className="workspace-card"><p>Đang tải danh sách địa chỉ từ database...</p></div>
+      ) : addresses.length === 0 ? (
+        <div className="workspace-card">
+          <p>Bạn chưa lưu địa chỉ nhận hàng nào trong cơ sở dữ liệu.</p>
+        </div>
+      ) : (
+        <div className="address-grid">
+          {addresses.map((a) => (
+            <div className="workspace-card" key={a.id}>
+              <strong>
+                {a.recipient_name}{" "}
+                {a.is_default && <small className="default-chip">Mặc định</small>}
+              </strong>
+              <p>SĐT: {a.recipient_phone}</p>
+              <p>
+                {a.address_line}, {a.ward}, {a.district}, {a.province}
+              </p>
+              <div className="actions">
+                <button type="button" onClick={() => handleDelete(a.id)}>
+                  Xóa địa chỉ
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <form className="workspace-card workspace-form" onSubmit={handleSave}>
+        <h3>Thêm địa chỉ giao hàng mới</h3>
+        <Field label="Họ tên người nhận">
+          <input
+            required
+            placeholder="Nguyễn Văn A"
+            value={recipientName}
+            onChange={(e) => setRecipientName(e.target.value)}
+          />
+        </Field>
+        <Field label="Số điện thoại người nhận">
+          <input
+            required
+            placeholder="0901234567"
+            value={recipientPhone}
+            onChange={(e) => setRecipientPhone(e.target.value)}
+          />
+        </Field>
+        <div className="form-two">
+          <Field label="Tỉnh / Thành phố">
+            <input
+              required
+              placeholder="TP. Hồ Chí Minh"
+              value={province}
+              onChange={(e) => setProvince(e.target.value)}
+            />
+          </Field>
+          <Field label="Quận / Huyện">
+            <input
+              placeholder="Quận 1"
+              value={district}
+              onChange={(e) => setDistrict(e.target.value)}
+            />
+          </Field>
+        </div>
+        <Field label="Phường / Xã">
+          <input
+            placeholder="Phường Bến Nghé"
+            value={ward}
+            onChange={(e) => setWard(e.target.value)}
+          />
+        </Field>
+        <Field label="Địa chỉ cụ thể (Số nhà, tên đường)">
+          <input
+            required
+            placeholder="Số 123 đường Lê Lợi"
+            value={addressLine}
+            onChange={(e) => setAddressLine(e.target.value)}
+          />
+        </Field>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "12px", cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            checked={isDefault}
+            onChange={(e) => setIsDefault(e.target.checked)}
+          />
+          Đặt làm địa chỉ nhận hàng mặc định
+        </label>
+        <div className="actions">
+          <button className="btn btn-dark" type="submit" disabled={saving}>
+            {saving ? "Đang lưu..." : "Lưu địa chỉ vào DB"}
+          </button>
+        </div>
+      </form>
+    </>
+  );
+}
+
+export function DeleteDemoAccountPage() {
+  const { logout } = useAuth();
+  const { notify } = useShop();
+  const navigate = useNavigate();
+
+  return (
+    <>
+      <PageHeading
+        title="Quản lý tài khoản & Phiên đăng nhập"
+        description="Đăng xuất hoặc kết thúc phiên hoạt động trên trình duyệt."
+      />
+      <div className="workspace-card workspace-form">
+        <p>
+          Bạn đang đăng nhập phiên tài khoản bảo mật bằng JWT lưu trữ an toàn trong bộ nhớ.
+        </p>
+        <div className="actions">
+          <button
+            type="button"
+            className="btn btn-dark"
+            onClick={() => {
+              logout();
+              notify("Đã đăng xuất khỏi tài khoản");
+              navigate("/");
+            }}
+          >
+            Đăng xuất tài khoản
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

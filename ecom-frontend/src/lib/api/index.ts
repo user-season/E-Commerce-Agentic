@@ -1,0 +1,30 @@
+/**
+ * Public barrel export cho toàn bộ API layer.
+ * Import từ đây thay vì import trực tiếp từng file.
+ *
+ * @example
+ * import { authService, catalogService, adminService, sellerService } from '@/lib/api';
+ */
+export { ApiError } from "./errors";
+export { tokenStore } from "./tokenStore";
+export { API_BASE_URL } from "./config";
+export { apiGet } from "./client";
+
+export type {
+  AdminDashboard,
+  AdminUserRead,
+  AdminShopRead,
+  ProductModerationItem,
+  AuditLogRead,
+} from "./services/adminService";
+export type { SellerApplicationRead, ShopRead } from "./services/sellerService";
+export type { AddressRead } from "./services/usersService";
+
+export * as authService from "./services/authService";
+export * as catalogService from "./services/catalogService";
+export * as cartService from "./services/cartService";
+export * as ordersService from "./services/ordersService";
+export * as usersService from "./services/usersService";
+export * as reviewsService from "./services/reviewsService";
+export * as adminService from "./services/adminService";
+export * as sellerService from "./services/sellerService";

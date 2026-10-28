@@ -20,6 +20,9 @@ pip-wheel-metadata/
 .coverage.*
 htmlcov/
 pytestdebug.log
+*.db
+*.sqlite3
+*.egg-info/
 
 # Node.js and frontend build output
 node_modules/

@@ -45,6 +45,26 @@
 .auth-field-invalid .auth-input-wrap{border-color:#d76752}
 .auth-field-error,.auth-form-error{color:#c94b39;font-size:11px;line-height:1.6;margin:6px 0 0}
 .auth-form-error{border:1px solid #f0c9c3;background:#fff6f4;padding:12px;margin:0}
+
+/* Reusable Auth Alert banner */
+.auth-alert{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:2px;font-size:11px;line-height:1.6;margin:0 0 14px;transition:opacity .2s}
+.auth-alert-icon{flex-shrink:0;margin-top:1px}
+.auth-alert-content{flex:1;min-width:0}
+.auth-alert-content strong{display:block;margin-bottom:2px;font-size:12px}
+.auth-alert-close{background:transparent;border:0;padding:2px;cursor:pointer;color:inherit;opacity:.7;display:grid;place-items:center;margin-left:auto}
+.auth-alert-close:hover{opacity:1}
+.auth-alert-success{background:#f0f9f3;border:1px solid #bce4cb;color:#1e6b3b}
+.auth-alert-error{background:#fff6f4;border:1px solid #f0c9c3;color:#c94b39}
+.auth-alert-info{background:#f3f7fb;border:1px solid #cbe0f4;color:#205e94}
+
+/* Registration Success screen */
+.auth-success-box{display:flex;flex-direction:column;align-items:center;text-align:center;padding:32px 20px;background:#fcfcfb;border:1px solid #e7e5e1;border-radius:2px;gap:16px}
+.auth-success-icon-wrap{width:60px;height:60px;border-radius:50%;background:#eaf6ee;color:#288b4d;display:grid;place-items:center}
+.auth-success-box h2{font:800 22px 'Manrope',sans-serif;margin:0;color:#222}
+.auth-success-box p{font-size:12px;line-height:1.8;color:#666;margin:0;max-width:390px}
+.auth-countdown-tag{display:inline-flex;align-items:center;gap:6px;background:#f1eee9;color:#625e59;font-size:11px;font-weight:700;padding:6px 14px;border-radius:20px}
+.auth-countdown-tag strong{color:#c46d54}
+.auth-success-actions{display:flex;flex-direction:column;width:100%;gap:10px;margin-top:8px}
 .auth-form-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .auth-form-tip{font-size:11px;color:#939393}.auth-form-row>a{color:#be6d55;font-size:11px;font-weight:800}
 .auth-checkbox{display:flex;align-items:flex-start;gap:9px;color:#787878;font-size:11px;line-height:1.65;cursor:pointer}

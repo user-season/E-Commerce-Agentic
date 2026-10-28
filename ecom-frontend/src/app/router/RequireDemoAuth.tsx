@@ -1,13 +1,10 @@
-import type { ReactNode } from 'react';
-import { Navigate, useLocation } from 'react-router';
-import { useAuth } from '../providers/AuthProvider';
+import type { ReactNode } from "react";
+import { RequireCustomerAuth } from "./RequireCustomerAuth";
 
-/** Demo-only route gate. FastAPI must enforce authorization in production. */
+/**
+ * RequireDemoAuth – Đã được nâng cấp để phân quyền thực tế với RequireCustomerAuth.
+ * Đảm bảo backward compatibility cho các file đang import RequireDemoAuth.
+ */
 export function RequireDemoAuth({ children }: { children: ReactNode }) {
-  const { isAuthenticated } = useAuth();
-  const location = useLocation();
-  if (!isAuthenticated) {
-    return <Navigate to="/auth/login" replace state={{ from: location.pathname + location.search }} />;
-  }
-  return <>{children}</>;
+  return <RequireCustomerAuth>{children}</RequireCustomerAuth>;
 }

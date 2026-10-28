@@ -1,101 +1,178 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
   type ReactNode,
 } from "react";
-import { AUTH_SESSION_KEY, DEMO_ACCOUNT } from "../../data/auth";
-import { normalizeEmail } from "../../features/auth/utils/validation";
-import type { AuthUser, RegisterPayload } from "../../features/auth/types";
+import { authService, ApiError } from "../../lib/api";
+import type { UserResponse } from "../../lib/api/services/authService";
 
-type AuthContextValue = {
-  user: AuthUser | null;
-  isAuthenticated: boolean;
-  loginDemo: (email: string, password: string) => boolean;
-  registerDemo: (payload: RegisterPayload) => void;
-  logout: () => void;
-  updateProfile: (
-    fields: Partial<Pick<AuthUser, "name" | "email" | "phone">>,
-  ) => void;
+// ─── Context types ───────────────────────────────────────────────────────────
+
+export type AuthUser = {
+  id: string;
+  name: string;
+  email: string;
+  status: string;
+  roles: string[];
 };
+
+type AuthStatus = "idle" | "loading" | "authenticated" | "unauthenticated";
+
+export type AuthContextValue = {
+  user: AuthUser | null;
+  status: AuthStatus;
+  isAuthenticated: boolean;
+  /** Quyền quản trị viên hệ thống */
+  isAdmin: boolean;
+  /** Quyền người bán / chủ gian hàng */
+  isSeller: boolean;
+  /** Quyền khách hàng */
+  isCustomer: boolean;
+  /** Kiểm tra xem user có vai trò cụ thể không */
+  hasRole: (role: string) => boolean;
+  /** Đăng nhập thực qua API backend */
+  login: (email: string, password: string) => Promise<AuthUser>;
+  /** Đăng ký tài khoản mới qua API backend (trả về thông tin user đã tạo) */
+  register: (
+    full_name: string,
+    email: string,
+    password: string,
+    confirmPassword: string,
+  ) => Promise<UserResponse>;
+  /** Đăng xuất – xóa token trong bộ nhớ */
+  logout: () => void;
+  /** Lỗi xác thực gần nhất (null nếu không có lỗi) */
+  authError: string | null;
+  clearAuthError: () => void;
+};
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function readDemoSession(): AuthUser | null {
-  try {
-    const stored: unknown = JSON.parse(
-      sessionStorage.getItem(AUTH_SESSION_KEY) ?? "null",
-    );
-    if (!stored || typeof stored !== "object") return null;
-    const user = stored as Partial<AuthUser>;
-    return typeof user.id === "string" &&
-      typeof user.name === "string" &&
-      typeof user.email === "string"
-      ? {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          ...(typeof user.phone === "string" ? { phone: user.phone } : {}),
-        }
-      : null;
-  } catch {
-    return null;
-  }
+// ─── Helper: map backend UserResponse → AuthUser ─────────────────────────────
+
+function mapUser(u: UserResponse): AuthUser {
+  const roles =
+    Array.isArray(u.roles) && u.roles.length > 0 ? u.roles : ["CUSTOMER"];
+  return {
+    id: u.id,
+    name: u.full_name,
+    email: u.email,
+    status: u.status,
+    roles,
+  };
 }
 
+// ─── Provider ────────────────────────────────────────────────────────────────
+
 /**
- * UI-only authentication demonstration.
- * Never store passwords or treat this context as proof of authentication.
- * Production: use FastAPI sessions / httpOnly cookies, refresh flow and backend authorization.
+ * AuthProvider kết nối thực tế tới FastAPI backend.
+ * Token JWT được lưu trong bộ nhớ (tokenStore) – bảo mật, không lưu localStorage.
+ * Phân quyền dựa trên roles được truy vấn trực tiếp từ database.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(readDemoSession);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [status, setStatus] = useState<AuthStatus>("loading");
+  const [authError, setAuthError] = useState<string | null>(null);
 
+  /** Thử lấy thông tin user từ token khi khởi động app */
   useEffect(() => {
-    try {
-      if (user) sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(user));
-      else sessionStorage.removeItem(AUTH_SESSION_KEY);
-    } catch {
-      /* Storage may be unavailable in private mode. */
-    }
-  }, [user]);
-
-  const loginDemo = (email: string, password: string): boolean => {
-    const valid =
-      normalizeEmail(email) === DEMO_ACCOUNT.email &&
-      password === DEMO_ACCOUNT.password;
-    if (valid)
-      setUser({
-        id: DEMO_ACCOUNT.id,
-        name: DEMO_ACCOUNT.name,
-        email: DEMO_ACCOUNT.email,
+    setStatus("loading");
+    authService
+      .getMe()
+      .then((data) => {
+        setUser(mapUser(data));
+        setStatus("authenticated");
+      })
+      .catch(() => {
+        setUser(null);
+        setStatus("unauthenticated");
       });
-    return valid;
-  };
+  }, []);
 
-  const registerDemo = ({ name, email, phone }: RegisterPayload): void => {
-    // Demo registration creates a temporary local session, NOT a server account.
-    setUser({
-      id: `demo-registration-${Date.now()}`,
-      name: name.trim(),
-      email: normalizeEmail(email),
-      ...(phone.trim() ? { phone: phone.trim() } : {}),
-    });
-  };
+  const login = useCallback(
+    async (email: string, password: string): Promise<AuthUser> => {
+      setAuthError(null);
+      setStatus("loading");
+      try {
+        const data = await authService.login({ email, password });
+        const mapped = mapUser(data);
+        setUser(mapped);
+        setStatus("authenticated");
+        return mapped;
+      } catch (err) {
+        setStatus("unauthenticated");
+        const message =
+          err instanceof ApiError ? err.message : "Đăng nhập thất bại";
+        setAuthError(message);
+        throw err;
+      }
+    },
+    [],
+  );
 
-  const logout = () => setUser(null);
-  const updateProfile = (
-    fields: Partial<Pick<AuthUser, "name" | "email" | "phone">>,
-  ) => setUser((u) => (u ? { ...u, ...fields } : null));
+  const register = useCallback(
+    async (
+      full_name: string,
+      email: string,
+      password: string,
+      confirmPassword: string,
+    ): Promise<UserResponse> => {
+      setAuthError(null);
+      try {
+        const createdUser = await authService.register({
+          full_name,
+          email,
+          password,
+          confirmPassword,
+        });
+        return createdUser;
+      } catch (err) {
+        const message =
+          err instanceof ApiError ? err.message : "Đăng ký thất bại";
+        setAuthError(message);
+        throw err;
+      }
+    },
+    [],
+  );
+
+  const logout = useCallback(() => {
+    authService.logout();
+    setUser(null);
+    setStatus("unauthenticated");
+  }, []);
+
+  const clearAuthError = useCallback(() => setAuthError(null), []);
+
+  const isAdmin = Boolean(user?.roles?.includes("ADMIN"));
+  const isSeller = Boolean(user?.roles?.includes("SELLER"));
+  const isCustomer =
+    Boolean(user && !isAdmin && !isSeller) ||
+    Boolean(user?.roles?.includes("CUSTOMER"));
+
+  const hasRole = useCallback(
+    (role: string) => Boolean(user?.roles?.includes(role)),
+    [user],
+  );
+
   return (
     <AuthContext.Provider
       value={{
         user,
-        isAuthenticated: Boolean(user),
-        loginDemo,
-        registerDemo,
+        status,
+        isAuthenticated: status === "authenticated",
+        isAdmin,
+        isSeller,
+        isCustomer,
+        hasRole,
+        login,
+        register,
         logout,
-        updateProfile,
+        authError,
+        clearAuthError,
       }}
     >
       {children}
