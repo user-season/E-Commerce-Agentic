@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 from app.core.errors import conflict, not_found
 from app.modules.carts.models import Cart, CartItem
 from app.modules.carts.schemas import CartLine, CartRead
-from app.modules.catalog.models import Product, ProductVariant
-from app.modules.sellers.models import Shop
+from app.modules.catalog.models import Product, ProductImage, ProductVariant
+from app.modules.inventory.models import Inventory
+from app.modules.sellers.seller_models import Shop
 from app.modules.users.user_models import User
 
 
@@ -25,10 +26,22 @@ def view_cart(db: Session, user: User) -> CartRead:
     for item in items:
         variant = db.get(ProductVariant, item.variant_id)
         product = db.get(Product, variant.product_id)
+        shop = db.get(Shop, product.shop_id)
+        stock = db.scalar(select(Inventory).where(Inventory.variant_id == variant.id))
+        image = db.scalar(
+            select(ProductImage)
+            .where(ProductImage.product_id == product.id)
+            .order_by(ProductImage.sort_order, ProductImage.id)
+            .limit(1)
+        )
+        available = max(0, (stock.quantity_on_hand - stock.quantity_reserved) if stock else 0)
         lines.append(CartLine(
             id=item.id, variant_id=variant.id, quantity=item.quantity,
             unit_price=variant.price, subtotal=variant.price * item.quantity,
-            product_name=product.name, sku=variant.sku
+            product_id=product.id, product_slug=product.slug, product_name=product.name,
+            shop_id=shop.id, shop_name=shop.name, sku=variant.sku,
+            attributes=dict(variant.attributes or {}), available_quantity=available,
+            image_url=image.url if image else None,
         ))
     db.commit()
     return CartRead(items=lines, total=sum((line.subtotal for line in lines), Decimal("0")))

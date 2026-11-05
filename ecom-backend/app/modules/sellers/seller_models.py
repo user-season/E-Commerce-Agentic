@@ -1,6 +1,6 @@
 from datetime import datetime
 from uuid import UUID
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, IdMixin, TimestampMixin
 
@@ -28,6 +28,10 @@ class ShopMember(Base, IdMixin, TimestampMixin):
 
 class SellerApplication(Base, IdMixin, TimestampMixin):
     __tablename__ = "seller_applications"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'approved', 'rejected')", name="ck_seller_applications_status"),
+        CheckConstraint("business_type IN ('individual', 'company')", name="ck_seller_applications_business_type"),
+    )
     applicant_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
     shop_name: Mapped[str] = mapped_column(String(200), nullable=False)
     slug: Mapped[str] = mapped_column(String(220), nullable=False)

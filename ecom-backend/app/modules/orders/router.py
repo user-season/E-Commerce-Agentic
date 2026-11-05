@@ -10,12 +10,14 @@ router = APIRouter(tags=["Orders"])
 
 @router.post("/checkout", response_model=schemas.OrderRead, status_code=201)
 def checkout(payload: schemas.CheckoutRequest, db: DB, user: CurrentUser):
-    return service.checkout(db, user, payload.address_id, payload.payment_method)
+    return service.checkout(
+        db, user, payload.address_id, payload.payment_method, payload.cart_item_ids
+    )
 
 
-@router.get("/orders", response_model=list[schemas.OrderRead])
+@router.get("/orders", response_model=list[schemas.OrderSummary])
 def my_orders(db: DB, user: CurrentUser):
-    return db.scalars(select(Order).where(Order.user_id == user.id).order_by(Order.created_at.desc())).all()
+    return service.list_customer_orders(db, user)
 
 
 @router.get("/orders/{order_id}", response_model=schemas.OrderDetail)

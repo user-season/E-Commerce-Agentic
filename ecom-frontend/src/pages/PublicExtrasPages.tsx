@@ -7,13 +7,13 @@ import { useShop } from '../app/providers/ShopProvider';
 export function ShopDetailPage() {
   const { shopId } = useParams();
   const m = useMarketplace();
-  const shop = m.shops.find((x) => x.id === shopId && x.status === 'approved');
+  const shop = m.shops.find((x) => x.id === shopId && ['active', 'approved'].includes(x.status));
 
   if (!shop) {
     return (
       <main className="container public-extra">
         <h1>Không tìm thấy gian hàng</h1>
-        <p>Gian hàng không tồn tại hoặc chưa được duyệt trong hệ thống.</p>
+        <p>Gian hàng không tồn tại hoặc hiện không hoạt động.</p>
         <Link to="/products" className="btn btn-dark" style={{ marginTop: 16, display: 'inline-block' }}>
           Quay lại danh sách sản phẩm
         </Link>

@@ -7,7 +7,7 @@ from app.core.errors import conflict, not_found
 from app.modules.catalog.models import Product, Category, Brand, ProductVariant, ProductModeration
 from app.modules.catalog.schemas import ProductCreate, VariantCreate
 from app.modules.inventory.models import Inventory, InventoryMovement
-from app.modules.sellers.models import Shop
+from app.modules.sellers.seller_models import Shop
 from app.modules.users.user_models import User
 from app.modules.admin.service import audit
 
@@ -16,8 +16,11 @@ def create_product(db: Session, user: User, data: ProductCreate) -> Product:
     shop = ensure_shop_access(db, user, data.shop_id)
     if shop.status != "active":
         raise conflict("Shop is not active")
-    if not db.get(Category, data.category_id):
+    category = db.get(Category, data.category_id)
+    if not category:
         raise not_found("Category")
+    if not category.is_active:
+        raise conflict("Category is not active")
     if data.brand_id and not db.get(Brand, data.brand_id):
         raise not_found("Brand")
     if db.scalar(select(Product).where(Product.shop_id == data.shop_id, Product.slug == data.slug)):

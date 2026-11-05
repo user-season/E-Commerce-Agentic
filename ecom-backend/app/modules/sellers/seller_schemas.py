@@ -1,23 +1,32 @@
+from datetime import datetime
 from uuid import UUID
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class SellerApplicationCreate(BaseModel):
     shop_name: str = Field(min_length=3, max_length=200)
     slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=220)
-    business_type: str = Field(pattern="^(individual|company)$")
+    business_type: str = Field(pattern=r"^(individual|company)$")
 
 
-class SellerApplicationRead(SellerApplicationCreate):
+class SellerApplicationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     applicant_id: UUID
+    shop_name: str
+    slug: str
+    business_type: str
     status: str
     rejection_reason: str | None
+    reviewed_at: datetime | None
+    created_at: datetime
 
 
 class ShopRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     owner_id: UUID
     name: str
@@ -35,7 +44,7 @@ class ShopUpdate(BaseModel):
 
 class MemberInvite(BaseModel):
     user_id: UUID
-    role: str = Field(default="STAFF", pattern="^(STAFF|MANAGER)$")
+    role: str = Field(default="STAFF", pattern=r"^(STAFF|MANAGER)$")
 
 
 class RejectRequest(BaseModel):

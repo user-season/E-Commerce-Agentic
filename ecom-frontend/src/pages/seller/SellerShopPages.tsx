@@ -6,20 +6,23 @@ import { Field, PageHeading, Pill } from "../../features/marketplace/components/
 export function SellerRegistrationPage() {
   const shop = useShop();
   const [shopName, setShopName] = useState("");
-  const [businessEmail, setBusinessEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [taxId, setTaxId] = useState("");
-  const [identityCard, setIdentityCard] = useState("");
+  const [shopSlug, setShopSlug] = useState("");
+  const [businessType, setBusinessType] = useState<"individual" | "company">("individual");
   const [submitting, setSubmitting] = useState(false);
   const [applications, setApplications] = useState<SellerApplicationRead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadApplications = () => {
     setLoading(true);
+    setLoadError(null);
     sellerService
       .getMyApplications()
-      .then((data) => setApplications(data))
-      .catch(() => setApplications([]))
+      .then(setApplications)
+      .catch(() => {
+        setApplications([]);
+        setLoadError("Không thể tải hồ sơ. Vui lòng thử lại.");
+      })
       .finally(() => setLoading(false));
   };
 
@@ -27,30 +30,28 @@ export function SellerRegistrationPage() {
     loadApplications();
   }, []);
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!shopName.trim() || !businessEmail.includes("@") || !phone.trim()) {
-      shop.notify("Vui lòng điền đầy đủ tên gian hàng, email và số điện thoại");
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const slug = shopSlug.trim().toLowerCase();
+    if (!shopName.trim() || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      shop.notify("Vui lòng nhập tên gian hàng và slug hợp lệ (chữ thường, số, dấu gạch ngang).");
       return;
     }
+
     setSubmitting(true);
     try {
       await sellerService.applySeller({
         shop_name: shopName.trim(),
-        business_email: businessEmail.trim().toLowerCase(),
-        phone: phone.trim(),
-        tax_id: taxId.trim() || undefined,
-        identity_card: identityCard.trim() || undefined,
+        slug,
+        business_type: businessType,
       });
-      shop.notify("Gửi hồ sơ đăng ký gian hàng thành công! Vui lòng chờ Admin duyệt.");
+      shop.notify("Gửi hồ sơ thành công. Vui lòng chờ Admin duyệt.");
       setShopName("");
-      setBusinessEmail("");
-      setPhone("");
-      setTaxId("");
-      setIdentityCard("");
+      setShopSlug("");
+      setBusinessType("individual");
       loadApplications();
     } catch {
-      shop.notify("Gửi hồ sơ thất bại hoặc bạn đã có hồ sơ đang chờ duyệt");
+      shop.notify("Gửi hồ sơ thất bại. Có thể bạn đã có hồ sơ đang chờ hoặc slug đã được sử dụng.");
     } finally {
       setSubmitting(false);
     }
@@ -59,79 +60,53 @@ export function SellerRegistrationPage() {
   return (
     <>
       <PageHeading
-        title="Đăng ký mở gian hàng (Seller Application)"
-        description="Gửi hồ sơ đăng ký người bán lên hệ thống. Admin sẽ kiểm duyệt và cấp quyền Seller cho bạn."
+        title="Đăng ký mở gian hàng"
+        description="Gửi hồ sơ người bán để Admin kiểm duyệt."
       />
       <form className="workspace-card workspace-form" onSubmit={handleSubmit}>
         <Field label="Tên gian hàng">
-          <input
-            required
-            placeholder="Ví dụ: Cửa hàng Công nghệ NAOH"
-            value={shopName}
-            onChange={(e) => setShopName(e.target.value)}
-          />
+          <input required minLength={3} maxLength={200} value={shopName}
+            onChange={(event) => setShopName(event.target.value)} />
         </Field>
-        <Field label="Email kinh doanh">
-          <input
-            type="email"
-            required
-            placeholder="seller@example.com"
-            value={businessEmail}
-            onChange={(e) => setBusinessEmail(e.target.value)}
-          />
+        <Field label="Đường dẫn gian hàng (slug)">
+          <input required maxLength={220} pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+            placeholder="cua-hang-naoh" value={shopSlug}
+            onChange={(event) => setShopSlug(event.target.value.toLowerCase())} />
         </Field>
-        <Field label="Số điện thoại liên hệ">
-          <input
-            required
-            placeholder="0901234567"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
+        <Field label="Loại hình kinh doanh">
+          <select value={businessType}
+            onChange={(event) => setBusinessType(event.target.value as "individual" | "company")}>
+            <option value="individual">Cá nhân</option>
+            <option value="company">Doanh nghiệp</option>
+          </select>
         </Field>
-        <div className="form-two">
-          <Field label="Mã số thuế (tùy chọn)">
-            <input
-              placeholder="0123456789"
-              value={taxId}
-              onChange={(e) => setTaxId(e.target.value)}
-            />
-          </Field>
-          <Field label="Số CCCD / CMND (tùy chọn)">
-            <input
-              placeholder="001234567890"
-              value={identityCard}
-              onChange={(e) => setIdentityCard(e.target.value)}
-            />
-          </Field>
-        </div>
-        <button
-          className="btn btn-dark"
-          type="submit"
-          disabled={submitting || !shopName || !businessEmail || !phone}
-        >
+        <button className="btn btn-dark" type="submit"
+          disabled={submitting || !shopName.trim() || !shopSlug.trim()}>
           {submitting ? "Đang gửi hồ sơ..." : "Gửi hồ sơ đăng ký"}
         </button>
       </form>
 
-      <h3>Hồ sơ đã gửi của bạn</h3>
+      <h3>Hồ sơ đã gửi</h3>
       {loading ? (
-        <div className="workspace-card"><p>Đang tải danh sách hồ sơ từ DB...</p></div>
+        <div className="workspace-card"><p>Đang tải hồ sơ...</p></div>
+      ) : loadError ? (
+        <div className="workspace-card" role="alert">
+          <p>{loadError}</p><button type="button" onClick={loadApplications}>Thử lại</button>
+        </div>
       ) : applications.length === 0 ? (
         <div className="workspace-card"><p>Bạn chưa có hồ sơ đăng ký gian hàng nào.</p></div>
-      ) : (
-        applications.map((x) => (
-          <div className="workspace-card workspace-row" key={x.id}>
-            <div>
-              <b>{x.shop_name}</b>
-              <p>Email: {x.business_email} · SĐT: {x.phone}</p>
-              {x.rejection_reason && (
-                <small style={{ color: "#dc2626" }}>Lý do từ chối: {x.rejection_reason}</small>
-              )}
-            </div>
-            <Pill status={x.status} />
+      ) : applications.map((application) => (
+        <div className="workspace-card workspace-row" key={application.id}>
+          <div>
+            <b>{application.shop_name}</b>
+            <p>Slug: {application.slug}</p>
+            {application.rejection_reason && (
+              <small style={{ color: "#dc2626" }}>Lý do từ chối: {application.rejection_reason}</small>
+            )}
           </div>
-        ))
-      )}
+          <Pill status={application.status} />
+        </div>
+      ))}
     </>
   );
 }
@@ -160,16 +135,14 @@ export function SellerShopSettingsPage() {
         <div className="workspace-card">
           <p>Bạn chưa sở hữu gian hàng nào đang hoạt động.</p>
         </div>
-      ) : (
-        shops.map((s) => (
-          <div className="workspace-card workspace-form" key={s.id}>
-            <h3>{s.name}</h3>
-            <p>Slug: {s.slug}</p>
-            <p>Trạng thái: <Pill status={s.status} /></p>
-            {s.description && <p>Mô tả: {s.description}</p>}
-          </div>
-        ))
-      )}
+      ) : shops.map((store) => (
+        <div className="workspace-card workspace-form" key={store.id}>
+          <h3>{store.name}</h3>
+          <p>Slug: {store.slug}</p>
+          <p>Trạng thái: <Pill status={store.status} /></p>
+          {store.description && <p>Mô tả: {store.description}</p>}
+        </div>
+      ))}
     </>
   );
 }
@@ -182,7 +155,7 @@ export function SellerStaffPage() {
         description="Quản lý danh sách thành viên trong gian hàng."
       />
       <div className="workspace-card">
-        <p>Chưa có nhân viên nào được mời vào gian hàng này.</p>
+        <p>Quản lý nhân viên nâng cao chưa được kết nối với API.</p>
       </div>
     </>
   );

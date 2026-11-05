@@ -6,17 +6,16 @@ import { apiGet, apiPatch, apiPost } from "../client";
 
 export interface SellerApplicationCreate {
   shop_name: string;
-  business_email: string;
-  phone: string;
-  tax_id?: string;
-  identity_card?: string;
+  slug: string;
+  business_type: "individual" | "company";
 }
 
 export interface SellerApplicationRead extends SellerApplicationCreate {
   id: string;
   applicant_id: string;
   status: string;
-  rejection_reason?: string;
+  rejection_reason?: string | null;
+  reviewed_at?: string | null;
   created_at?: string;
 }
 

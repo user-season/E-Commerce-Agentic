@@ -7,7 +7,7 @@ import { CartItemRow } from "../features/cart/components/CartItemRow";
 import { CartSummary } from "../features/cart/components/CartSummary";
 export default function CartPage() {
   const navigate = useNavigate();
-  const { cartLines, setQuantity, clearCart, prepareCheckout } = useCart();
+  const { cartLines, setQuantity, clearCart, prepareCheckout, cartError, cartLoading, isServerCart } = useCart();
   const [selected, setSelected] = useState<string[] | null>(null);
   const selectedKeys =
     selected === null
@@ -60,6 +60,8 @@ export default function CartPage() {
         </div>
       ) : (
         <div className="cart-page-layout">
+          {cartError && <p role="alert" className="cart-page-error">{cartError}</p>}
+          {cartLoading && <p role="status">Đang đồng bộ giỏ hàng...</p>}
           <section className="cart-page-list">
             <div className="cart-page-list-toolbar">
               <label>
@@ -72,9 +74,8 @@ export default function CartPage() {
               </label>
               <button
                 onClick={() => {
-                  if (window.confirm("Xóa toàn bộ giỏ hàng demo?")) {
-                    clearCart();
-                    setSelected(null);
+                  if (window.confirm("Xóa toàn bộ sản phẩm khỏi giỏ hàng?")) {
+                    void clearCart().then(() => setSelected(null)).catch(() => undefined);
                   }
                 }}
               >
@@ -87,8 +88,9 @@ export default function CartPage() {
                 line={line}
                 selected={selectedKeys.includes(line.key)}
                 onSelect={(checked) => selectOne(line.key, checked)}
-                onQuantityChange={(quantity) => setQuantity(line.key, quantity)}
-                onRemove={() => setQuantity(line.key, 0)}
+                disableIncrease={isServerCart && line.quantity >= line.variant.stock}
+                onQuantityChange={(quantity) => void setQuantity(line.key, quantity).catch(() => undefined)}
+                onRemove={() => void setQuantity(line.key, 0).catch(() => undefined)}
               />
             ))}
           </section>

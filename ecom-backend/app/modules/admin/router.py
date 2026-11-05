@@ -5,7 +5,7 @@ from app.api.deps import DB, AdminUser
 from app.core.errors import not_found
 from app.modules.users.user_models import User
 from app.modules.catalog.models import Product
-from app.modules.sellers.models import Shop
+from app.modules.sellers.seller_models import Shop
 from app.modules.orders.models import Order
 from app.modules.admin.models import AuditLog
 from app.modules.admin.schemas import AccountStatusUpdate, ShopStatusUpdate

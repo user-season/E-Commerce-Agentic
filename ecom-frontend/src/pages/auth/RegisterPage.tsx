@@ -22,7 +22,7 @@ const emptyForm: RegisterFields = {
   email: "",
   phone: "",
   password: "",
-  confirmPassword: "",
+  confirm_password: "",
   acceptTerms: false,
 };
 
@@ -73,7 +73,7 @@ export default function RegisterPage() {
         fields.name,
         fields.email,
         fields.password,
-        fields.confirmPassword,
+        fields.confirm_password,
       );
       // Lưu thông tin người dùng vừa đăng ký thành công để hiển thị thông báo
       setRegisteredUser({
@@ -170,9 +170,9 @@ export default function RegisterPage() {
               type="password"
               autoComplete="new-password"
               placeholder="Nhập lại mật khẩu"
-              value={fields.confirmPassword}
-              onChange={(value) => update("confirmPassword", value)}
-              error={errors.confirmPassword}
+              value={fields.confirm_password}
+              onChange={(value) => update("confirm_password", value)}
+              error={errors.confirm_password}
               required
             />
             <label className="auth-checkbox auth-terms">

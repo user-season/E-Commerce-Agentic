@@ -1,3 +1,12 @@
+hiện tại khi chưa có người dùng, dữ liệu sẽ bị thiếu trong cơ sở dữ liệu, tôi muốn bạn thêm cho tôi vào đó 50 người dùng, khoảng hơn 400 sản phẩm kèm các dữ liệu khác liên quan bằng code sql vào file init-db/init_mock.sql khi bắt đầu chạy postgres với cơ sở dữ liệu theo trong file init.sql. không thay đổi cơ sơ dữ liệu trong file init.sql. nếu có, chỉ đề xuất và kiểm tra cú pháp, không chỉnh sửa file init.sql và bỏ qua các trường, bảng đã được comment lại, chỉ sử dụng những trường, bảng dữ liệu không comment trong file init.sql, không cần phải đọc các file khác.
+
+
+Tài khoản Quản trị viên (Admin):
+admin@naoh.com
+superadmin@naoh.com
+Mật khẩu chung: Password123!
+
+
 1. Guest – Khách chưa đăng nhập
    Xem trang chủ Banner, sản phẩm nổi bật, sản phẩm mới, flash sale
    Khám phá sản phẩm Danh mục, thương hiệu, cửa hàng

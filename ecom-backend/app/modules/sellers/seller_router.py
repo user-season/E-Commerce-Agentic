@@ -1,31 +1,31 @@
 from uuid import UUID
-from fastapi import APIRouter, status
+from fastapi import APIRouter
 from sqlalchemy import select
 from app.api.deps import DB, CurrentUser, AdminUser, ensure_shop_access
 from app.core.errors import conflict, not_found
-from app.modules.sellers import schemas, service
-from app.modules.sellers.models import Shop, ShopMember, SellerApplication
+from app.modules.sellers import seller_schemas, seller_service
+from app.modules.sellers.seller_models import Shop, ShopMember, SellerApplication
 from app.modules.users.user_models import User
 
 router = APIRouter(tags=["Sellers"])
 
 
-@router.post("/seller-applications", response_model=schemas.SellerApplicationRead, status_code=201)
-def apply(payload: schemas.SellerApplicationCreate, db: DB, user: CurrentUser):
-    return service.apply(db, user, payload)
+@router.post("/seller-applications", response_model=seller_schemas.SellerApplicationRead, status_code=201)
+def apply(payload: seller_schemas.SellerApplicationCreate, db: DB, user: CurrentUser):
+    return seller_service.apply(db, user, payload)
 
 
-@router.get("/seller-applications/me", response_model=list[schemas.SellerApplicationRead])
+@router.get("/seller-applications/me", response_model=list[seller_schemas.SellerApplicationRead])
 def my_applications(db: DB, user: CurrentUser):
     return db.scalars(select(SellerApplication).where(SellerApplication.applicant_id == user.id)).all()
 
 
-@router.get("/shops", response_model=list[schemas.ShopRead])
+@router.get("/shops", response_model=list[seller_schemas.ShopRead])
 def list_shops(db: DB, limit: int = 30, offset: int = 0):
     return db.scalars(select(Shop).where(Shop.status == "active").order_by(Shop.created_at.desc()).offset(max(0, offset)).limit(min(max(1, limit), 100))).all()
 
 
-@router.get("/shops/{shop_id}", response_model=schemas.ShopRead)
+@router.get("/shops/{shop_id}", response_model=seller_schemas.ShopRead)
 def shop_detail(shop_id: UUID, db: DB):
     shop = db.get(Shop, shop_id)
     if not shop or shop.status != "active":
@@ -33,13 +33,13 @@ def shop_detail(shop_id: UUID, db: DB):
     return shop
 
 
-@router.get("/seller/shops", response_model=list[schemas.ShopRead])
+@router.get("/seller/shops", response_model=list[seller_schemas.ShopRead])
 def my_shops(db: DB, user: CurrentUser):
     return db.scalars(select(Shop).where(Shop.owner_id == user.id)).all()
 
 
-@router.patch("/seller/shops/{shop_id}", response_model=schemas.ShopRead)
-def update_shop(shop_id: UUID, payload: schemas.ShopUpdate, db: DB, user: CurrentUser):
+@router.patch("/seller/shops/{shop_id}", response_model=seller_schemas.ShopRead)
+def update_shop(shop_id: UUID, payload: seller_schemas.ShopUpdate, db: DB, user: CurrentUser):
     shop = ensure_shop_access(db, user, shop_id, owner_only=True)
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(shop, key, value)
@@ -49,7 +49,7 @@ def update_shop(shop_id: UUID, payload: schemas.ShopUpdate, db: DB, user: Curren
 
 
 @router.post("/seller/shops/{shop_id}/members", status_code=201)
-def invite_member(shop_id: UUID, payload: schemas.MemberInvite, db: DB, user: CurrentUser):
+def invite_member(shop_id: UUID, payload: seller_schemas.MemberInvite, db: DB, user: CurrentUser):
     ensure_shop_access(db, user, shop_id, owner_only=True)
     if db.get(User, payload.user_id) is None:
         raise not_found("User")
@@ -61,18 +61,18 @@ def invite_member(shop_id: UUID, payload: schemas.MemberInvite, db: DB, user: Cu
     return {"id": str(member.id), "status": member.status}
 
 
-@router.get("/admin/seller-applications", response_model=list[schemas.SellerApplicationRead])
+@router.get("/admin/seller-applications", response_model=list[seller_schemas.SellerApplicationRead])
 def pending_applications(db: DB, admin: AdminUser):
     return db.scalars(select(SellerApplication).where(SellerApplication.status == "pending")).all()
 
 
-@router.post("/admin/seller-applications/{application_id}/approve", response_model=schemas.ShopRead)
+@router.post("/admin/seller-applications/{application_id}/approve", response_model=seller_schemas.ShopRead)
 def approve_application(application_id: UUID, db: DB, admin: AdminUser):
-    return service.approve(db, admin, application_id)
+    return seller_service.approve(db, admin, application_id)
 
 
-@router.post("/admin/seller-applications/{application_id}/reject", response_model=schemas.SellerApplicationRead)
-def reject_application(application_id: UUID, payload: schemas.RejectRequest, db: DB, admin: AdminUser):
+@router.post("/admin/seller-applications/{application_id}/reject", response_model=seller_schemas.SellerApplicationRead)
+def reject_application(application_id: UUID, payload: seller_schemas.RejectRequest, db: DB, admin: AdminUser):
     from datetime import datetime, timezone
     item = db.get(SellerApplication, application_id)
     if not item:

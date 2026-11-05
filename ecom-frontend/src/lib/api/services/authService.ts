@@ -11,7 +11,7 @@ export interface RegisterRequest {
   email: string;
   full_name: string;
   password: string;
-  confirmPassword: string;
+  confirm_password?: string;
 }
 
 export interface LoginRequest {
@@ -41,17 +41,28 @@ export interface UserResponse {
 export async function register(
   payload: RegisterRequest,
 ): Promise<UserResponse> {
-  console.log(payload);
-  return apiPost<UserResponse>("/auth/register", payload);
+  return apiPost<UserResponse>("/auth/register", {
+    ...payload,
+    email: payload.email.trim().toLowerCase(),
+    full_name: payload.full_name.trim(),
+  });
 }
 
 /**
  * Đăng nhập – lưu access token vào tokenStore và trả về thông tin user.
  */
 export async function login(payload: LoginRequest): Promise<UserResponse> {
-  const token = await apiPost<TokenResponse>("/auth/login", payload);
+  const token = await apiPost<TokenResponse>("/auth/login", {
+    ...payload,
+    email: payload.email.trim().toLowerCase(),
+  });
   tokenStore.set(token.access_token);
-  return apiGet<UserResponse>("/auth/me");
+  try {
+    return await apiGet<UserResponse>("/auth/me");
+  } catch (error) {
+    tokenStore.clear();
+    throw error;
+  }
 }
 
 /**

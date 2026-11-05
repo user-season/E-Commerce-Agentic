@@ -190,12 +190,6 @@ export function Header({
               >
                 Tất cả sản phẩm
               </Link>
-              <Link to="/products?category=Âm thanh">Âm thanh</Link>
-              <Link to="/products?category=Đồng hồ">Đồng hồ</Link>
-              <Link to="/products?category=Laptop">Laptop</Link>
-              <Link to="/promotions">Ưu đãi</Link>
-              <Link to="/seller">Kênh người bán</Link>
-              <Link to="/admin">Quản trị demo</Link>
             </div>
             <Link className="nav-right" to="/products">
               Khám phá ưu đãi <ArrowRight size={15} />

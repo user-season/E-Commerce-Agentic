@@ -5,7 +5,7 @@ from app.api.deps import DB, CurrentUser, AdminUser, ensure_shop_access
 from app.core.errors import conflict, not_found
 from app.modules.catalog import schemas, service, repository
 from app.modules.catalog.models import Brand, Category, Product, ProductVariant, ProductImage
-from app.modules.sellers.models import Shop
+from app.modules.sellers.seller_models import Shop
 
 router = APIRouter(tags=["Catalog"])
 
@@ -44,41 +44,42 @@ def create_brand(payload: schemas.BrandCreate, db: DB, admin: AdminUser):
     return item
 
 
-@router.get("/products", response_model=list[schemas.PublicProductRead])
+@router.get("/products", response_model=schemas.PublicProductPage)
 def list_products(db: DB, category_id: UUID | None = None, search: str | None = Query(default=None, max_length=100), page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100)):
     return repository.public_products(db, category_id, search, page, page_size)
-
 
 @router.get("/products/{product_id}", response_model=schemas.PublicProductDetail)
 def detail(product_id: UUID, db: DB):
     product = db.get(Product, product_id)
     if not product or product.status != "approved":
         raise not_found("Product")
+    category = db.get(Category, product.category_id)
+    if not category or not category.is_active:
+        raise not_found("Product")
     shop = db.get(Shop, product.shop_id)
     if not shop or shop.status != "active" or shop.is_on_vacation:
         raise not_found("Product")
-    variants = db.scalars(select(ProductVariant).where(
-        ProductVariant.product_id == product.id, ProductVariant.is_active.is_(True)
-    )).all()
+    variants = repository.public_variants(db, product.id)
     if not variants:
         raise not_found("Product")
+    selected_variant = next((variant for variant in variants if variant.available_quantity > 0), variants[0])
     images = db.scalars(select(ProductImage).where(ProductImage.product_id == product.id)
-                        .order_by(ProductImage.sort_order)).all()
+                        .order_by(ProductImage.sort_order, ProductImage.id)).all()
     return schemas.PublicProductDetail(
         id=product.id, shop_id=shop.id, shop_name=shop.name,
         name=product.name, slug=product.slug, category_id=product.category_id,
         min_price=min(variant.price for variant in variants),
         thumbnail_url=images[0].url if images else None,
-        description=product.description,
-        variants=[schemas.VariantRead.model_validate(variant) for variant in variants],
-        images=[schemas.ImageRead.model_validate(image) for image in images],
+        selected_variant=selected_variant, description=product.description,
+        variants=variants, images=images,
+        created_at=product.created_at.isoformat() if product.created_at else None,
     )
-
 
 @router.get("/products/{product_id}/variants", response_model=list[schemas.VariantRead])
 def public_variants(product_id: UUID, db: DB):
-    product = detail(product_id, db)
-    return db.scalars(select(ProductVariant).where(ProductVariant.product_id == product.id, ProductVariant.is_active.is_(True))).all()
+    detail(product_id, db)
+    return repository.public_variants(db, product_id)
+
 
 
 @router.post("/seller/products", response_model=schemas.ProductRead, status_code=201)

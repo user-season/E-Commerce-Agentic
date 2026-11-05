@@ -1,28 +1,70 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { paymentMethods, shippingMethods } from '../../../data/checkout';
-import {useMarketplace} from '../../../app/providers/MarketplaceProvider';
+import { shippingMethods } from '../../../data/checkout';
+import { usersService, ordersService, ApiError, type AddressRead } from '../../../lib/api';
 import { useShop } from '../../../app/providers/ShopProvider';
 import { getCheckoutTotals } from '../utils/checkoutTotals';
-export function useCheckout(){
-  const shop=useShop();const navigate=useNavigate();const {addresses:demoAddresses,vouchers}=useMarketplace();
-  const [lines]=useState(shop.selectedCheckoutLines);
-  const [addressId,setAddressId]=useState(demoAddresses.find(a=>a.isDefault)?.id??demoAddresses[0]?.id??'');
-  const [shippingId,setShippingId]=useState(shippingMethods[0].id);
-  const [paymentId,setPaymentIdState]=useState<string>(paymentMethods[0].id);
-  const setPaymentId=(id:string)=>setPaymentIdState(id);
-  const [voucherCode,setVoucherCode]=useState('');const [error,setError]=useState('');
-  const shipping=shippingMethods.find(s=>s.id===shippingId)??shippingMethods[0];
-  const totals=getCheckoutTotals(lines,shipping,voucherCode,vouchers);
-  const placeDemoOrder=()=>{
+
+export function useCheckout() {
+  const shop = useShop();
+  const navigate = useNavigate();
+  const [addresses, setAddresses] = useState<AddressRead[]>([]);
+  const [addressesLoading, setAddressesLoading] = useState(true);
+  const [lines] = useState(shop.selectedCheckoutLines);
+  const [addressId, setAddressId] = useState('');
+  const [shippingId, setShippingId] = useState(shippingMethods[0].id);
+  const [paymentId, setPaymentId] = useState<string>('cod');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    usersService.listAddresses()
+      .then((items) => {
+        if (!active) return;
+        setAddresses(items);
+        setAddressId((current) => current || items.find((item) => item.is_default)?.id || items[0]?.id || '');
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof ApiError ? cause.message : 'Không thể tải địa chỉ giao hàng.');
+      })
+      .finally(() => { if (active) setAddressesLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const shipping = shippingMethods.find((item) => item.id === shippingId) ?? shippingMethods[0];
+  const totals = useMemo(() => getCheckoutTotals(lines, shipping, '', []), [lines, shipping]);
+
+  const placeOrder = async () => {
     setError('');
-    const address=demoAddresses.find(a=>a.id===addressId);
-    const payment=paymentMethods.find(p=>p.id===paymentId);
-    if(!address||!payment||!lines.length){setError('Thiếu địa chỉ, phương thức thanh toán hoặc giỏ hàng trống.');return}
-    if(!payment.enabled){setError('Chỉ có COD ở chế độ mô phỏng.');return}
-    if(voucherCode.trim()&&!totals.eligible){setError('Voucher không hợp lệ hoặc chưa đủ giá trị đơn hàng.');return}
-    const order=shop.placeDemoOrder({addressId,shippingId,paymentId,voucherCode:totals.eligible?voucherCode.toUpperCase():'' ,subtotal:totals.subtotal,discount:totals.discount,shippingFee:totals.shippingFee,total:totals.total},lines);
-    navigate(`/orders/${order.id}/success`,{replace:true});
+    if (!addressId || !addresses.some((item) => item.id === addressId) || !lines.length) {
+      setError('Vui lòng chọn địa chỉ nhận hàng và ít nhất một sản phẩm.');
+      return;
+    }
+    if (paymentId !== 'cod') {
+      setError('Hiện chỉ hỗ trợ thanh toán khi nhận hàng (COD).');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const order = await ordersService.checkout({
+        address_id: addressId,
+        payment_method: 'COD',
+        cart_item_ids: lines.map((line) => line.cartItemId ?? line.key),
+      });
+      await shop.refreshCart();
+      shop.clearSelectedCheckout();
+      navigate(`/orders/${order.id}/success`, { replace: true });
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'Không thể tạo đơn hàng. Vui lòng thử lại.');
+    } finally {
+      setSubmitting(false);
+    }
   };
-  return {totals,addressId,setAddressId,shippingId,setShippingId,paymentId,setPaymentId,voucherCode,setVoucherCode,error,placeDemoOrder};
+
+  return {
+    totals, addresses, addressesLoading, addressId, setAddressId,
+    shippingId, setShippingId, paymentId, setPaymentId,
+    error, submitting, placeOrder,
+  };
 }

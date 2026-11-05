@@ -12,9 +12,12 @@ from app.modules.catalog.models import Product, ProductVariant
 from app.modules.inventory.models import Inventory, InventoryMovement
 from app.modules.orders.models import Order, OrderItem, ShopOrder, OrderStatusHistory
 from app.modules.orders.repository import shop_orders, order_lines
-from app.modules.orders.schemas import OrderRead, OrderDetail, ShopOrderRead, ShopOrderDetail, OrderItemRead
+from app.modules.orders.schemas import (
+    OrderRead, OrderSummary, OrderItemSummary, OrderDetail,
+    ShopOrderRead, ShopOrderDetail, OrderItemRead,
+)
 from app.modules.payments.models import Payment
-from app.modules.sellers.models import Shop
+from app.modules.sellers.seller_models import Shop
 from app.modules.shipping.models import Shipment
 from app.modules.users.user_models import Address, User
 
@@ -39,7 +42,13 @@ def _order_summary(db: Session, order: Order):
         order.status = "IN_PROGRESS"
 
 
-def checkout(db: Session, user: User, address_id: UUID, payment_method: str) -> Order:
+def checkout(
+    db: Session,
+    user: User,
+    address_id: UUID,
+    payment_method: str,
+    cart_item_ids: list[UUID] | None = None,
+) -> Order:
     # Only COD is implemented; never accept a fake online-payment success.
     if payment_method != "COD":
         raise conflict("Only COD is implemented. Online payment gateway is not connected")
@@ -49,9 +58,20 @@ def checkout(db: Session, user: User, address_id: UUID, payment_method: str) -> 
     cart = db.scalar(select(Cart).where(Cart.user_id == user.id).with_for_update())
     if not cart:
         raise conflict("Cart is empty")
-    items = db.scalars(select(CartItem).where(CartItem.cart_id == cart.id).order_by(CartItem.variant_id).with_for_update()).all()
+    items_query = select(CartItem).where(CartItem.cart_id == cart.id)
+    if cart_item_ids is not None:
+        if not cart_item_ids:
+            raise conflict("Select at least one cart item")
+        if len(cart_item_ids) != len(set(cart_item_ids)):
+            raise conflict("Duplicate cart item IDs are not allowed")
+        items_query = items_query.where(CartItem.id.in_(cart_item_ids))
+    items = db.scalars(
+        items_query.order_by(CartItem.variant_id).with_for_update()
+    ).all()
     if not items:
-        raise conflict("Cart is empty")
+        raise conflict("Cart is empty or selected cart items do not exist")
+    if cart_item_ids is not None and len(items) != len(cart_item_ids):
+        raise conflict("One or more selected cart items are unavailable")
 
     # Lock inventory rows in deterministic SKU order to prevent overselling.
     grouped = defaultdict(list)
@@ -109,15 +129,59 @@ def checkout(db: Session, user: User, address_id: UUID, payment_method: str) -> 
     return order
 
 
+def list_customer_orders(db: Session, user: User):
+    orders = db.scalars(
+        select(Order).where(Order.user_id == user.id).order_by(Order.created_at.desc())
+    ).all()
+    summaries = []
+    for order in orders:
+        items = []
+        for part in shop_orders(db, order.id):
+            shop = db.get(Shop, part.shop_id)
+            items.extend(
+                OrderItemSummary(
+                    product_id=line.product_id,
+                    product_name=line.product_name,
+                    sku_snapshot=line.sku_snapshot,
+                    quantity=line.quantity,
+                    shop_id=part.shop_id,
+                    shop_name=shop.name if shop else "Cửa hàng không còn tồn tại",
+                )
+                for line in order_lines(db, part.id)
+            )
+        summaries.append(OrderSummary.model_validate({
+            "id": order.id,
+            "order_number": order.order_number,
+            "status": order.status,
+            "total_amount": order.total_amount,
+            "items": items,
+        }))
+    return summaries
+
+
 def get_order_detail(db: Session, user: User, order_id: UUID) -> OrderDetail:
     order = db.get(Order, order_id)
     if not order or order.user_id != user.id:
         raise not_found("Order")
     pieces = []
     for part in shop_orders(db, order.id):
+        shop = db.get(Shop, part.shop_id)
         pieces.append(ShopOrderDetail(
             order=ShopOrderRead.model_validate(part),
-            items=[OrderItemRead.model_validate(line) for line in order_lines(db, part.id)],
+            shop_name=shop.name if shop else "Cửa hàng không còn tồn tại",
+            items=[
+                OrderItemRead(
+                    id=line.id,
+                    product_id=line.product_id,
+                    product_name=line.product_name,
+                    sku_snapshot=line.sku_snapshot,
+                    attributes_snapshot=line.attributes_snapshot,
+                    unit_price=line.unit_price,
+                    quantity=line.quantity,
+                    total_amount=line.total_amount,
+                )
+                for line in order_lines(db, part.id)
+            ],
         ))
     return OrderDetail(order=OrderRead.model_validate(order), shop_orders=pieces,
                        shipping_address=order.shipping_address_snapshot)

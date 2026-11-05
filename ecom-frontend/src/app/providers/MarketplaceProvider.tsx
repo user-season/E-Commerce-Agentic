@@ -10,6 +10,7 @@ import {
   type SetStateAction,
 } from "react";
 import { catalogService, apiGet } from "../../lib/api";
+import { loadAllListingProducts, mapListingSummary } from "./marketplaceCatalog";
 import type {
   Address,
   Audit,
@@ -63,6 +64,7 @@ export type MarketplaceContextValue = {
   record: (action: string, actor?: string) => void;
   categories: string[];
   setCategories: Dispatch<SetStateAction<string[]>>;
+  categoryNamesById: Record<string, string>;
   brands: string[];
   setBrands: Dispatch<SetStateAction<string[]>>;
   platformNotice: string;
@@ -98,6 +100,7 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
   );
   const [audit, setAudit] = useState<Audit[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
+  const [categoryNamesById, setCategoryNamesById] = useState<Record<string, string>>({});
   const [brands, setBrands] = useState<string[]>([]);
   const [platformNotice, setPlatformNotice] = useState<string>("");
 
@@ -127,7 +130,9 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
       const [catRes, brandRes, prodRes, shopRes] = await Promise.allSettled([
         catalogService.listCategories(),
         catalogService.listBrands(),
-        catalogService.listProducts(),
+        loadAllListingProducts(({ page, page_size }) =>
+          catalogService.listProducts({ page, page_size }),
+        ),
         apiGet<
           Array<{
             id: string;
@@ -143,36 +148,15 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
       if (catRes.status === "fulfilled" && Array.isArray(catRes.value)) {
         setCategories(catRes.value.map((c) => c.name));
         catRes.value.forEach((c) => catMap.set(c.id, c.name));
+        setCategoryNamesById(Object.fromEntries(catMap));
       }
 
       if (brandRes.status === "fulfilled" && Array.isArray(brandRes.value)) {
         setBrands(brandRes.value.map((b) => b.name));
       }
 
-      if (prodRes.status === "fulfilled" && Array.isArray(prodRes.value)) {
-        const mapped: Product[] = prodRes.value.map((p) => ({
-          id: p.id,
-          slug: p.slug,
-          name: p.name,
-          category: catMap.get(p.category_id) || "",
-          brand: p.shop_name || "NAOH",
-          image:
-            p.thumbnail_url ||
-            "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=85",
-          gallery: p.thumbnail_url ? [p.thumbnail_url] : [],
-          price: p.min_price || 0,
-          rating: 5,
-          reviews: 0,
-          createdAt: new Date().toISOString(),
-          sellerId: p.shop_id,
-          description: "",
-          highlights: [],
-          specifications: [],
-          variants: [
-            { id: "standard", label: "Tiêu chuẩn", priceDelta: 0, stock: 10 },
-          ],
-        }));
-        setProducts(mapped);
+      if (prodRes.status === "fulfilled") {
+        setProducts(prodRes.value.map((product) => mapListingSummary(product, catMap)));
       }
 
       if (shopRes.status === "fulfilled" && Array.isArray(shopRes.value)) {
@@ -254,6 +238,7 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
         record,
         categories,
         setCategories,
+        categoryNamesById,
         brands,
         setBrands,
         platformNotice,

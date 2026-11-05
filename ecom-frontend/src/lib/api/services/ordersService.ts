@@ -13,7 +13,9 @@ import { apiGet, apiPost } from "../client";
 
 export interface CheckoutRequest {
   address_id: string;
-  payment_method?: string;
+  payment_method?: 'COD';
+  /** Omitted for the full cart; when present, checkout only these cart line IDs. */
+  cart_item_ids?: string[];
 }
 
 export interface OrderRead {
@@ -21,6 +23,19 @@ export interface OrderRead {
   order_number: string;
   status: string;
   total_amount: number;
+}
+
+export interface OrderItemSummary {
+  product_id: string;
+  product_name: string;
+  sku_snapshot: string;
+  quantity: number;
+  shop_id: string;
+  shop_name: string;
+}
+
+export interface OrderSummary extends OrderRead {
+  items: OrderItemSummary[];
 }
 
 export interface ShopOrderRead {
@@ -33,6 +48,7 @@ export interface ShopOrderRead {
 
 export interface OrderItemRead {
   id: string;
+  product_id: string;
   product_name: string;
   sku_snapshot: string;
   attributes_snapshot: Record<string, string>;
@@ -43,6 +59,7 @@ export interface OrderItemRead {
 
 export interface ShopOrderDetail {
   order: ShopOrderRead;
+  shop_name: string;
   items: OrderItemRead[];
 }
 
@@ -64,8 +81,8 @@ export async function checkout(payload: CheckoutRequest): Promise<OrderRead> {
 /**
  * Lấy danh sách đơn hàng của user.
  */
-export async function listOrders(): Promise<OrderRead[]> {
-  return apiGet<OrderRead[]>("/orders");
+export async function listOrders(): Promise<OrderSummary[]> {
+  return apiGet<OrderSummary[]>("/orders");
 }
 
 /**

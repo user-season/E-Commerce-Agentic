@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
 import { adminService, type AdminUserRead, type AdminShopRead, type SellerApplicationRead } from "../../lib/api";
 import { useShop } from "../../app/providers/ShopProvider";
 import { PageHeading, Pill } from "../../features/marketplace/components/WorkspaceLayout";
@@ -214,8 +213,7 @@ export function AdminSellerApprovalsPage() {
             <div className="workspace-row">
               <div>
                 <h3>{a.shop_name}</h3>
-                <p>Email: {a.business_email} · SĐT: {a.phone}</p>
-                {a.tax_id && <small>Mã số thuế: {a.tax_id}</small>}
+                <p>Slug: {a.slug} · Loại hình: {a.business_type === "company" ? "Doanh nghiệp" : "Cá nhân"}</p>
               </div>
               <Pill status={a.status} />
             </div>

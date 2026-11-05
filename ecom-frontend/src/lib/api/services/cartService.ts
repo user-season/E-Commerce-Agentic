@@ -16,8 +16,15 @@ export interface CartLine {
   quantity: number;
   unit_price: number;
   subtotal: number;
+  product_id: string;
+  product_slug: string;
   product_name: string;
+  shop_id: string;
+  shop_name: string;
   sku: string;
+  attributes: Record<string, string>;
+  available_quantity: number;
+  image_url: string | null;
 }
 
 export interface CartRead {

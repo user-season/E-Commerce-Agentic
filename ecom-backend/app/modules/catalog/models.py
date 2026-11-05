@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, JSON, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, JSON, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, IdMixin, TimestampMixin
 
@@ -22,7 +22,9 @@ class Brand(Base, IdMixin):
 
 class Product(Base, IdMixin, TimestampMixin):
     __tablename__ = "products"
-    __table_args__ = (UniqueConstraint("shop_id", "slug"),)
+    __table_args__ = (
+        UniqueConstraint("shop_id", "slug"),
+    )
     shop_id: Mapped[UUID] = mapped_column(ForeignKey("shops.id"), index=True)
     category_id: Mapped[UUID] = mapped_column(ForeignKey("categories.id"), index=True)
     brand_id: Mapped[UUID | None] = mapped_column(ForeignKey("brands.id"))

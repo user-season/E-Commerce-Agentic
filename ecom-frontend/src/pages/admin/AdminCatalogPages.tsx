@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { adminService, catalogService, type ProductModerationItem } from "../../lib/api";
 import { useShop } from "../../app/providers/ShopProvider";
-import { Field, PageHeading, Pill } from "../../features/marketplace/components/WorkspaceLayout";
+import { PageHeading, Pill } from "../../features/marketplace/components/WorkspaceLayout";
 
 export function AdminModerationPage() {
   const [items, setItems] = useState<ProductModerationItem[]>([]);

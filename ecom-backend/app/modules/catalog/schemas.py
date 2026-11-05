@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 class CategoryCreate(BaseModel):
     name: str = Field(min_length=2, max_length=150)
-    slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=180)
     parent_id: UUID | None = None
 
 
@@ -60,6 +60,7 @@ class VariantRead(BaseModel):
     price: Decimal
     attributes: dict
     is_active: bool
+    available_quantity: int = 0
 
 
 class ProductModerate(BaseModel):
@@ -91,6 +92,16 @@ class PublicProductRead(BaseModel):
     category_id: UUID
     min_price: Decimal
     thumbnail_url: str | None
+    selected_variant: VariantRead
+    created_at: str | None = None
+
+
+class PublicProductPage(BaseModel):
+    items: list[PublicProductRead]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
 
 
 class PublicProductDetail(PublicProductRead):

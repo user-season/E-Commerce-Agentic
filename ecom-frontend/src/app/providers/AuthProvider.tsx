@@ -40,7 +40,7 @@ export type AuthContextValue = {
     full_name: string,
     email: string,
     password: string,
-    confirmPassword: string,
+    confirm_password: string,
   ) => Promise<UserResponse>;
   /** Đăng xuất – xóa token trong bộ nhớ */
   logout: () => void;
@@ -118,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       full_name: string,
       email: string,
       password: string,
-      confirmPassword: string,
+      confirm_password: string,
     ): Promise<UserResponse> => {
       setAuthError(null);
       try {
@@ -126,7 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           full_name,
           email,
           password,
-          confirmPassword,
+          confirm_password,
         });
         return createdUser;
       } catch (err) {

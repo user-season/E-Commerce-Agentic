@@ -3,7 +3,10 @@ import { useNavigate } from "react-router";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { useShop } from "../../app/providers/ShopProvider";
 import { usersService, type AddressRead } from "../../lib/api";
-import { Field, PageHeading } from "../../features/marketplace/components/WorkspaceLayout";
+import {
+  Field,
+  PageHeading,
+} from "../../features/marketplace/components/WorkspaceLayout";
 
 export function ProfilePage() {
   const { user } = useAuth();
@@ -41,7 +44,9 @@ export function SecurityPage() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (pass.length < 12 || pass !== confirm) {
-      return notify("Mật khẩu mới phải từ 12 ký tự trở lên và trùng khớp xác nhận");
+      return notify(
+        "Mật khẩu mới phải từ 12 ký tự trở lên và trùng khớp xác nhận",
+      );
     }
     notify("Biểu mẫu hợp lệ.");
     setOldPass("");
@@ -118,7 +123,12 @@ export function AddressPage() {
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!recipientName.trim() || !recipientPhone.trim() || !addressLine.trim() || !province.trim()) {
+    if (
+      !recipientName.trim() ||
+      !recipientPhone.trim() ||
+      !addressLine.trim() ||
+      !province.trim()
+    ) {
       shop.notify("Vui lòng điền đầy đủ họ tên, SĐT, địa chỉ và tỉnh/thành");
       return;
     }
@@ -168,7 +178,9 @@ export function AddressPage() {
       />
 
       {loading ? (
-        <div className="workspace-card"><p>Đang tải danh sách địa chỉ từ database...</p></div>
+        <div className="workspace-card">
+          <p>Đang tải danh sách địa chỉ từ database...</p>
+        </div>
       ) : addresses.length === 0 ? (
         <div className="workspace-card">
           <p>Bạn chưa lưu địa chỉ nhận hàng nào trong cơ sở dữ liệu.</p>
@@ -179,7 +191,9 @@ export function AddressPage() {
             <div className="workspace-card" key={a.id}>
               <strong>
                 {a.recipient_name}{" "}
-                {a.is_default && <small className="default-chip">Mặc định</small>}
+                {a.is_default && (
+                  <small className="default-chip">Mặc định</small>
+                )}
               </strong>
               <p>SĐT: {a.recipient_phone}</p>
               <p>
@@ -245,7 +259,15 @@ export function AddressPage() {
             onChange={(e) => setAddressLine(e.target.value)}
           />
         </Field>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "12px", cursor: "pointer" }}>
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            fontSize: "12px",
+            cursor: "pointer",
+          }}
+        >
           <input
             type="checkbox"
             checked={isDefault}
@@ -255,7 +277,7 @@ export function AddressPage() {
         </label>
         <div className="actions">
           <button className="btn btn-dark" type="submit" disabled={saving}>
-            {saving ? "Đang lưu..." : "Lưu địa chỉ vào DB"}
+            {saving ? "Đang lưu..." : "Lưu"}
           </button>
         </div>
       </form>
@@ -275,9 +297,10 @@ export function DeleteDemoAccountPage() {
         description="Đăng xuất hoặc kết thúc phiên hoạt động trên trình duyệt."
       />
       <div className="workspace-card workspace-form">
-        <p>
-          Bạn đang đăng nhập phiên tài khoản bảo mật bằng JWT lưu trữ an toàn trong bộ nhớ.
-        </p>
+        {/* <p>
+          Bạn đang đăng nhập phiên tài khoản bảo mật bằng JWT lưu trữ an toàn
+          trong bộ nhớ.
+        </p> */}
         <div className="actions">
           <button
             type="button"

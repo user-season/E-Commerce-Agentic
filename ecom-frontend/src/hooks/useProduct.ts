@@ -9,12 +9,14 @@ export interface UseProductState {
   product: PublicProductDetail | null;
   loading: boolean;
   error: string | null;
+  refetch: () => void;
 }
 
 export function useProduct(productId: string | undefined): UseProductState {
   const [product, setProduct] = useState<PublicProductDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     if (!productId) return;
@@ -42,7 +44,7 @@ export function useProduct(productId: string | undefined): UseProductState {
     return () => {
       cancelled = true;
     };
-  }, [productId]);
+  }, [productId, tick]);
 
-  return { product, loading, error };
+  return { product, loading, error, refetch: () => setTick((value) => value + 1) };
 }

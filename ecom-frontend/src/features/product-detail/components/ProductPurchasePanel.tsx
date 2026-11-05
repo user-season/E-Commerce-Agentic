@@ -6,7 +6,7 @@ import { useProductOptions } from '../hooks/useProductOptions';
 export function ProductPurchasePanel({product}:{product:Product}){
   const shop=useShop();const navigate=useNavigate();const {variant,quantity,selectVariant,setQuantity}=useProductOptions(product.variants);
   const loved=shop.wishlist.includes(product.id);
-  const add=()=>{if(variant)shop.addItem(product.id,quantity,variant.id)};
+  const add=()=>{if(variant)shop.addItem(product.id,quantity,variant.id,product)};
   return <section className="detail-purchase"><span className="detail-kicker">{product.category} / NAOH SELECTION</span><h1>{product.name}</h1>
     <div className="detail-rating"><Star size={17} fill="currentColor"/><b>{product.rating}</b><span>({product.reviews} đánh giá)</span><span className="detail-rating-sep">|</span><span>Mã: NA-{String(product.id).padStart(4,'0')}</span></div>
     <div className="detail-price"><strong>{vnd(product.price+(variant?.priceDelta??0))}</strong>{product.originalPrice&&<del>{vnd(product.originalPrice+(variant?.priceDelta??0))}</del>}</div>

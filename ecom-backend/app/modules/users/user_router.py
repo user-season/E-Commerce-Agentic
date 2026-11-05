@@ -6,7 +6,7 @@ from app.core.errors import not_found
 from app.modules.users.user_models import Address, FollowedShop, Wishlist
 from app.modules.users.user_schemas import AddressCreate, AddressRead
 from app.modules.catalog.models import Product
-from app.modules.sellers.models import Shop
+from app.modules.sellers.seller_models import Shop
 
 router = APIRouter(prefix="/users/me", tags=["Customer"])
 

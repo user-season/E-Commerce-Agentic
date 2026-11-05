@@ -18,7 +18,7 @@ export function filterProducts(products: Product[], filters: ProductFilters): Pr
         case 'price-desc': return b.price - a.price;
         case 'rating': return b.rating - a.rating;
         case 'newest': return b.createdAt.localeCompare(a.createdAt);
-        default: return a.id - b.id;
+        default: return String(a.id).localeCompare(String(b.id));
       }
     });
 }

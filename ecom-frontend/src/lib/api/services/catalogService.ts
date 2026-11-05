@@ -29,6 +29,7 @@ export interface VariantRead {
   price: number;
   attributes: Record<string, string>;
   is_active: boolean;
+  available_quantity: number;
 }
 
 export interface ImageRead {
@@ -48,6 +49,17 @@ export interface PublicProductRead {
   category_id: string;
   min_price: number;
   thumbnail_url: string | null;
+  selected_variant: VariantRead;
+  created_at?: string | null;
+  variants?: VariantRead[];
+}
+
+export interface ProductPage {
+  items: PublicProductRead[];
+  page: number;
+  page_size: number;
+  total: number;
+  total_pages: number;
 }
 
 export interface PublicProductDetail extends PublicProductRead {
@@ -70,8 +82,8 @@ export interface ListProductsParams {
  */
 export async function listProducts(
   params?: ListProductsParams,
-): Promise<PublicProductRead[]> {
-  return apiGet<PublicProductRead[]>("/products", {
+): Promise<ProductPage> {
+  return apiGet<ProductPage>("/products", {
     params: params as Record<string, string | number | undefined>,
   });
 }

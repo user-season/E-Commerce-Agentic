@@ -6,8 +6,8 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import conflict, not_found
 from app.modules.access.models import Role, UserRole
-from app.modules.sellers.models import SellerApplication, Shop, ShopMember
-from app.modules.sellers.schemas import SellerApplicationCreate
+from app.modules.sellers.seller_models import SellerApplication, Shop, ShopMember
+from app.modules.sellers.seller_schemas import SellerApplicationCreate
 from app.modules.users.user_models import User
 from app.modules.admin.service import audit
 
@@ -19,7 +19,11 @@ def apply(db: Session, user: User, data: SellerApplicationCreate) -> SellerAppli
         raise conflict("A pending application already exists")
     record = SellerApplication(applicant_id=user.id, **data.model_dump())
     db.add(record)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise conflict("Seller application conflicts with an existing record") from exc
     db.refresh(record)
     return record
 

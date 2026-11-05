@@ -35,11 +35,11 @@ export function NewsletterSection() {
               Đăng ký <ArrowRight size={16} />
             </button>
           </div>
-          {/* <small>
+          <small>
             {done
               ? "Đã ghi nhận trong trình duyệt (demo, chưa gửi email)."
               : "Bản demo chưa kết nối dịch vụ email."}
-          </small> */}
+          </small>
         </form>
       </div>
     </section>

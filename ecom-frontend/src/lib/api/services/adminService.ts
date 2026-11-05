@@ -31,12 +31,12 @@ export interface SellerApplicationRead {
   id: string;
   applicant_id: string;
   shop_name: string;
-  business_email: string;
-  phone: string;
-  tax_id?: string;
-  identity_card?: string;
+  slug: string;
+  business_type: "individual" | "company";
   status: string;
-  rejection_reason?: string;
+  rejection_reason: string | null;
+  reviewed_at: string | null;
+  created_at: string;
 }
 
 export interface ProductModerationItem {
@@ -64,7 +64,7 @@ export async function getDashboard(): Promise<AdminDashboard> {
 
 /** Lấy danh sách tài khoản người dùng từ DB */
 export async function listUsers(page = 1, pageSize = 50): Promise<AdminUserRead[]> {
-  return apiGet<AdminUserRead[]>("/admin/users", { page, page_size: pageSize });
+  return apiGet<AdminUserRead[]>("/admin/users", { params: { page, page_size: pageSize } });
 }
 
 /** Cập nhật trạng thái người dùng (active / suspended) */
@@ -74,7 +74,7 @@ export async function updateUserStatus(userId: string, status: "active" | "suspe
 
 /** Lấy danh sách gian hàng trong hệ thống */
 export async function listShops(page = 1, pageSize = 50): Promise<AdminShopRead[]> {
-  return apiGet<AdminShopRead[]>("/admin/shops", { page, page_size: pageSize });
+  return apiGet<AdminShopRead[]>("/admin/shops", { params: { page, page_size: pageSize } });
 }
 
 /** Lấy danh sách đơn xin mở gian hàng đang chờ duyệt */
