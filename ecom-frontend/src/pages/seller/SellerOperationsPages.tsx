@@ -1,90 +1,122 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useMarketplace } from "../../app/providers/MarketplaceProvider";
 import { useShop } from "../../app/providers/ShopProvider";
-import { sellerService, type ShopRead } from "../../lib/api";
+import { ApiError, sellerService, type ShopRead } from "../../lib/api";
+import type { ConversationRead, ShopOrderRead } from "../../lib/api/services/sellerService";
 import { vnd } from "../../data/store";
 import { Field, PageHeading, Pill, uid } from "../../features/marketplace/components/WorkspaceLayout";
-import { useOrderTransition } from "../../features/marketplace/hooks/useOrderTransition";
+
+const SELLER_STATUS_LABELS: Record<string, string> = {
+  PENDING: "Chờ xác nhận",
+  CONFIRMED: "Đã xác nhận",
+  PROCESSING: "Đang chuẩn bị hàng",
+  SHIPPED: "Đang giao",
+  DELIVERED: "Đã giao",
+  CANCELLED: "Đã hủy",
+};
 
 export function SellerOrdersPage() {
-  const m = useMarketplace();
-  const shop = useShop();
-  const transition = useOrderTransition();
   const [shops, setShops] = useState<ShopRead[]>([]);
+  const [orders, setOrders] = useState<ShopOrderRead[]>([]);
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    sellerService
-      .getMyShops()
-      .then((data) => setShops(data))
-      .catch(() => setShops([]))
-      .finally(() => setLoading(false));
-  }, []);
+  const [workingId, setWorkingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const activeShop = shops[0];
-  const orders = activeShop
-    ? shop.getDemoOrders().filter((o) => o.lines.some((l) => l.product.sellerId === activeShop.id))
-    : [];
+  const refetchOrders = useCallback(() => setRefreshKey((key) => key + 1), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    sellerService.getMyShops()
+      .then(async (data) => {
+        if (cancelled) return;
+        setShops(data);
+        if (!data.length) {
+          setOrders([]);
+          return;
+        }
+        const result = await sellerService.getShopOrders(data[0].id);
+        if (!cancelled) setOrders(result);
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) {
+          setError(cause instanceof ApiError ? cause.message : "Không thể tải đơn hàng gian hàng.");
+          setOrders([]);
+        }
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [refreshKey]);
+
+  const updateOrder = async (partId: string, action: "advance" | "cancel") => {
+    setWorkingId(partId);
+    setError(null);
+    try {
+      if (action === "cancel") await sellerService.cancelShopOrder(partId);
+      else await sellerService.advanceShopOrder(partId);
+      refetchOrders();
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : "Không thể cập nhật trạng thái đơn hàng.");
+    } finally {
+      setWorkingId(null);
+    }
+  };
 
   return (
     <>
-      <PageHeading
-        title="Đơn hàng gian hàng"
-        description="Xử lý xác nhận, đóng gói và giao hàng cho người mua."
-      />
-
+      <PageHeading title="Đơn hàng gian hàng" description="Xử lý xác nhận, chuẩn bị và giao hàng cho người mua." />
+      {error && <p role="alert" className="checkout-error">{error}</p>}
       {loading ? (
-        <div className="workspace-card"><p>Đang tải danh sách đơn hàng...</p></div>
+        <div className="workspace-card"><p role="status">Đang tải danh sách đơn hàng...</p></div>
+      ) : error && shops.length === 0 ? (
+        <div className="workspace-card"><p>Không thể xác định gian hàng để tải đơn hàng. Vui lòng thử tải lại trang.</p></div>
       ) : shops.length === 0 ? (
         <div className="workspace-card">
           <p>Bạn chưa có gian hàng nào để quản lý đơn hàng.</p>
-          <Link to="/seller/register" className="btn btn-dark" style={{ marginTop: 12, display: "inline-block" }}>
-            Đăng ký mở gian hàng →
-          </Link>
+          <Link to="/seller/register" className="btn btn-dark" style={{ marginTop: 12, display: "inline-block" }}>Đăng ký mở gian hàng →</Link>
         </div>
       ) : orders.length === 0 ? (
-        <div className="workspace-card">
-          <p>Hiện chưa có đơn đặt hàng nào cho gian hàng của bạn.</p>
-        </div>
+        <div className="workspace-card"><p>Hiện chưa có đơn đặt hàng nào cho gian hàng {activeShop?.name}.</p></div>
       ) : (
         <div className="workspace-stack">
-          {orders.map((o) => (
-            <div className="workspace-card" key={o.id}>
+          {orders.map((order) => (
+            <article className="workspace-card" key={order.id}>
               <div className="workspace-row">
-                <strong>{o.id}</strong>
-                <Pill status={m.orderStatuses[o.id] || "Chờ xác nhận"} />
+                <strong>Mã đơn: {order.order_number}</strong>
+                <Pill status={SELLER_STATUS_LABELS[order.status] ?? order.status} />
               </div>
-              <p>
-                {o.lines
-                  .filter((l) => l.product.sellerId === activeShop.id)
-                  .map((l) => `${l.product.name} x${l.quantity}`)
-                  .join(", ")}
-              </p>
-              <b>{vnd(o.total)}</b>
+              <p>Khách hàng: {order.customer_name} · {order.customer_email}</p>
+              <p>Địa chỉ nhận hàng: {[order.shipping_address.recipient_name, order.shipping_address.recipient_phone, order.shipping_address.address_line, order.shipping_address.ward, order.shipping_address.district, order.shipping_address.province].filter((value): value is string => typeof value === "string" && value.length > 0).join(" · ")}</p>
+              <div>
+                {order.items.map((item) => (
+                  <div className="order-line" key={item.id}>
+                    <div><strong>{item.product_name}</strong><p>Mã SP: {item.sku_snapshot} · SL: {item.quantity}</p></div>
+                    <b>{vnd(Number(item.total_amount))}</b>
+                  </div>
+                ))}
+              </div>
+              <div className="workspace-row"><span>Tạm tính</span><b>{vnd(Number(order.subtotal_amount))}</b></div>
               <div className="actions">
-                {[
-                  ["Chờ xác nhận", "Đang đóng gói"],
-                  ["Đang đóng gói", "Đang giao"],
-                  ["Đang giao", "Đã giao"],
-                ]
-                  .filter(([from]) => (m.orderStatuses[o.id] || "Chờ xác nhận") === from)
-                  .map(([from, to]) => (
-                    <button
-                      key={from}
-                      className="btn btn-dark"
-                      onClick={() => transition(o, to, "Seller")}
-                    >
-                      Chuyển: {to}
-                    </button>
-                  ))}
-                {(m.orderStatuses[o.id] || "Chờ xác nhận") === "Chờ xác nhận" && (
-                  <button onClick={() => transition(o, "Đã hủy", "Seller")}>
-                    Từ chối / hủy
+                {({ PENDING: "Xác nhận đơn", CONFIRMED: "Bắt đầu chuẩn bị", PROCESSING: "Xác nhận đã giao vận chuyển" } as Record<string, string>)[order.status] && (
+                  <button className="btn btn-dark" disabled={workingId !== null} onClick={() => void updateOrder(order.id, "advance")}>
+                    {workingId === order.id ? "Đang cập nhật…" : ({ PENDING: "Xác nhận đơn", CONFIRMED: "Bắt đầu chuẩn bị", PROCESSING: "Xác nhận đã giao vận chuyển" } as Record<string, string>)[order.status]}
+                  </button>
+                )}
+                {["PENDING", "CONFIRMED", "PROCESSING"].includes(order.status) && (
+                  <button disabled={workingId !== null} onClick={() => {
+                    if (window.confirm(`Bạn có chắc muốn hủy đơn ${order.order_number} của gian hàng?`)) {
+                      void updateOrder(order.id, "cancel");
+                    }
+                  }}>
+                    {workingId === order.id ? "Đang cập nhật…" : "Hủy đơn"}
                   </button>
                 )}
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}
@@ -397,90 +429,86 @@ export function SellerReviewsPage() {
 }
 
 export function SellerMessagesPage() {
-  const m = useMarketplace();
   const [shops, setShops] = useState<ShopRead[]>([]);
+  const [conversations, setConversations] = useState<ConversationRead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [workingId, setWorkingId] = useState<string | null>(null);
   const [message, setMessage] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const activeShop = shops[0];
+
+  const loadConversations = async (shopId: string) => {
+    setConversations(await sellerService.getSellerConversations(shopId));
+  };
 
   useEffect(() => {
-    sellerService
-      .getMyShops()
-      .then((data) => setShops(data))
-      .catch(() => setShops([]))
-      .finally(() => setLoading(false));
+    if (!activeShop) return;
+    const timer = window.setInterval(() => {
+      void loadConversations(activeShop.id).catch((cause: unknown) => {
+        setError(cause instanceof ApiError ? cause.message : "Không thể làm mới hộp thư.");
+      });
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [activeShop?.id]);
+  useEffect(() => {
+    let cancelled = false;
+    sellerService.getMyShops()
+      .then(async (data) => {
+        if (cancelled) return;
+        setShops(data);
+        if (data[0]) {
+          const result = await sellerService.getSellerConversations(data[0].id);
+          if (!cancelled) setConversations(result);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) setError(cause instanceof ApiError ? cause.message : "Không thể tải hộp thư.");
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, []);
 
-  const activeShop = shops[0];
-  const messages = activeShop
-    ? m.messages.filter((x) => x.shopId === activeShop.id)
-    : [];
-  const contacts = [...new Set(messages.map((x) => x.customerEmail))];
+  const send = async (conversationId: string) => {
+    const text = message[conversationId]?.trim();
+    if (!text || !activeShop) return;
+    setWorkingId(conversationId); setError("");
+    try {
+      await sellerService.sendConversationMessage(conversationId, text);
+      await loadConversations(activeShop.id);
+      setMessage((current) => ({ ...current, [conversationId]: "" }));
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : "Không thể gửi tin nhắn.");
+    } finally { setWorkingId(null); }
+  };
 
   return (
     <>
-      <PageHeading
-        title="Hộp thư khách hàng"
-        description="Tư vấn và giải đáp thắc mắc cho người mua hàng."
-      />
-
-      {loading ? (
-        <div className="workspace-card"><p>Đang tải hội thoại tin nhắn...</p></div>
-      ) : shops.length === 0 ? (
-        <div className="workspace-card">
-          <p>Bạn chưa có gian hàng nào để nhận tin nhắn.</p>
-        </div>
-      ) : contacts.length === 0 ? (
-        <div className="workspace-card">
-          <p>Chưa có cuộc trò chuyện nào từ khách hàng.</p>
-        </div>
-      ) : (
-        contacts.map((email) => (
-          <div className="workspace-card workspace-form" key={email}>
-            <h3>{email}</h3>
-            <div className="message-thread">
-              {messages
-                .filter((x) => x.customerEmail === email)
-                .map((x) => (
-                  <div
-                    className={`chat-bubble ${x.sender === "seller" ? "mine" : ""}`}
-                    key={x.id}
-                  >
-                    <small>{x.sender === "seller" ? "Shop" : "Khách"}</small>
-                    <p>{x.text}</p>
-                  </div>
-                ))}
-            </div>
-            <div className="actions">
-              <input
-                placeholder="Nhập câu trả lời..."
-                value={message[email] || ""}
-                onChange={(e) => setMessage((v) => ({ ...v, [email]: e.target.value }))}
-              />
-              <button
-                className="btn btn-dark"
-                disabled={!message[email]?.trim() || !activeShop}
-                onClick={() => {
-                  if (!activeShop) return;
-                  m.setMessages((v) => [
-                    ...v,
-                    {
-                      id: uid(),
-                      shopId: activeShop.id,
-                      sender: "seller",
-                      text: message[email].trim(),
-                      createdAt: new Date().toISOString(),
-                      customerEmail: email,
-                    },
-                  ]);
-                  setMessage((s) => ({ ...s, [email]: "" }));
-                }}
-              >
-                Trả lời
-              </button>
-            </div>
+      <PageHeading title="Hộp thư khách hàng" description="Tư vấn và giải đáp thắc mắc cho người mua hàng." />
+      {error && <p role="alert" className="checkout-error">{error}</p>}
+      {loading ? <div className="workspace-card"><p role="status">Đang tải hội thoại tin nhắn...</p></div> : shops.length === 0 ? (
+        <div className="workspace-card"><p>Bạn chưa có gian hàng nào để nhận tin nhắn.</p></div>
+      ) : conversations.length === 0 ? (
+        <div className="workspace-card"><p>Chưa có cuộc trò chuyện nào từ khách hàng.</p></div>
+      ) : conversations.map((conversation) => (
+        <div className="workspace-card workspace-form" key={conversation.id}>
+          <h3>{conversation.customer_name} · {conversation.customer_email}</h3>
+          <div className="message-thread">
+            {conversation.messages.map((item) => (
+              <div className={`chat-bubble ${item.sender_id !== conversation.customer_id ? "mine" : ""}`} key={item.id}>
+                <small>{item.sender_id !== conversation.customer_id ? "Shop" : conversation.customer_name}</small>
+                <p>{item.body}</p>
+                <small>{new Date(item.created_at).toLocaleString("vi-VN")}</small>
+              </div>
+            ))}
           </div>
-        ))
-      )}
+          <div className="actions">
+            <input placeholder="Nhập câu trả lời..." value={message[conversation.id] || ""} onChange={(event) => setMessage((current) => ({ ...current, [conversation.id]: event.target.value }))} />
+            <button className="btn btn-dark" disabled={!message[conversation.id]?.trim() || workingId !== null} onClick={() => void send(conversation.id)}>
+              {workingId === conversation.id ? "Đang gửi…" : "Trả lời"}
+            </button>
+          </div>
+        </div>
+      ))}
     </>
   );
 }

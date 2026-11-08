@@ -8,14 +8,42 @@
  *   POST /orders/shop-orders/:id/received
  */
 import { apiGet, apiPost } from "../client";
+import { normalizeMoney, type MoneyInput } from '../../money';
 
 // ─── Types khớp với backend schemas ─────────────────────────────────────────
 
-export interface CheckoutRequest {
+export interface CheckoutQuoteRequest {
   address_id: string;
-  payment_method?: 'COD';
-  /** Omitted for the full cart; when present, checkout only these cart line IDs. */
-  cart_item_ids?: string[];
+  payment_method: 'COD';
+  cart_item_ids: string[];
+}
+
+export interface CheckoutRequest extends CheckoutQuoteRequest {
+  expected_total: string;
+  quote_token: string;
+  idempotency_key: string;
+}
+
+export interface CheckoutQuote {
+  quote_token: string;
+  subtotal_amount: number;
+  shipping_amount: number;
+  total_amount: number;
+  shipping_policy: string;
+  shops: Array<{ shop_id: string; subtotal_amount: number; shipping_amount: number; total_amount: number }>;
+  lines: Array<{ cart_item_id: string; quantity: number; unit_price: number; total_amount: number }>;
+}
+
+export async function quoteCheckout(payload: CheckoutQuoteRequest): Promise<CheckoutQuote> {
+  type Amounts = { subtotal_amount: MoneyInput; shipping_amount: MoneyInput; total_amount: MoneyInput };
+  const quote = await apiPost<Omit<CheckoutQuote, keyof Amounts | 'shops' | 'lines'> & Amounts & {
+    shops: Array<Amounts & { shop_id: string }>;
+    lines: Array<{ cart_item_id: string; quantity: number; unit_price: MoneyInput; total_amount: MoneyInput }>;
+  }>('/checkout/quote', payload);
+  const amounts = (value: Amounts) => ({ subtotal_amount: normalizeMoney(value.subtotal_amount),
+    shipping_amount: normalizeMoney(value.shipping_amount), total_amount: normalizeMoney(value.total_amount) });
+  return { ...quote, ...amounts(quote), shops: quote.shops.map((shop) => ({ ...shop, ...amounts(shop) })),
+    lines: quote.lines.map((line) => ({ ...line, unit_price: normalizeMoney(line.unit_price), total_amount: normalizeMoney(line.total_amount) })) };
 }
 
 export interface OrderRead {
@@ -74,22 +102,44 @@ export interface OrderDetail {
 /**
  * Đặt hàng từ giỏ hàng hiện tại.
  */
+type OrderResponse = Omit<OrderRead, 'total_amount'> & { total_amount: MoneyInput };
+type ShopOrderResponse = Omit<ShopOrderRead, 'subtotal_amount'> & { subtotal_amount: MoneyInput };
+type OrderItemResponse = Omit<OrderItemRead, 'unit_price' | 'total_amount'> & { unit_price: MoneyInput; total_amount: MoneyInput };
+
 export async function checkout(payload: CheckoutRequest): Promise<OrderRead> {
-  return apiPost<OrderRead>("/checkout", payload);
+  const order = await apiPost<OrderResponse>("/checkout", payload);
+  // A POST response already means the order exists. Keep its ID even if optional
+  // response money is malformed; never turn a committed checkout into a retry prompt.
+  let total = Number.NaN;
+  try { total = normalizeMoney(order.total_amount); } catch { /* fetch order detail to recover display; preserve committed ID */ }
+  return { ...order, total_amount: total };
 }
 
 /**
  * Lấy danh sách đơn hàng của user.
  */
 export async function listOrders(): Promise<OrderSummary[]> {
-  return apiGet<OrderSummary[]>("/orders");
+  const orders = await apiGet<Array<Omit<OrderSummary, 'total_amount'> & { total_amount: MoneyInput }>>("/orders");
+  return orders.map((order) => ({ ...order, total_amount: normalizeMoney(order.total_amount) }));
 }
 
 /**
  * Xem chi tiết một đơn hàng.
  */
 export async function getOrder(orderId: string): Promise<OrderDetail> {
-  return apiGet<OrderDetail>(`/orders/${orderId}`);
+  const detail = await apiGet<Omit<OrderDetail, 'order' | 'shop_orders'> & {
+    order: OrderResponse;
+    shop_orders: Array<{ order: ShopOrderResponse; shop_name: string; items: OrderItemResponse[] }>;
+  }>(`/orders/${orderId}`);
+  return {
+    ...detail,
+    order: { ...detail.order, total_amount: normalizeMoney(detail.order.total_amount) },
+    shop_orders: detail.shop_orders.map((part) => ({
+      ...part,
+      order: { ...part.order, subtotal_amount: normalizeMoney(part.order.subtotal_amount) },
+      items: part.items.map((item) => ({ ...item, unit_price: normalizeMoney(item.unit_price), total_amount: normalizeMoney(item.total_amount) })),
+    })),
+  };
 }
 
 /**

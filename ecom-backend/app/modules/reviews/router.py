@@ -10,6 +10,13 @@ from app.modules.reviews.schemas import ReviewCreate, ReviewRead
 router = APIRouter(prefix="/reviews", tags=["Reviews"])
 
 
+@router.get("/me", response_model=list[ReviewRead])
+def my_reviews(db: DB, user: CurrentUser):
+    # Include hidden reviews for their author so moderated items cannot be reviewed twice.
+    return db.scalars(select(ProductReview).where(ProductReview.user_id == user.id)
+                      .order_by(ProductReview.created_at.desc(), ProductReview.id)).all()
+
+
 @router.get("/product/{product_id}", response_model=list[ReviewRead])
 def public_reviews(product_id: UUID, db: DB):
     return db.scalars(select(ProductReview).where(ProductReview.product_id == product_id, ProductReview.status == "visible")).all()

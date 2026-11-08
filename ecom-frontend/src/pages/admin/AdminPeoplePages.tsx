@@ -24,8 +24,18 @@ export function AdminCustomersPage() {
 
   const handleToggleStatus = async (user: AdminUserRead) => {
     const nextStatus = user.status === "active" ? "suspended" : "active";
+    const action = nextStatus === "suspended" ? "khóa" : "mở khóa";
+    const input = window.prompt(`Nhập lý do ${action} tài khoản ${user.email} (3–500 ký tự):`);
+    if (input === null) return;
+
+    const reason = input.trim();
+    if (reason.length < 3 || reason.length > 500) {
+      shop.notify("Lý do phải có từ 3 đến 500 ký tự.");
+      return;
+    }
+
     try {
-      await adminService.updateUserStatus(user.id, nextStatus);
+      await adminService.updateUserStatus(user.id, nextStatus, reason);
       shop.notify(`Đã đổi trạng thái tài khoản ${user.email} sang ${nextStatus}`);
       loadUsers();
     } catch {

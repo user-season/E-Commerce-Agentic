@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CustomerReviewWorkspace } from "../../features/reviews/CustomerReviewWorkspace";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { useShop } from "../../app/providers/ShopProvider";
@@ -347,111 +348,6 @@ export function ReturnsPage() {
   );
 }
 export function CustomerReviewsPage() {
-  const m = useMarketplace(),
-    s = useShop(),
-    auth = useAuth();
-  const [productId, setProductId] = useState(""),
-    [rating, setRating] = useState(5),
-    [comment, setComment] = useState(""),
-    [mediaName, setMediaName] = useState("");
-  const purchased = [
-    ...new Set(
-      s
-        .getDemoOrders()
-        .filter((o) => !o.customerEmail || o.customerEmail === auth.user?.email)
-        .flatMap((o) => o.lines.map((l) => l.productId)),
-    ),
-  ];
-  const mine = m.reviews.filter((r) => r.author === auth.user?.name);
-  return (
-    <>
-      <PageHeading
-        title="Đánh giá sản phẩm"
-        description="Chỉ sản phẩm đã xuất hiện trong đơn mua demo mới có thể đánh giá."
-      />
-      <div className="workspace-card workspace-form">
-        <h3>Viết đánh giá</h3>
-        <Field label="Sản phẩm đã mua">
-          <select
-            value={productId}
-            onChange={(e) => setProductId(e.target.value)}
-          >
-            <option value="">Chọn sản phẩm</option>
-            {purchased.map((id) => (
-              <option key={id} value={id}>
-                {m.products.find((p) => p.id === id)?.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Số sao">
-          <select
-            value={rating}
-            onChange={(e) => setRating(Number(e.target.value))}
-          >
-            {[5, 4, 3, 2, 1].map((n) => (
-              <option value={n} key={n}>
-                {n} sao
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Nhận xét">
-          <textarea
-            rows={3}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-          />
-        </Field>
-        <Field label="Ảnh/video đánh giá (ghi nhận tên file demo)">
-          <input
-            type="file"
-            accept="image/*,video/*"
-            onChange={(e) => setMediaName(e.target.files?.[0]?.name ?? "")}
-          />
-        </Field>
-        <button
-          className="btn btn-dark"
-          disabled={!productId || !comment.trim()}
-          onClick={() => {
-            m.setReviews((v) => [
-              {
-                id: uid(),
-                author: auth.user?.name ?? "Customer",
-                productId: Number(productId),
-                rating,
-                comment,
-                mediaName,
-                date: new Date().toISOString().slice(0, 10),
-                status: "visible",
-              },
-              ...v,
-            ]);
-            setComment("");
-            s.notify("Đã gửi đánh giá demo");
-          }}
-        >
-          Gửi đánh giá
-        </button>
-      </div>
-      {mine.map((r) => (
-        <div className="workspace-card" key={r.id}>
-          <b>{m.products.find((p) => p.id === r.productId)?.name}</b>
-          <p>
-            ★ {r.rating}/5 — {r.comment}
-          </p>
-          {r.mediaName && <small>Tệp đính kèm: {r.mediaName}</small>}
-          <div className="actions">
-            <button
-              onClick={() =>
-                m.setReviews((x) => x.filter((v) => v.id !== r.id))
-              }
-            >
-              Xóa đánh giá
-            </button>
-          </div>
-        </div>
-      ))}
-    </>
-  );
+  const auth = useAuth();
+  return <CustomerReviewWorkspace key={auth.user?.id ?? "anonymous"} />;
 }

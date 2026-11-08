@@ -25,10 +25,10 @@ export function ListingToolbar({
           }}
         >
           <input
-            aria-label="Tìm trong danh sách sản phẩm"
+            aria-label="Tìm sản phẩm hoặc cửa hàng"
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Tìm theo tên sản phẩm..."
+            placeholder="Tìm tên sản phẩm, cửa hàng..."
           />
           <button type="submit">Tìm</button>
         </form>

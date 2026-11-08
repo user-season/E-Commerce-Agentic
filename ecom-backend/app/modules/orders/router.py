@@ -11,8 +11,15 @@ router = APIRouter(tags=["Orders"])
 @router.post("/checkout", response_model=schemas.OrderRead, status_code=201)
 def checkout(payload: schemas.CheckoutRequest, db: DB, user: CurrentUser):
     return service.checkout(
-        db, user, payload.address_id, payload.payment_method, payload.cart_item_ids
+        db, user, payload.address_id, payload.payment_method, payload.cart_item_ids,
+        expected_total=payload.expected_total, quote_token=payload.quote_token,
+        idempotency_key=payload.idempotency_key,
     )
+
+
+@router.post("/checkout/quote", response_model=schemas.CheckoutQuoteRead)
+def checkout_quote(payload: schemas.CheckoutQuoteRequest, db: DB, user: CurrentUser):
+    return service.checkout_quote(db, user, payload.address_id, payload.payment_method, payload.cart_item_ids)
 
 
 @router.get("/orders", response_model=list[schemas.OrderSummary])
@@ -35,12 +42,17 @@ def received(part_id: UUID, db: DB, user: CurrentUser):
     return service.customer_received(db, user, part_id)
 
 
-@router.get("/seller/shops/{shop_id}/orders", response_model=list[schemas.ShopOrderRead])
+@router.get("/seller/shops/{shop_id}/orders", response_model=list[schemas.SellerShopOrderRead])
 def seller_shop_orders(shop_id: UUID, db: DB, user: CurrentUser):
     ensure_shop_access(db, user, shop_id)
-    return db.scalars(select(ShopOrder).where(ShopOrder.shop_id == shop_id).order_by(ShopOrder.created_at.desc())).all()
+    return service.list_seller_shop_orders(db, shop_id)
 
 
 @router.post("/seller/shop-orders/{part_id}/advance", response_model=schemas.ShopOrderRead)
 def advance_order(part_id: UUID, db: DB, user: CurrentUser):
     return service.seller_advance(db, user, part_id)
+
+
+@router.post("/seller/shop-orders/{part_id}/cancel", response_model=schemas.ShopOrderRead)
+def seller_cancel_order(part_id: UUID, db: DB, user: CurrentUser):
+    return service.seller_cancel(db, user, part_id)

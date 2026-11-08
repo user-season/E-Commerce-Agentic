@@ -6,6 +6,7 @@ import { FilterSidebar } from "../features/product-listing/components/FilterSide
 import { ListingToolbar } from "../features/product-listing/components/ListingToolbar";
 import { ListingPagination } from "../features/product-listing/components/ListingPagination";
 import { useProductListing } from "../features/product-listing/hooks/useProductListing";
+import { ShopSearchResults } from "../features/shop-search/components/ShopSearchResults";
 export default function ProductListingPage() {
   const {
     filters,
@@ -51,6 +52,7 @@ export default function ProductListingPage() {
           onClose={() => setFilterOpen(false)}
         />
         <div className="listing-content">
+          <ShopSearchResults query={filters.query} />
           <ListingToolbar
             count={total}
             query={filters.query}

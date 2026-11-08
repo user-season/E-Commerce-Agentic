@@ -93,6 +93,11 @@ def seller_products(shop_id: UUID, db: DB, user: CurrentUser):
     return db.scalars(select(Product).where(Product.shop_id == shop_id)).all()
 
 
+@router.get("/seller/products/{product_id}", response_model=schemas.SellerProductDetail)
+def seller_product_detail(product_id: UUID, db: DB, user: CurrentUser):
+    return service.seller_product_detail(db, user, product_id)
+
+
 @router.patch("/seller/products/{product_id}", response_model=schemas.ProductRead)
 def edit_product(product_id: UUID, payload: schemas.ProductUpdate, db: DB, user: CurrentUser):
     product = db.get(Product, product_id)

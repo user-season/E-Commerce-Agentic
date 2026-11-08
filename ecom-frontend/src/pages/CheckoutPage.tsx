@@ -20,7 +20,16 @@ export default function CheckoutPage() {
         <h1>Thông tin thanh toán</h1>
         <p>Kiểm tra địa chỉ và sản phẩm trước khi xác nhận đơn COD.</p>
       </div>
-      {checkout.totals.quantity === 0 ? (
+      {checkout.recovering ? <section className="checkout-card">
+        <h2>Kiểm tra kết quả đơn vừa gửi</h2>
+        <p>Hệ thống giữ nguyên yêu cầu trước. Kiểm tra lại không tạo thêm đơn hoặc tính tiền lần nữa.</p>
+        {checkout.error && <p role="alert">{checkout.error}</p>}
+        <button disabled={checkout.submitting} onClick={() => void checkout.placeOrder()}>
+          {checkout.submitting ? 'Đang kiểm tra...' : 'Kiểm tra lại đơn vừa gửi'}
+        </button>
+      </section> : checkout.cartLoading ? <p role="status">Đang tải giỏ hàng...</p>
+      : checkout.cartError ? <div role="alert"><p>{checkout.cartError}</p><button onClick={() => void checkout.refreshCart().catch(() => undefined)}>Tải lại giỏ</button></div>
+      : checkout.totals.quantity === 0 ? (
         <div className="checkout-empty">
           <h2>Không có sản phẩm để thanh toán</h2>
           <Link to="/cart">
@@ -47,6 +56,10 @@ export default function CheckoutPage() {
             onSubmit={checkout.placeOrder}
             submitting={checkout.submitting}
             error={checkout.error}
+            canSubmit={checkout.canSubmit}
+            quoteLoading={checkout.quoteLoading}
+            quoteError={checkout.quoteError}
+            onRefreshQuote={checkout.refreshQuote}
           />
         </div>
       )}

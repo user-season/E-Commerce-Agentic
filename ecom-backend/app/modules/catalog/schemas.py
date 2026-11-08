@@ -83,6 +83,17 @@ class ImageRead(BaseModel):
     sort_order: int
 
 
+class SellerVariantRead(VariantRead):
+    quantity_on_hand: int
+    quantity_reserved: int
+
+
+class SellerProductDetail(ProductRead):
+    variants: list[SellerVariantRead]
+    images: list[ImageRead]
+    rejection_reason: str | None = None
+
+
 class PublicProductRead(BaseModel):
     id: UUID
     shop_id: UUID

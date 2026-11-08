@@ -1,5 +1,5 @@
 from uuid import UUID
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from sqlalchemy import select
 from app.api.deps import DB, CurrentUser, AdminUser, ensure_shop_access
 from app.core.errors import conflict, not_found
@@ -21,8 +21,21 @@ def my_applications(db: DB, user: CurrentUser):
 
 
 @router.get("/shops", response_model=list[seller_schemas.ShopRead])
-def list_shops(db: DB, limit: int = 30, offset: int = 0):
-    return db.scalars(select(Shop).where(Shop.status == "active").order_by(Shop.created_at.desc()).offset(max(0, offset)).limit(min(max(1, limit), 100))).all()
+def list_shops(
+    db: DB, limit: int = 30, offset: int = 0,
+    search: str | None = Query(default=None, max_length=200),
+):
+    return seller_service.list_public_shops(
+        db, search=search, limit=min(max(1, limit), 100), offset=max(0, offset),
+    )
+
+
+@router.get("/shops/search", response_model=seller_schemas.ShopPage)
+def search_shops(
+    db: DB, search: str | None = Query(default=None, max_length=200),
+    page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100),
+):
+    return seller_service.search_public_shops(db, search=search, page=page, page_size=page_size)
 
 
 @router.get("/shops/{shop_id}", response_model=seller_schemas.ShopRead)
@@ -31,6 +44,26 @@ def shop_detail(shop_id: UUID, db: DB):
     if not shop or shop.status != "active":
         raise not_found("Shop")
     return shop
+
+
+@router.get("/messages/conversations", response_model=list[seller_schemas.ConversationRead])
+def customer_conversations(db: DB, user: CurrentUser):
+    return seller_service.list_customer_conversations(db, user)
+
+
+@router.post("/shops/{shop_id}/messages/conversations", response_model=seller_schemas.ConversationRead)
+def create_customer_conversation(shop_id: UUID, db: DB, user: CurrentUser):
+    return seller_service.get_or_create_customer_conversation(db, user, shop_id)
+
+
+@router.get("/seller/shops/{shop_id}/messages/conversations", response_model=list[seller_schemas.ConversationRead])
+def seller_conversations(shop_id: UUID, db: DB, user: CurrentUser):
+    return seller_service.list_seller_conversations(db, user, shop_id)
+
+
+@router.post("/messages/conversations/{conversation_id}/messages", response_model=seller_schemas.MessageRead, status_code=201)
+def send_conversation_message(conversation_id: UUID, payload: seller_schemas.MessageCreate, db: DB, user: CurrentUser):
+    return seller_service.send_message(db, user, conversation_id, payload.body)
 
 
 @router.get("/seller/shops", response_model=list[seller_schemas.ShopRead])

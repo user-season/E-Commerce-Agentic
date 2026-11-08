@@ -221,10 +221,15 @@ CREATE TABLE IF NOT EXISTS orders (
     status VARCHAR(30) NOT NULL,
     total_amount NUMERIC(18,2) NOT NULL,
     shipping_address_snapshot JSON NOT NULL,
+    idempotency_key UUID,
+    checkout_request_hash VARCHAR(64),
+    shipping_amount NUMERIC(18,2) NOT NULL DEFAULT 0,
+    shipping_policy VARCHAR(30) NOT NULL DEFAULT 'FREE_SHIPPING',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS ix_orders_user_id ON orders(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_user_checkout_key ON orders(user_id, idempotency_key);
 CREATE TABLE IF NOT EXISTS shop_orders (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id UUID NOT NULL REFERENCES orders(id),
@@ -306,6 +311,27 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS ix_audit_logs_actor_id ON audit_logs(actor_id);
+
+CREATE TABLE IF NOT EXISTS shop_conversations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    shop_id UUID NOT NULL REFERENCES shops(id),
+    customer_id UUID NOT NULL REFERENCES users(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_shop_conversations_shop_id UNIQUE (shop_id, customer_id)
+);
+CREATE INDEX IF NOT EXISTS ix_shop_conversations_shop_id ON shop_conversations(shop_id);
+CREATE INDEX IF NOT EXISTS ix_shop_conversations_customer_id ON shop_conversations(customer_id);
+
+CREATE TABLE IF NOT EXISTS shop_messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    conversation_id UUID NOT NULL REFERENCES shop_conversations(id) ON DELETE CASCADE,
+    sender_id UUID NOT NULL REFERENCES users(id),
+    body TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS ix_shop_messages_conversation_id ON shop_messages(conversation_id);
+CREATE INDEX IF NOT EXISTS ix_shop_messages_sender_id ON shop_messages(sender_id);
 
 -- AuthAccount exists as code but is deliberately not part of active ORM metadata.
 -- Include this table only after its model relationship/import is repaired.

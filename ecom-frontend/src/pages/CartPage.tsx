@@ -7,7 +7,7 @@ import { CartItemRow } from "../features/cart/components/CartItemRow";
 import { CartSummary } from "../features/cart/components/CartSummary";
 export default function CartPage() {
   const navigate = useNavigate();
-  const { cartLines, setQuantity, clearCart, prepareCheckout, cartError, cartLoading, isServerCart } = useCart();
+  const { cartLines, setQuantity, clearCart, prepareCheckout, cartError, cartLoading, isServerCart, refreshCart } = useCart();
   const [selected, setSelected] = useState<string[] | null>(null);
   const selectedKeys =
     selected === null
@@ -49,7 +49,9 @@ export default function CartPage() {
           Tiếp tục mua sắm <ArrowRight size={17} />
         </Link>
       </div>
-      {cartLines.length === 0 ? (
+      {cartLoading ? <p role="status">Đang tải giỏ hàng...</p>
+      : cartError ? <div role="alert"><p>{cartError}</p><button onClick={() => void refreshCart().catch(() => undefined)}>Tải lại giỏ</button></div>
+      : cartLines.length === 0 ? (
         <div className="cart-page-empty">
           <ShoppingBag size={50} />
           <h2>Giỏ hàng trống</h2>

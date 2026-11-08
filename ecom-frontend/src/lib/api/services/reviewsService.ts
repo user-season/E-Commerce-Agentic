@@ -25,6 +25,11 @@ export interface ReviewRead {
 
 // ─── Service functions ───────────────────────────────────────────────────────
 
+/** Includes reviews hidden by moderation, visible only to their author. */
+export async function listMyReviews(): Promise<ReviewRead[]> {
+  return apiGet<ReviewRead[]>("/reviews/me");
+}
+
 /**
  * Lấy danh sách đánh giá công khai của một sản phẩm.
  */

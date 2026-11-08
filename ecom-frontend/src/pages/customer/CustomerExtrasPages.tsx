@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useShop } from "../../app/providers/ShopProvider";
 import { useMarketplace } from "../../app/providers/MarketplaceProvider";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { vnd } from "../../data/store";
 import { ProductCard } from "../../components/product/ProductCard";
-import { PageHeading, Empty, Field, uid } from "../../features/marketplace/components/WorkspaceLayout";
+import { PageHeading, Empty, Field } from "../../features/marketplace/components/WorkspaceLayout";
+import { ApiError, sellerService } from "../../lib/api";
+import type { ConversationRead } from "../../lib/api/services/sellerService";
 
 export function WishlistPage() {
   const m = useMarketplace();
@@ -250,78 +252,108 @@ export function NotificationsPage() {
 export function CustomerMessagesPage() {
   const m = useMarketplace();
   const a = useAuth();
-  const [shopId, setShopId] = useState(m.shops[0]?.id ?? "");
+  const [shopId, setShopId] = useState("");
+  const [conversation, setConversation] = useState<ConversationRead | null>(null);
   const [message, setMessage] = useState("");
-  const relevant = m.messages.filter(
-    (x) => x.customerEmail === a.user?.email && x.shopId === shopId,
-  );
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!a.isAuthenticated) return;
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        let conversations = await sellerService.getCustomerConversations();
+        if (!conversations.length && m.shops[0]) {
+          await sellerService.getOrCreateConversation(m.shops[0].id);
+          conversations = await sellerService.getCustomerConversations();
+        }
+        if (!cancelled && conversations.length) {
+          const selected = conversations.find((item) => item.shop_id === shopId) ?? conversations[0];
+          setConversation(selected);
+          setShopId(selected.shop_id);
+        }
+      } catch (cause) {
+        if (!cancelled) setError(cause instanceof ApiError ? cause.message : "Không thể tải tin nhắn.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [a.isAuthenticated, m.shops, shopId]);
+
+  useEffect(() => {
+    if (!conversation || !a.isAuthenticated) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const all = await sellerService.getCustomerConversations();
+        const latest = all.find((item) => item.id === conversation.id);
+        if (latest) setConversation(latest);
+      } catch {
+        // Keep showing the last loaded thread; a later poll can recover.
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [conversation?.id, a.isAuthenticated]);
+
+  const selectedConversation = conversation?.shop_id === shopId ? conversation : null;
+  const selectShop = async (nextShopId: string) => {
+    setShopId(nextShopId);
+    setError("");
+    try {
+      const all = await sellerService.getCustomerConversations();
+      const existing = all.find((item) => item.shop_id === nextShopId);
+      setConversation(existing ?? await sellerService.getOrCreateConversation(nextShopId));
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : "Không thể mở hội thoại.");
+    }
+  };
+  const send = async () => {
+    if (!selectedConversation || !message.trim()) return;
+    setSending(true); setError("");
+    try {
+      await sellerService.sendConversationMessage(selectedConversation.id, message.trim());
+      const all = await sellerService.getCustomerConversations();
+      setConversation(all.find((item) => item.id === selectedConversation.id) ?? selectedConversation);
+      setMessage("");
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : "Không thể gửi tin nhắn.");
+    } finally { setSending(false); }
+  };
 
   return (
     <>
-      <PageHeading
-        title="Tin nhắn với người bán"
-        description="Trao đổi thông tin trực tiếp với gian hàng."
-      />
-      {m.shops.length === 0 ? (
-        <div className="workspace-card">
-          <p>Hiện chưa có gian hàng nào trong hệ thống để trò chuyện.</p>
-        </div>
+      <PageHeading title="Tin nhắn với người bán" description="Trao đổi thông tin trực tiếp với gian hàng." />
+      {error && <p role="alert" className="checkout-error">{error}</p>}
+      {loading ? <p role="status">Đang tải hội thoại…</p> : m.shops.length === 0 ? (
+        <div className="workspace-card"><p>Hiện chưa có gian hàng nào để trò chuyện.</p></div>
       ) : (
         <div className="workspace-card workspace-form">
           <Field label="Chọn gian hàng">
-            <select value={shopId} onChange={(e) => setShopId(e.target.value)}>
-              {m.shops.map((x) => (
-                <option value={x.id} key={x.id}>
-                  {x.name}
-                </option>
-              ))}
+            <select value={shopId} onChange={(event) => void selectShop(event.target.value)}>
+              {m.shops.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </Field>
           <div className="message-thread">
-            {relevant.length === 0 ? (
-              <p style={{ color: "#9ca3af", textAlign: "center", margin: "auto" }}>
-                Chưa có tin nhắn nào với gian hàng này.
-              </p>
-            ) : (
-              relevant.map((x) => (
-                <div
-                  key={x.id}
-                  className={`chat-bubble ${x.sender === "customer" ? "mine" : ""}`}
-                >
-                  <small>{x.sender === "customer" ? "Bạn" : "Người bán"}</small>
-                  <p>{x.text}</p>
-                </div>
-              ))
-            )}
+            {!selectedConversation?.messages.length ? (
+              <p style={{ color: "#9ca3af", textAlign: "center", margin: "auto" }}>Chưa có tin nhắn nào với gian hàng này.</p>
+            ) : selectedConversation.messages.map((item) => (
+              <div key={item.id} className={`chat-bubble ${item.sender_id === a.user?.id ? "mine" : ""}`}>
+                <small>{item.sender_id === a.user?.id ? "Bạn" : item.sender_name}</small>
+                <p>{item.body}</p>
+                <small>{new Date(item.created_at).toLocaleString("vi-VN")}</small>
+              </div>
+            ))}
           </div>
           <Field label="Nội dung tin nhắn">
-            <textarea
-              rows={3}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Nhập nội dung tin nhắn..."
-            />
+            <textarea rows={3} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Nhập nội dung tin nhắn..." />
           </Field>
-          <button
-            className="btn btn-dark"
-            type="button"
-            disabled={!message.trim() || !shopId}
-            onClick={() => {
-              m.setMessages((s) => [
-                ...s,
-                {
-                  id: uid(),
-                  shopId,
-                  sender: "customer",
-                  text: message.trim(),
-                  createdAt: new Date().toISOString(),
-                  customerEmail: a.user?.email || "",
-                },
-              ]);
-              setMessage("");
-            }}
-          >
-            Gửi tin nhắn
+          <button className="btn btn-dark" type="button" disabled={!message.trim() || !selectedConversation || sending} onClick={() => void send()}>
+            {sending ? "Đang gửi…" : "Gửi tin nhắn"}
           </button>
         </div>
       )}

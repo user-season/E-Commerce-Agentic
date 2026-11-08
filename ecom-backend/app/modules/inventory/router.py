@@ -6,6 +6,7 @@ from app.core.errors import conflict, not_found
 from app.modules.catalog.models import Product, ProductVariant
 from app.modules.inventory.models import Inventory, InventoryMovement
 from app.modules.inventory.schemas import StockAdjustment, StockRead
+from app.modules.admin.service import audit
 
 router = APIRouter(prefix="/seller/inventory", tags=["Inventory"])
 
@@ -33,7 +34,15 @@ def adjust_stock(variant_id: UUID, payload: StockAdjustment, db: DB, user: Curre
     if stock.quantity_on_hand + payload.delta < stock.quantity_reserved:
         raise conflict("Cannot reduce stock below already reserved quantity")
     stock.quantity_on_hand += payload.delta
-    db.add(InventoryMovement(variant_id=variant_id, quantity_delta=payload.delta, movement_type="ADJUSTMENT"))
+    movement = InventoryMovement(
+        variant_id=variant_id, quantity_delta=payload.delta, movement_type="ADJUSTMENT"
+    )
+    db.add(movement)
+    db.flush()
+    audit(db, user, "inventory.adjusted", "inventory_movement", movement.id, {
+        "variant_id": str(variant_id), "shop_id": str(product.shop_id),
+        "delta": payload.delta, "reason": payload.reason,
+    })
     db.commit()
     db.refresh(stock)
     return stock

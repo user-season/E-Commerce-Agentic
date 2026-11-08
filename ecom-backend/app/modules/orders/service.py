@@ -1,4 +1,7 @@
 from collections import defaultdict
+import hashlib
+import hmac
+import json
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -7,8 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import ensure_shop_access
 from app.core.errors import conflict, forbidden, not_found
+from app.core.config import get_settings
 from app.modules.carts.models import Cart, CartItem
-from app.modules.catalog.models import Product, ProductVariant
+from app.modules.catalog.models import Product, ProductVariant, Category
 from app.modules.inventory.models import Inventory, InventoryMovement
 from app.modules.orders.models import Order, OrderItem, ShopOrder, OrderStatusHistory
 from app.modules.orders.repository import shop_orders, order_lines
@@ -42,85 +46,115 @@ def _order_summary(db: Session, order: Order):
         order.status = "IN_PROGRESS"
 
 
-def checkout(
-    db: Session,
-    user: User,
-    address_id: UUID,
-    payment_method: str,
-    cart_item_ids: list[UUID] | None = None,
-) -> Order:
-    # Only COD is implemented; never accept a fake online-payment success.
+def _checkout_data(db: Session, user: User, address_id: UUID, payment_method: str,
+                   cart_item_ids: list[UUID]):
+    """Shared quote/commit validation. No inventory or cart mutations here."""
     if payment_method != "COD":
         raise conflict("Only COD is implemented. Online payment gateway is not connected")
-    address = db.scalar(select(Address).where(Address.id == address_id, Address.user_id == user.id))
+    address = db.scalar(select(Address).where(Address.id == address_id, Address.user_id == user.id)
+                        .with_for_update().execution_options(populate_existing=True))
     if not address:
         raise not_found("Address")
     cart = db.scalar(select(Cart).where(Cart.user_id == user.id).with_for_update())
     if not cart:
         raise conflict("Cart is empty")
-    items_query = select(CartItem).where(CartItem.cart_id == cart.id)
-    if cart_item_ids is not None:
-        if not cart_item_ids:
-            raise conflict("Select at least one cart item")
-        if len(cart_item_ids) != len(set(cart_item_ids)):
-            raise conflict("Duplicate cart item IDs are not allowed")
-        items_query = items_query.where(CartItem.id.in_(cart_item_ids))
-    items = db.scalars(
-        items_query.order_by(CartItem.variant_id).with_for_update()
-    ).all()
-    if not items:
-        raise conflict("Cart is empty or selected cart items do not exist")
-    if cart_item_ids is not None and len(items) != len(cart_item_ids):
+    if not cart_item_ids or len(cart_item_ids) != len(set(cart_item_ids)):
+        raise conflict("Select distinct cart items")
+    items = db.scalars(select(CartItem).where(CartItem.cart_id == cart.id, CartItem.id.in_(cart_item_ids))
+                       .order_by(CartItem.variant_id).with_for_update()
+                       .execution_options(populate_existing=True)).all()
+    if len(items) != len(cart_item_ids):
         raise conflict("One or more selected cart items are unavailable")
-
-    # Lock inventory rows in deterministic SKU order to prevent overselling.
     grouped = defaultdict(list)
-    total = Decimal("0")
+    reservations = []
+    quote_lines = []
+    total = Decimal("0.00")
     for cart_item in items:
-        variant = db.get(ProductVariant, cart_item.variant_id)
+        variant = db.get(ProductVariant, cart_item.variant_id, with_for_update=True, populate_existing=True)
         if variant is None or not variant.is_active:
             raise conflict("Variant is no longer available")
-        product = db.get(Product, variant.product_id)
-        shop = db.get(Shop, product.shop_id)
-        if product.status != "approved" or shop.status != "active" or shop.is_on_vacation:
+        product = db.get(Product, variant.product_id, with_for_update=True, populate_existing=True)
+        if not product:
             raise conflict("A product is no longer available")
-        stock = db.scalar(select(Inventory).where(Inventory.variant_id == variant.id).with_for_update())
+        shop = db.get(Shop, product.shop_id, with_for_update=True, populate_existing=True)
+        category = db.get(Category, product.category_id, with_for_update=True, populate_existing=True)
+        if (product.status != "approved" or not shop or shop.status != "active" or shop.is_on_vacation
+                or not category or not category.is_active):
+            raise conflict("A product is no longer available")
+        stock = db.scalar(select(Inventory).where(Inventory.variant_id == variant.id).with_for_update()
+                          .execution_options(populate_existing=True))
         if stock is None or stock.quantity_on_hand - stock.quantity_reserved < cart_item.quantity:
             raise conflict(f"Insufficient inventory for SKU {variant.sku}")
-        stock.quantity_reserved += cart_item.quantity
+        reservations.append((stock, cart_item.quantity))
         subtotal = variant.price * cart_item.quantity
         total += subtotal
         grouped[shop.id].append((product, variant, cart_item.quantity, subtotal))
+        quote_lines.append([str(cart_item.id), str(variant.id), str(shop.id), cart_item.quantity,
+                            format(variant.price, ".2f")])
+    snapshot = {key: getattr(address, key) for key in (
+        "recipient_name", "recipient_phone", "province", "district", "ward", "address_line")}
+    # Explicit MVP policy: every shop ships free. Recompute this at commit too.
+    quote = {"subtotal_amount": total, "shipping_amount": Decimal("0.00"),
+             "total_amount": total, "shipping_policy": "FREE_SHIPPING", "shops": [
+                 {"shop_id": shop_id, "subtotal_amount": sum((line[3] for line in lines), Decimal("0.00")),
+                  "shipping_amount": Decimal("0.00"),
+                  "total_amount": sum((line[3] for line in lines), Decimal("0.00"))}
+                 for shop_id, lines in sorted(grouped.items())]}
+    quote["lines"] = [{"cart_item_id": row[0], "quantity": row[3], "unit_price": Decimal(row[4]),
+                       "total_amount": Decimal(row[4]) * row[3]} for row in quote_lines]
+    consent = json.dumps({"user": str(user.id), "address_id": str(address_id), "address": snapshot,
+                          "lines": quote_lines, "shipping_policy": quote["shipping_policy"],
+                          "shipping_amount": "0.00", "payment_method": payment_method},
+                         sort_keys=True, separators=(",", ":"))
+    quote["quote_token"] = hmac.new(get_settings().JWT_SECRET.encode(),
+                                   ("checkout-quote:" + consent).encode(), hashlib.sha256).hexdigest()
+    return items, grouped, reservations, snapshot, quote
 
-    snapshot = {
-        "recipient_name": address.recipient_name,
-        "recipient_phone": address.recipient_phone,
-        "province": address.province,
-        "district": address.district,
-        "ward": address.ward,
-        "address_line": address.address_line,
-    }
-    order = Order(
-        user_id=user.id, order_number=f"NAOH-{uuid4().hex[:16].upper()}",
-        status="PENDING", total_amount=total,
-        shipping_address_snapshot=snapshot,
-    )
+
+def checkout_quote(db: Session, user: User, address_id: UUID, payment_method: str,
+                   cart_item_ids: list[UUID]):
+    return _checkout_data(db, user, address_id, payment_method, cart_item_ids)[4]
+
+
+def checkout(db: Session, user: User, address_id: UUID, payment_method: str,
+             cart_item_ids: list[UUID], expected_total: Decimal,
+             quote_token: str, idempotency_key: UUID) -> Order:
+    request_hash = hashlib.sha256(json.dumps({
+        "address": str(address_id), "payment": payment_method,
+        "items": sorted(str(item) for item in cart_item_ids),
+        "expected_total": format(expected_total, ".2f"), "quote": quote_token,
+    }, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    # A durable user row serializes same-user requests before checking the key.
+    # Cart may already be empty on a retry. The unique DB constraint is a second guard.
+    db.get(User, user.id, with_for_update=True, populate_existing=True)
+    existing = db.scalar(select(Order).where(Order.user_id == user.id, Order.idempotency_key == idempotency_key))
+    if existing:
+        if existing.checkout_request_hash != request_hash:
+            raise conflict("Idempotency key was already used for a different checkout")
+        return existing
+    items, grouped, reservations, snapshot, quote = _checkout_data(
+        db, user, address_id, payment_method, cart_item_ids)
+    if expected_total != quote["total_amount"] or not hmac.compare_digest(quote_token, quote["quote_token"]):
+        raise conflict("Product prices changed or quote expired. Refresh the quote and confirm the new total")
+    for stock, quantity in reservations:
+        stock.quantity_reserved += quantity
+    total = quote["total_amount"]
+    order = Order(user_id=user.id, order_number=f"NAOH-{uuid4().hex[:16].upper()}",
+                  status="PENDING", total_amount=total, shipping_address_snapshot=snapshot,
+                  shipping_amount=quote["shipping_amount"], shipping_policy=quote["shipping_policy"],
+                  idempotency_key=idempotency_key, checkout_request_hash=request_hash)
     db.add(order)
     db.flush()
     for shop_id, lines in grouped.items():
-        shop_order = ShopOrder(
-            order_id=order.id, shop_id=shop_id, status="PENDING",
-            subtotal_amount=sum((line[3] for line in lines), Decimal("0")),
-        )
+        shop_order = ShopOrder(order_id=order.id, shop_id=shop_id, status="PENDING",
+                               subtotal_amount=sum((line[3] for line in lines), Decimal("0.00")))
         db.add(shop_order)
         db.flush()
         for product, variant, qty, line_total in lines:
-            db.add(OrderItem(
-                shop_order_id=shop_order.id, product_id=product.id, variant_id=variant.id,
-                product_name=product.name, sku_snapshot=variant.sku,
-                attributes_snapshot=dict(variant.attributes), unit_price=variant.price,
-                quantity=qty, total_amount=line_total,
-            ))
+            db.add(OrderItem(shop_order_id=shop_order.id, product_id=product.id, variant_id=variant.id,
+                             product_name=product.name, sku_snapshot=variant.sku,
+                             attributes_snapshot=dict(variant.attributes), unit_price=variant.price,
+                             quantity=qty, total_amount=line_total))
     db.add(Payment(order_id=order.id, method="COD", amount=total, status="PENDING"))
     for item in items:
         db.delete(item)
@@ -154,9 +188,48 @@ def list_customer_orders(db: Session, user: User):
             "order_number": order.order_number,
             "status": order.status,
             "total_amount": order.total_amount,
+            "shipping_amount": order.shipping_amount,
+            "shipping_policy": order.shipping_policy,
             "items": items,
         }))
     return summaries
+
+
+def list_seller_shop_orders(db: Session, shop_id: UUID):
+    parts = db.scalars(
+        select(ShopOrder)
+        .where(ShopOrder.shop_id == shop_id)
+        .order_by(ShopOrder.created_at.desc())
+    ).all()
+    results = []
+    for part in parts:
+        order = db.get(Order, part.order_id)
+        customer = db.get(User, order.user_id) if order else None
+        results.append({
+            "id": part.id,
+            "order_id": part.order_id,
+            "shop_id": part.shop_id,
+            "status": part.status,
+            "subtotal_amount": part.subtotal_amount,
+            "order_number": order.order_number if order else str(part.order_id),
+            "customer_name": customer.full_name if customer else "Khách hàng",
+            "customer_email": customer.email if customer else "",
+            "shipping_address": order.shipping_address_snapshot if order else {},
+            "items": [
+                OrderItemRead(
+                    id=line.id,
+                    product_id=line.product_id,
+                    product_name=line.product_name,
+                    sku_snapshot=line.sku_snapshot,
+                    attributes_snapshot=line.attributes_snapshot,
+                    unit_price=line.unit_price,
+                    quantity=line.quantity,
+                    total_amount=line.total_amount,
+                )
+                for line in order_lines(db, part.id)
+            ],
+        })
+    return results
 
 
 def get_order_detail(db: Session, user: User, order_id: UUID) -> OrderDetail:
@@ -230,6 +303,17 @@ def seller_advance(db: Session, user: User, part_id: UUID) -> ShopOrder:
         _release_stock(db, part, consume=True)
         db.add(Shipment(shop_order_id=part.id, status="SHIPPED"))
     return _set_status(db, user, part, next_status)
+
+
+def seller_cancel(db: Session, user: User, part_id: UUID) -> ShopOrder:
+    part = db.scalar(select(ShopOrder).where(ShopOrder.id == part_id).with_for_update())
+    if not part:
+        raise not_found("Shop order")
+    ensure_shop_access(db, user, part.shop_id)
+    if part.status not in ("PENDING", "CONFIRMED", "PROCESSING"):
+        raise conflict("Seller can no longer cancel this order")
+    _release_stock(db, part, consume=False)
+    return _set_status(db, user, part, "CANCELLED")
 
 
 def customer_cancel(db: Session, user: User, part_id: UUID) -> ShopOrder:

@@ -67,8 +67,8 @@ export async function listUsers(page = 1, pageSize = 50): Promise<AdminUserRead[
   return apiGet<AdminUserRead[]>("/admin/users", { params: { page, page_size: pageSize } });
 }
 
-/** Cập nhật trạng thái người dùng (active / suspended) */
-export async function updateUserStatus(userId: string, status: "active" | "suspended", reason?: string): Promise<void> {
+/** Cập nhật trạng thái người dùng (active / suspended), bắt buộc có lý do để ghi nhật ký. */
+export async function updateUserStatus(userId: string, status: "active" | "suspended", reason: string): Promise<void> {
   return apiPatch(`/admin/users/${userId}/status`, { status, reason });
 }
 

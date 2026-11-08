@@ -69,10 +69,10 @@ export function Header({
           <form className="search-box" onSubmit={submit}>
             <Search size={18} />
             <input
-              aria-label="Tìm kiếm sản phẩm"
+              aria-label="Tìm kiếm sản phẩm hoặc cửa hàng"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm tên sản phẩm, thương hiệu..."
+              placeholder="Tìm tên sản phẩm, cửa hàng..."
             />
             <button className="search-submit">
               Tìm kiếm <ArrowRight size={16} />
@@ -219,7 +219,8 @@ export function Header({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm sản phẩm..."
+                aria-label="Tìm kiếm sản phẩm hoặc cửa hàng"
+                placeholder="Tìm sản phẩm, cửa hàng..."
               />
               <button>
                 <Search size={19} />

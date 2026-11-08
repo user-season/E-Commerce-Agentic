@@ -4,12 +4,51 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 from app.api.deps import ensure_shop_access
 from app.core.errors import conflict, not_found
-from app.modules.catalog.models import Product, Category, Brand, ProductVariant, ProductModeration
-from app.modules.catalog.schemas import ProductCreate, VariantCreate
+from app.modules.catalog.models import Product, Category, Brand, ProductVariant, ProductModeration, ProductImage
+from app.modules.catalog.schemas import ProductCreate, VariantCreate, ProductRead, VariantRead, SellerProductDetail, SellerVariantRead
 from app.modules.inventory.models import Inventory, InventoryMovement
 from app.modules.sellers.seller_models import Shop
 from app.modules.users.user_models import User
 from app.modules.admin.service import audit
+
+
+def seller_product_detail(db: Session, user: User, product_id: UUID) -> SellerProductDetail:
+    product = db.get(Product, product_id)
+    if not product:
+        raise not_found("Product")
+    ensure_shop_access(db, user, product.shop_id)
+
+    rows = db.execute(
+        select(ProductVariant, Inventory)
+        .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
+        .where(ProductVariant.product_id == product.id)
+        .order_by(ProductVariant.sku, ProductVariant.id)
+    ).all()
+    variants = []
+    for variant, stock in rows:
+        on_hand = stock.quantity_on_hand if stock else 0
+        reserved = stock.quantity_reserved if stock else 0
+        variants.append(SellerVariantRead(
+            **VariantRead.model_validate(variant).model_dump(exclude={"available_quantity"}),
+            quantity_on_hand=on_hand, quantity_reserved=reserved,
+            available_quantity=on_hand - reserved,
+        ))
+    images = db.scalars(
+        select(ProductImage).where(ProductImage.product_id == product.id)
+        .order_by(ProductImage.sort_order, ProductImage.id)
+    ).all()
+    rejection_reason = None
+    if product.status == "rejected":
+        rejection_reason = db.scalar(
+            select(ProductModeration.reason)
+            .where(ProductModeration.product_id == product.id, ProductModeration.decision == "rejected")
+            .order_by(ProductModeration.created_at.desc(), ProductModeration.id.desc())
+            .limit(1)
+        )
+    return SellerProductDetail(
+        **ProductRead.model_validate(product).model_dump(),
+        variants=variants, images=images, rejection_reason=rejection_reason,
+    )
 
 
 def create_product(db: Session, user: User, data: ProductCreate) -> Product:

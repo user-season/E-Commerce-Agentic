@@ -3,11 +3,16 @@ import { Store, Heart, ArrowRight, Tag } from 'lucide-react';
 import { useMarketplace } from '../app/providers/MarketplaceProvider';
 import { ProductCard } from '../components/product/ProductCard';
 import { useShop } from '../app/providers/ShopProvider';
+import { usePublicShop } from '../features/shop-search/hooks/usePublicShop';
 
 export function ShopDetailPage() {
   const { shopId } = useParams();
   const m = useMarketplace();
-  const shop = m.shops.find((x) => x.id === shopId && ['active', 'approved'].includes(x.status));
+  const { shop, loading, error, refetch } = usePublicShop(shopId);
+
+  if (loading) return <main className="container public-extra"><p role="status">Đang tải cửa hàng...</p></main>;
+  if (error) return <main className="container public-extra"><div role="alert"><p>{error}</p><button type="button" onClick={refetch}>Thử lại</button></div></main>;
+  const savedShop = m.shops.find((item) => item.id === shopId);
 
   if (!shop) {
     return (
@@ -34,7 +39,7 @@ export function ShopDetailPage() {
           <span className="eyebrow">CỬA HÀNG NAOH</span>
           <h1>{shop.name}</h1>
           <p>{shop.description || 'Chưa có mô tả gian hàng.'}</p>
-          <small>★ {shop.rating ?? 5.0} · {products.length} sản phẩm</small>
+          <small>{products.length} sản phẩm{shop.is_on_vacation ? ' · Cửa hàng đang tạm nghỉ' : ''}</small>
         </div>
         <button
           className="btn btn-dark"
@@ -49,10 +54,10 @@ export function ShopDetailPage() {
         </button>
       </div>
 
-      {shop.policy && (
+      {savedShop?.policy && (
         <div className="workspace-card">
           <h3>Chính sách cửa hàng</h3>
-          <p>{shop.policy}</p>
+          <p>{savedShop.policy}</p>
         </div>
       )}
 

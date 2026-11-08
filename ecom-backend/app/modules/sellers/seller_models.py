@@ -1,6 +1,6 @@
 from datetime import datetime
 from uuid import UUID
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, IdMixin, TimestampMixin
 
@@ -24,6 +24,21 @@ class ShopMember(Base, IdMixin, TimestampMixin):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
     role: Mapped[str] = mapped_column(String(30), default="STAFF", nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)
+
+
+class ShopConversation(Base, IdMixin, TimestampMixin):
+    __tablename__ = "shop_conversations"
+    __table_args__ = (UniqueConstraint("shop_id", "customer_id"),)
+    shop_id: Mapped[UUID] = mapped_column(ForeignKey("shops.id"), index=True)
+    customer_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+
+
+class ShopMessage(Base, IdMixin):
+    __tablename__ = "shop_messages"
+    conversation_id: Mapped[UUID] = mapped_column(ForeignKey("shop_conversations.id", ondelete="CASCADE"), index=True)
+    sender_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class SellerApplication(Base, IdMixin, TimestampMixin):

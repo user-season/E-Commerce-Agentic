@@ -6,20 +6,23 @@ import { resolveCategoryLabel } from '../features/product-detail/utils/categoryL
 import type { Product, Variant } from '../data/store';
 import { ProductGallery } from '../features/product-detail/components/ProductGallery';
 import { ProductPurchasePanel } from '../features/product-detail/components/ProductPurchasePanel';
-import { ProductInformation } from '../features/product-detail/components/ProductInformation';
+import { ProductReviewInformation } from '../features/reviews/ProductReviewInformation';
+import { useProductReviews } from '../features/reviews/useProductReviews';
 import { RelatedProducts } from '../features/product-detail/components/RelatedProducts';
 
 function mapDetail(data: NonNullable<ReturnType<typeof useProduct>['product']>): Product {
+  const minPrice = Number(data.min_price);
+  if (!Number.isFinite(minPrice) || minPrice < 0) throw new Error('Giá sản phẩm không hợp lệ.');
   return {
     id: data.id, slug: data.slug, name: data.name, category: data.category_id,
-    brand: data.shop_name, image: data.thumbnail_url ?? '',
-    gallery: data.images.map((image) => image.url), price: data.min_price,
+    brand: '', image: data.thumbnail_url ?? '',
+    gallery: data.images.map((image) => image.url), price: minPrice,
     rating: 0, reviews: 0, createdAt: data.created_at ?? '', sellerId: data.shop_id,
     description: data.description ?? '', highlights: [], specifications: [],
     variants: data.variants.map((variant): Variant => ({
       id: variant.id,
       label: Object.entries(variant.attributes).map(([key, value]) => `${key}: ${value}`).join(' / ') || variant.sku,
-      priceDelta: variant.price - data.min_price,
+      priceDelta: Number(variant.price) - minPrice,
       stock: variant.available_quantity,
     })),
   };
@@ -29,6 +32,7 @@ export default function ProductDetailPage() {
   const { productId } = useParams();
   const { product: data, loading, error, refetch } = useProduct(productId);
   const { categoryNamesById } = useMarketplace();
+  const reviewState = useProductReviews(productId);
   if (loading) return <main className="container detail-not-found" role="status"><p>Đang tải sản phẩm...</p></main>;
   if (error || !data) {
     return <main className="container detail-not-found" role={error ? 'alert' : undefined}>
@@ -39,12 +43,14 @@ export default function ProductDetailPage() {
     </main>;
   }
   const product = mapDetail(data);
+  product.rating = reviewState.rating;
+  product.reviews = reviewState.count;
   product.category = resolveCategoryLabel(data.category_id, categoryNamesById);
   return (
     <main className="detail-page container">
       <nav className="detail-breadcrumb"><Link to="/">Trang chủ</Link><ChevronRight size={14}/><Link to="/products">Sản phẩm</Link><ChevronRight size={14}/><span>{product.name}</span></nav>
-      <div className="detail-main"><ProductGallery key={product.id} images={product.gallery} alt={product.name} video={product.video}/><ProductPurchasePanel key={product.id} product={product}/></div>
-      <ProductInformation key={product.id} product={product}/>
+      <div className="detail-main"><ProductGallery key={product.id} images={product.gallery} alt={product.name} video={product.video}/><ProductPurchasePanel key={product.id} product={product} reviewsLoading={reviewState.loading} reviewsError={!!reviewState.error}/></div>
+      <ProductReviewInformation key={product.id} product={product} shopName={data.shop_name} reviewState={reviewState}/>
       <RelatedProducts product={product}/>
     </main>
   );

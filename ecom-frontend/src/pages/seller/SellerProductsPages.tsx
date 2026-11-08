@@ -1,275 +1,208 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { useMarketplace } from "../../app/providers/MarketplaceProvider";
-import { useShop } from "../../app/providers/ShopProvider";
 import { sellerService, type ShopRead } from "../../lib/api";
-import { type Product, vnd } from "../../data/store";
-import { PageHeading, Pill, Field } from "../../features/marketplace/components/WorkspaceLayout";
+import { listBrands, listCategories, type BrandRead, type CategoryRead } from "../../lib/api/services/catalogService";
+import { addSellerImage, addSellerVariant, adjustSellerStock, parseVariantInput, editableProduct, createSellerDraft, getSellerProduct, listSellerProducts, submitSellerProduct, saveSellerMetadata, SavedButRefreshFailed, type SellerProduct, type SellerProductDetail, type SellerVariant } from "../../lib/api/services/sellerProductsService";
+import { vnd } from "../../data/store";
+import { PageHeading, Field } from "../../features/marketplace/components/WorkspaceLayout";
+
+const statusNames: Record<string, string> = { draft: "Bản nháp", pending: "Chờ duyệt", rejected: "Bị từ chối", approved: "Đã duyệt", archived: "Đã lưu trữ" };
+const errorText = (error: unknown) => error instanceof Error ? error.message : "Không thể kết nối máy chủ. Vui lòng thử tải lại.";
 
 export function SellerProductsPage() {
-  const m = useMarketplace();
   const [shops, setShops] = useState<ShopRead[]>([]);
-  const [loadingShops, setLoadingShops] = useState(true);
+  const [shopId, setShopId] = useState("");
+  const [products, setProducts] = useState<SellerProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [shopsLoaded, setShopsLoaded] = useState(false);
+  const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    sellerService
-      .getMyShops()
-      .then((data) => setShops(data))
-      .catch(() => setShops([]))
-      .finally(() => setLoadingShops(false));
-  }, []);
+    let ignore = false;
+    sellerService.getMyShops().then((items) => {
+      if (ignore) return;
+      setShops(items);
+      setShopId((current) => items.some((shop) => shop.id === current) ? current : items[0]?.id || "");
+      setShopsLoaded(true);
+    }).catch((e: unknown) => { if (!ignore) { setError(errorText(e)); setLoading(false); } });
+    return () => { ignore = true; };
+  }, [reload]);
 
-  const activeShop = shops[0];
-  const visible = m.products.filter(
-    (p) =>
-      (!activeShop || p.sellerId === activeShop.id) &&
-      `${p.name} ${p.category}`.toLowerCase().includes(query.toLowerCase()) &&
-      (status === "all" || m.productStatuses[p.id] === status),
-  );
+  useEffect(() => {
+    if (!shopsLoaded) return;
+    if (!shopId) { setLoading(false); return; }
+    let ignore = false;
+    setLoading(true);
+    setError("");
+    setProducts([]);
+    listSellerProducts(shopId).then((items) => { if (!ignore) setProducts(items); })
+      .catch((e: unknown) => { if (!ignore) setError(errorText(e)); })
+      .finally(() => { if (!ignore) setLoading(false); });
+    return () => { ignore = true; };
+  }, [shopId, shopsLoaded, reload]);
 
-  return (
-    <>
-      <PageHeading
-        title="Quản lý sản phẩm"
-        description="Danh sách sản phẩm thuộc gian hàng của bạn trong cơ sở dữ liệu."
-        action={
-          activeShop ? (
-            <Link className="btn btn-dark" to="/seller/products/new">
-              + Sản phẩm mới
-            </Link>
-          ) : undefined
-        }
-      />
-
-      {loadingShops ? (
-        <div className="workspace-card"><p>Đang kiểm tra thông tin gian hàng...</p></div>
-      ) : shops.length === 0 ? (
-        <div className="workspace-card">
-          <h3>Bạn chưa sở hữu gian hàng</h3>
-          <p>Cần có gian hàng được phê duyệt để quản lý và đăng tải sản phẩm.</p>
-          <div className="actions" style={{ marginTop: 12 }}>
-            <Link className="btn btn-dark" to="/seller/register">
-              Đăng ký mở gian hàng →
-            </Link>
-          </div>
+  const visible = products.filter((product) => product.name.toLowerCase().includes(query.toLowerCase()) && (status === "all" || product.status === status));
+  return <>
+    <PageHeading title="Quản lý sản phẩm" description="Danh sách riêng của gian hàng, bao gồm bản nháp, chờ duyệt và bị từ chối. Dữ liệu được tải từ máy chủ." action={shopId ? <Link className="btn btn-dark" to="/seller/products/new">+ Sản phẩm mới</Link> : undefined} />
+    {error ? <div className="workspace-card" role="alert"><p>{error}</p><button className="btn" onClick={() => setReload((value) => value + 1)}>Tải lại</button></div>
+      : loading ? <div className="workspace-card" role="status">Đang tải sản phẩm và gian hàng...</div>
+      : shops.length === 0 ? <div className="workspace-card"><p>Bạn chưa có gian hàng. Cần được duyệt trước khi tạo sản phẩm.</p><Link to="/seller/register">Đăng ký mở gian hàng</Link></div>
+      : <>
+        <div className="workspace-toolbar">
+          <select aria-label="Gian hàng" value={shopId} onChange={(e) => setShopId(e.target.value)}>{shops.map((shop) => <option key={shop.id} value={shop.id}>{shop.name}</option>)}</select>
+          <input aria-label="Tìm sản phẩm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm sản phẩm theo tên..." />
+          <select aria-label="Trạng thái" value={status} onChange={(e) => setStatus(e.target.value)}><option value="all">Tất cả trạng thái</option>{Object.entries(statusNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <button className="btn" onClick={() => setReload((value) => value + 1)}>Làm mới</button>
         </div>
-      ) : (
-        <>
-          <div className="workspace-toolbar">
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm sản phẩm theo tên, danh mục..."
-            />
-            <select value={status} onChange={(e) => setStatus(e.target.value)}>
-              {[
-                ["all", "Tất cả trạng thái"],
-                ["published", "Đang bán"],
-                ["draft", "Bản nháp"],
-                ["pending", "Chờ duyệt"],
-                ["rejected", "Bị từ chối"],
-                ["hidden", "Đang ẩn"],
-              ].map(([val, label]) => (
-                <option value={val} key={val}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {visible.length === 0 ? (
-            <div className="workspace-card">
-              <p>Chưa có sản phẩm nào trong cửa hàng của bạn.</p>
-              <div className="actions" style={{ marginTop: 14 }}>
-                <Link className="btn btn-dark" to="/seller/products/new">
-                  + Thêm sản phẩm đầu tiên
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <div className="workspace-card table-scroll">
-              <table className="workspace-table">
-                <thead>
-                  <tr>
-                    <th>Sản phẩm</th>
-                    <th>Giá bán</th>
-                    <th>Tồn kho</th>
-                    <th>Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <div className="table-product">
-                          <img src={p.image} alt={p.name} />
-                          <span>
-                            <b>{p.name}</b>
-                            <small>{p.category || "Chưa phân loại"}</small>
-                          </span>
-                        </div>
-                      </td>
-                      <td>{vnd(p.price)}</td>
-                      <td>{p.variants.reduce((n, v) => n + v.stock, 0)}</td>
-                      <td>
-                        <Pill status={m.productStatuses[p.id] || "published"} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
-      )}
-    </>
-  );
+        <div className="workspace-card table-scroll">{visible.length === 0 ? <p>Không có sản phẩm phù hợp.</p> : <table className="workspace-table"><thead><tr><th>Sản phẩm</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{visible.map((product) => <tr key={product.id}><td><b>{product.name}</b><small style={{ display: "block" }}>{product.slug}</small></td><td>{statusNames[product.status] || product.status}</td><td><Link to={`/seller/products/${product.id}/edit`}>{editableProduct(product) ? "Chi tiết / chỉnh sửa" : "Xem chi tiết / tồn kho"}</Link></td></tr>)}</tbody></table>}</div>
+      </>}
+  </>;
 }
-
-const formDefaults = {
-  name: "",
-  category: "",
-  brand: "",
-  description: "",
-  image: "",
-  price: "100000",
-  stock: "10",
-};
 
 export function SellerProductFormPage() {
   const { id } = useParams();
-  const m = useMarketplace();
-  const s = useShop();
   const navigate = useNavigate();
+  const lock = useRef(false);
+  const [shops, setShops] = useState<ShopRead[]>([]);
+  const [categories, setCategories] = useState<CategoryRead[]>([]);
+  const [brands, setBrands] = useState<BrandRead[]>([]);
+  const [product, setProduct] = useState<SellerProductDetail | null>(null);
+  const [form, setForm] = useState({ shop_id: "", category_id: "", brand_id: "", name: "", slug: "", description: "" });
+  const [variant, setVariant] = useState({ sku: "", price: "", stock: "0", attributes: "{}" });
+  const [imageUrl, setImageUrl] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [stale, setStale] = useState(false);
+  const [reload, setReload] = useState(0);
 
-  const product = m.products.find((p) => String(p.id) === String(id));
-  const [form, setForm] = useState(() =>
-    product
-      ? {
-          name: product.name,
-          category: product.category,
-          brand: product.brand,
-          description: product.description,
-          image: product.image,
-          price: String(product.price),
-          stock: String(product.variants[0]?.stock || 0),
-        }
-      : formDefaults,
-  );
-  const [submitting, setSubmitting] = useState(false);
+  useEffect(() => {
+    let ignore = false;
+    setLoading(true);
+    setLoadError("");
+    setProduct(null);
+    Promise.all([sellerService.getMyShops(), listCategories(), listBrands(), id ? getSellerProduct(id) : Promise.resolve(null)])
+      .then(([shopItems, categoryItems, brandItems, saved]) => {
+        if (ignore) return;
+        setShops(shopItems); setCategories(categoryItems); setBrands(brandItems); setProduct(saved); setStale(false);
+        setForm(saved ? { shop_id: saved.shop_id, category_id: saved.category_id, brand_id: saved.brand_id || "", name: saved.name, slug: saved.slug, description: saved.description || "" } : { shop_id: shopItems.find((shop) => shop.status === "active")?.id || "", category_id: "", brand_id: "", name: "", slug: "", description: "" });
+      }).catch((e: unknown) => { if (!ignore) setLoadError(errorText(e)); })
+      .finally(() => { if (!ignore) setLoading(false); });
+    return () => { ignore = true; };
+  }, [id, reload]);
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!form.name.trim() || Number(form.price) <= 0 || Number(form.stock) < 0) {
-      return s.notify("Vui lòng điền đúng giá bán và tồn kho");
+  const editable = !product || editableProduct(product);
+  const disabled = busy || stale;
+  const refresh = async (productId: string) => {
+    try {
+      const saved = await getSellerProduct(productId);
+      setProduct(saved); setStale(false);
+      return saved;
+    } catch {
+      setStale(true);
+      throw new Error("Chưa tải lại được chi tiết từ máy chủ. Dữ liệu trên màn hình có thể cũ; hãy tải lại trước thao tác tiếp theo.");
     }
-    setSubmitting(true);
-    const newId = product?.id ?? `prod-${Date.now()}`;
-    const newProduct: Product = {
-      id: newId,
-      slug: form.name.toLowerCase().replace(/[^a-z0-9]/g, "-"),
-      name: form.name.trim(),
-      category: form.category || m.categories[0] || "Khác",
-      brand: form.brand.trim() || "NAOH",
-      image: form.image || "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=85",
-      gallery: form.image ? [form.image] : [],
-      price: Number(form.price),
-      rating: 5,
-      reviews: 0,
-      createdAt: new Date().toISOString(),
-      sellerId: "my-shop",
-      description: form.description,
-      highlights: [],
-      specifications: [],
-      variants: [{ id: "standard", label: "Tiêu chuẩn", priceDelta: 0, stock: Number(form.stock) }],
-    };
-
-    m.setProducts((prev) => (product ? prev.map((p) => (p.id === product.id ? newProduct : p)) : [newProduct, ...prev]));
-    s.notify("Đã lưu thông tin sản phẩm");
-    navigate("/seller/products");
+  };
+  // A committed write remains successful if its subsequent GET fails. Do not suggest resending it.
+  const mutate = async (operation: () => Promise<unknown>, success: string, onSaved?: () => void) => {
+    if (!id || lock.current || stale) return;
+    lock.current = true; setBusy(true); setError(""); setMessage("");
+    try {
+      await operation(); onSaved?.(); setMessage(success);
+      try { await refresh(id); } catch (e) { setError(errorText(e)); }
+    } catch (e) {
+      if (e instanceof SavedButRefreshFailed) setMessage(success);
+      setError(errorText(e));
+      try { await refresh(id); } catch (refreshError) { setError(`${errorText(e)} ${errorText(refreshError)}`); }
+    } finally { lock.current = false; setBusy(false); }
   };
 
-  return (
-    <>
-      <PageHeading
-        title={product ? "Chỉnh sửa sản phẩm" : "Tạo sản phẩm mới"}
-        description="Cấu hình thông tin sản phẩm, hình ảnh và tồn kho."
-      />
-      <form className="workspace-card workspace-form" onSubmit={handleSubmit}>
-        <Field label="Tên sản phẩm">
-          <input
-            required
-            placeholder="Nhập tên sản phẩm..."
-            value={form.name}
-            onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))}
-          />
-        </Field>
-        <div className="form-two">
-          <Field label="Danh mục">
-            <select
-              value={form.category}
-              onChange={(e) => setForm((v) => ({ ...v, category: e.target.value }))}
-            >
-              <option value="">-- Chọn danh mục --</option>
-              {m.categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Thương hiệu">
-            <input
-              placeholder="Nhập thương hiệu..."
-              value={form.brand}
-              onChange={(e) => setForm((v) => ({ ...v, brand: e.target.value }))}
-            />
-          </Field>
-        </div>
-        <Field label="Mô tả sản phẩm">
-          <textarea
-            rows={4}
-            placeholder="Mô tả tính năng, công dụng..."
-            value={form.description}
-            onChange={(e) => setForm((v) => ({ ...v, description: e.target.value }))}
-          />
-        </Field>
-        <Field label="URL hình ảnh sản phẩm">
-          <input
-            placeholder="https://images.unsplash.com/..."
-            value={form.image}
-            onChange={(e) => setForm((v) => ({ ...v, image: e.target.value }))}
-          />
-        </Field>
-        <div className="form-two">
-          <Field label="Giá bán (VND)">
-            <input
-              type="number"
-              min={1}
-              required
-              value={form.price}
-              onChange={(e) => setForm((v) => ({ ...v, price: e.target.value }))}
-            />
-          </Field>
-          <Field label="Tồn kho">
-            <input
-              type="number"
-              min={0}
-              required
-              value={form.stock}
-              onChange={(e) => setForm((v) => ({ ...v, stock: e.target.value }))}
-            />
-          </Field>
-        </div>
-        <div className="actions">
-          <button type="submit" className="btn btn-dark" disabled={submitting}>
-            {submitting ? "Đang lưu..." : "Lưu sản phẩm"}
-          </button>
-          <Link to="/seller/products">Hủy</Link>
-        </div>
-      </form>
-    </>
-  );
+  const saveMetadata = async (event: FormEvent) => {
+    event.preventDefault();
+    if (lock.current || stale || !editable) return;
+    if (id) {
+      if (product) await mutate(() => saveSellerMetadata(product, form.name, form.description.trim()), "Đã lưu tên và mô tả trên máy chủ.");
+      return;
+    }
+    lock.current = true; setBusy(true); setError(""); setMessage("");
+    try {
+      const saved = await createSellerDraft({ ...form, name: form.name.trim(), description: form.description.trim() || null, brand_id: form.brand_id || null });
+      // The server UUID immediately lives in the URL. Later SKU/image failures cannot create another draft.
+      navigate(`/seller/products/${saved.id}/edit`, { replace: true });
+      setMessage("Đã tạo bản nháp trên máy chủ. Tiếp tục thêm SKU và ảnh bên dưới; bản nháp vẫn tồn tại nếu thao tác sau thất bại.");
+    } catch (e) { setError(errorText(e)); }
+    finally { lock.current = false; setBusy(false); }
+  };
+  const saveVariant = (event: FormEvent) => {
+    event.preventDefault();
+    let payload;
+    try { payload = parseVariantInput(variant.sku, variant.price, variant.stock, variant.attributes); }
+    catch (e) { setError(errorText(e)); return; }
+    if (product?.variants.some((item) => item.sku === payload.sku)) { setError("SKU đã tồn tại trong sản phẩm này."); return; }
+    void mutate(() => addSellerVariant(product!, payload), "Đã lưu SKU và tồn ban đầu trên máy chủ.", () => setVariant({ sku: "", price: "", stock: "0", attributes: "{}" }));
+  };
+  const saveImage = (event: FormEvent) => {
+    event.preventDefault();
+    void mutate(() => addSellerImage(product!, imageUrl), "Đã lưu URL ảnh trên máy chủ.", () => setImageUrl(""));
+  };
+  const submit = () => {
+    if (!product?.variants.some((item) => item.is_active)) { setError("Cần ít nhất một SKU hoạt động trước khi gửi duyệt."); return; }
+    if (!window.confirm("Gửi sản phẩm cho quản trị viên? Tên, mô tả, SKU và ảnh sẽ bị khóa trong khi chờ và sau khi duyệt.")) return;
+    void mutate(() => submitSellerProduct(product!), "Máy chủ đã nhận yêu cầu gửi duyệt.");
+  };
+
+  return <>
+    <PageHeading title={id ? "Chi tiết sản phẩm của gian hàng" : "Tạo sản phẩm mới"} description="Lưu bản nháp trước, sau đó lưu từng SKU và URL ảnh. Không có thao tác lưu giả lập trên trình duyệt." action={<Link to="/seller/products">Danh sách sản phẩm</Link>} />
+    {loadError ? <div className="workspace-card" role="alert"><p>{loadError}</p><button className="btn" onClick={() => setReload((value) => value + 1)}>Tải lại</button></div>
+      : loading ? <div className="workspace-card" role="status">Đang tải dữ liệu sản phẩm...</div>
+      : shops.length === 0 ? <div className="workspace-card"><p>Bạn chưa có gian hàng.</p><Link to="/seller/register">Đăng ký mở gian hàng</Link></div>
+      : <>
+        {error && <div className="workspace-card" role="alert">{error}</div>}
+        {message && <div className="workspace-card" role="status">{message}</div>}
+        {stale && <button className="btn" disabled={busy} onClick={() => setReload((value) => value + 1)}>Tải lại dữ liệu máy chủ</button>}
+        {product && <div className="workspace-card"><p>Trạng thái: <b>{statusNames[product.status] || product.status}</b> · ID: {product.id}</p>{product.status === "rejected" && <p role="alert">Lý do từ chối: {product.rejection_reason || "Máy chủ chưa cung cấp lý do."}</p>}{!editable && <p>Tên, mô tả, SKU và ảnh đang bị khóa. Backend chưa hỗ trợ sửa sản phẩm đã duyệt bằng quy trình revision. Chỉ được điều chỉnh tồn kho theo quyền hiện có.</p>}</div>}
+        <form className="workspace-card workspace-form" onSubmit={(event) => void saveMetadata(event)}>
+          <fieldset disabled={disabled || !editable} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+            <Field label="Gian hàng"><select required value={form.shop_id} disabled={!!id} onChange={(e) => setForm({ ...form, shop_id: e.target.value })}><option value="">Chọn gian hàng đang hoạt động</option>{shops.map((shop) => <option key={shop.id} value={shop.id} disabled={shop.status !== "active"}>{shop.name} ({shop.status})</option>)}</select></Field>
+            <Field label="Tên sản phẩm"><input required minLength={3} maxLength={255} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="Slug (duy nhất trong shop)"><input required maxLength={300} pattern="[a-z0-9]+(-[a-z0-9]+)*" disabled={!!id} placeholder="vi-du-san-pham" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} /></Field>
+            <div className="form-two">
+              <Field label="Danh mục"><select required value={form.category_id} disabled={!!id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}><option value="">Chọn danh mục</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}{id && !categories.some((category) => category.id === form.category_id) && <option value={form.category_id}>Danh mục không còn hoạt động ({form.category_id})</option>}</select></Field>
+              <Field label="Thương hiệu"><select value={form.brand_id} disabled={!!id} onChange={(e) => setForm({ ...form, brand_id: e.target.value })}><option value="">Không có thương hiệu</option>{brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select></Field>
+            </div>
+            <Field label="Mô tả"><textarea rows={5} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+            <p>{id ? "API chỉ cho sửa tên và mô tả ở bản nháp / bị từ chối. Shop, danh mục, thương hiệu và slug không thể thay đổi ở đây." : "Sau khi tạo bản nháp, tiếp tục thêm SKU và ảnh tại URL có ID máy chủ. Chưa có SKU thì chưa gửi duyệt được."}</p>
+            <button className="btn btn-dark" type="submit">{busy ? "Đang lưu..." : id ? "Lưu tên và mô tả" : "Tạo bản nháp trên máy chủ"}</button>
+          </fieldset>
+        </form>
+        {product && <>
+          <section className="workspace-card"><h3>SKU, giá và tồn kho</h3><p>Giá / thuộc tính của SKU đã lưu chưa có API sửa hoặc xóa. Có thể thêm nhiều SKU khi còn là bản nháp hoặc bị từ chối.</p>
+            {product.variants.length === 0 ? <p>Chưa có SKU.</p> : product.variants.map((item) => <SellerVariantRow key={item.id} variant={item} disabled={disabled} adjust={(delta, reason) => mutate(() => adjustSellerStock(item.id, Number(delta), reason), "Máy chủ đã lưu điều chỉnh tồn kho. Không gửi lặp khi mất phản hồi; hãy kiểm tra tồn trước.")} />)}
+            {editable && <form className="workspace-form" onSubmit={saveVariant}><fieldset disabled={disabled} style={{ border: 0, padding: 0, minWidth: 0 }}><h4>Thêm SKU mới</h4><div className="form-two"><Field label="Mã SKU"><input required maxLength={100} value={variant.sku} onChange={(e) => setVariant({ ...variant, sku: e.target.value })} /></Field><Field label="Giá (VND, tối đa 2 chữ số thập phân)"><input required inputMode="decimal" value={variant.price} onChange={(e) => setVariant({ ...variant, price: e.target.value })} /></Field></div><Field label="Tồn ban đầu"><input required type="number" min={0} step={1} value={variant.stock} onChange={(e) => setVariant({ ...variant, stock: e.target.value })} /></Field><Field label={'Thuộc tính JSON, ví dụ {"Màu":"Đen","Size":"M"}'}><textarea required rows={2} value={variant.attributes} onChange={(e) => setVariant({ ...variant, attributes: e.target.value })} /></Field><button className="btn" type="submit">Lưu SKU và tồn ban đầu</button></fieldset></form>}
+          </section>
+          <section className="workspace-card"><h3>Ảnh sản phẩm bằng URL</h3><p>Chỉ lưu URL HTTP/HTTPS; chưa có tải file, đổi thứ tự hoặc xóa ảnh. Dùng URL ảnh công khai mà bạn có quyền sử dụng.</p>{product.images.length === 0 ? <p>Chưa có ảnh.</p> : <ul>{product.images.map((image) => <li key={image.id}><a href={image.url} target="_blank" rel="noopener noreferrer">Ảnh {image.sort_order + 1}</a></li>)}</ul>}{editable && <form className="workspace-form" onSubmit={saveImage}><Field label="URL ảnh"><input type="url" required disabled={disabled} value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://..." /></Field><button className="btn" disabled={disabled} type="submit">Lưu URL ảnh</button></form>}</section>
+          {editable && <div className="workspace-card"><p>Gửi duyệt sẽ khóa nội dung. Nếu bị từ chối, có thể sửa tên/mô tả, thêm SKU hoặc ảnh rồi nộp lại. Máy chủ kiểm tra điều kiện và quyết định trạng thái.</p><button className="btn btn-dark" disabled={disabled || !product.variants.some((item) => item.is_active)} onClick={submit}>{product.status === "rejected" ? "Nộp lại để duyệt" : "Gửi duyệt"}</button></div>}
+        </>}
+      </>}
+  </>;
+}
+
+function SellerVariantRow({ variant, disabled, adjust }: { variant: SellerVariant; disabled: boolean; adjust: (delta: string, reason: string) => Promise<void> }) {
+  const [delta, setDelta] = useState("");
+  const [reason, setReason] = useState("");
+  const [uncertain, setUncertain] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!window.confirm(`Điều chỉnh SKU ${variant.sku} thêm ${delta}? Số âm là giảm tồn. Nếu mất phản hồi, kiểm tra số tồn trước khi thao tác lại.`)) return;
+    // Clear the delta after every attempt, including lost response, so it cannot be accidentally replayed.
+    setUncertain(true);
+    await adjust(delta, reason);
+    setDelta(""); setReason("");
+  };
+  return <div style={{ borderTop: "1px solid #aaa", padding: "12px 0" }}><b>{variant.sku}</b> · {vnd(Number(variant.price))} · {variant.is_active ? "Hoạt động" : "Ngừng hoạt động"}<p>{Object.entries(variant.attributes).map(([key, value]) => `${key}: ${value}`).join(" · ") || "Không có thuộc tính"}</p><p>Tồn: {variant.quantity_on_hand} · Đang giữ: {variant.quantity_reserved} · Khả dụng: {variant.available_quantity}</p><form className="workspace-form" onSubmit={(event) => void submit(event)}><fieldset disabled={disabled} style={{ border: 0, padding: 0, minWidth: 0 }}><div className="form-two"><Field label="Số lượng điều chỉnh (+ / -)"><input type="number" required min={-1_000_000} max={1_000_000} step={1} value={delta} onChange={(e) => { setDelta(e.target.value); setUncertain(false); }} /></Field><Field label="Lý do điều chỉnh"><input required minLength={3} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div><button className="btn" type="submit">Điều chỉnh tồn SKU</button></fieldset></form>{uncertain && <p>Đã kết thúc lượt gửi. Kiểm tra thông báo và số tồn máy chủ phía trên; không gửi lại số lượng cũ nếu chưa xác nhận kết quả.</p>}</div>;
 }

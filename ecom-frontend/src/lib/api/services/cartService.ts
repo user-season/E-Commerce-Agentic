@@ -7,6 +7,7 @@
  *   DELETE /cart/items/:id
  */
 import { apiDelete, apiGet, apiPatch, apiPost } from "../client";
+import { normalizeMoney, type MoneyInput } from '../../money';
 
 // ─── Types khớp với backend schemas ─────────────────────────────────────────
 
@@ -51,8 +52,21 @@ export interface CartItemMutationResponse {
 /**
  * Lấy giỏ hàng của user đang đăng nhập.
  */
+export type CartReadResponse = Omit<CartRead, 'items' | 'total'> & {
+  items: Array<Omit<CartLine, 'unit_price' | 'subtotal'> & { unit_price: MoneyInput; subtotal: MoneyInput }>;
+  total: MoneyInput;
+};
+
+export function normalizeCart(data: CartReadResponse): CartRead {
+  return {
+    ...data,
+    items: data.items.map((line) => ({ ...line, unit_price: normalizeMoney(line.unit_price), subtotal: normalizeMoney(line.subtotal) })),
+    total: normalizeMoney(data.total),
+  };
+}
+
 export async function getCart(): Promise<CartRead> {
-  return apiGet<CartRead>("/cart");
+  return normalizeCart(await apiGet<CartReadResponse>("/cart"));
 }
 
 /**

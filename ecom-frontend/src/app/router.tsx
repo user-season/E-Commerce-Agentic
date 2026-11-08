@@ -8,6 +8,7 @@ import { RequireAdminAuth } from "./router/RequireAdminAuth";
 import ForbiddenPage from "../pages/ForbiddenPage";
 import HomePage from "../pages/HomePage";
 import ProductListingPage from "../pages/ProductListingPage";
+import ShopListingPage from "../pages/ShopListingPage";
 import ProductDetailPage from "../pages/ProductDetailPage";
 import CartPage from "../pages/CartPage";
 import CheckoutPage from "../pages/CheckoutPage";
@@ -117,6 +118,7 @@ export const router = createBrowserRouter([
       { index: true, Component: HomePage },
       { path: "products", Component: ProductListingPage },
       { path: "products/:productId", Component: ProductDetailPage },
+      { path: "shops", Component: ShopListingPage },
       { path: "shops/:shopId", Component: ShopDetailPage },
       { path: "promotions", Component: PromotionsPage },
       { path: "flash-sale", Component: PromotionsPage },

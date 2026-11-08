@@ -1,15 +1,46 @@
 from datetime import datetime, timezone
 from uuid import UUID
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import conflict, not_found
 from app.modules.access.models import Role, UserRole
-from app.modules.sellers.seller_models import SellerApplication, Shop, ShopMember
-from app.modules.sellers.seller_schemas import SellerApplicationCreate
+from app.modules.sellers.seller_models import SellerApplication, Shop, ShopMember, ShopConversation, ShopMessage
+from app.modules.sellers.seller_schemas import (
+    SellerApplicationCreate, ConversationRead, MessageRead, ShopPage, ShopRead,
+)
 from app.modules.users.user_models import User
 from app.modules.admin.service import audit
+
+
+def _public_shop_query(search: str | None = None):
+    query = select(Shop).where(Shop.status == "active")
+    term = (search or "").strip()
+    if term:
+        query = query.where(Shop.name.icontains(term, autoescape=True))
+    return query
+
+
+def list_public_shops(db: Session, *, search: str | None = None, limit: int = 30, offset: int = 0):
+    return db.scalars(
+        _public_shop_query(search)
+        .order_by(Shop.created_at.desc(), Shop.id)
+        .offset(offset).limit(limit)
+    ).all()
+
+
+def search_public_shops(
+    db: Session, *, search: str | None = None, page: int = 1, page_size: int = 20,
+) -> ShopPage:
+    query = _public_shop_query(search)
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    shops = list_public_shops(db, search=search, limit=page_size, offset=(page - 1) * page_size)
+    return ShopPage(
+        items=[ShopRead.model_validate(shop) for shop in shops],
+        page=page, page_size=page_size, total=total,
+        total_pages=(total + page_size - 1) // page_size,
+    )
 
 
 def apply(db: Session, user: User, data: SellerApplicationCreate) -> SellerApplication:
@@ -26,6 +57,102 @@ def apply(db: Session, user: User, data: SellerApplicationCreate) -> SellerAppli
         raise conflict("Seller application conflicts with an existing record") from exc
     db.refresh(record)
     return record
+
+
+def _conversation_read(db: Session, conversation: ShopConversation) -> ConversationRead:
+    shop = db.get(Shop, conversation.shop_id)
+    customer = db.get(User, conversation.customer_id)
+    messages = db.scalars(
+        select(ShopMessage)
+        .where(ShopMessage.conversation_id == conversation.id)
+        .order_by(ShopMessage.created_at, ShopMessage.id)
+    ).all()
+    return ConversationRead(
+        id=conversation.id,
+        shop_id=conversation.shop_id,
+        shop_name=shop.name if shop else "Cửa hàng",
+        customer_id=conversation.customer_id,
+        customer_name=customer.full_name if customer else "Khách hàng",
+        customer_email=customer.email if customer else "",
+        messages=[MessageRead(
+            id=message.id,
+            conversation_id=message.conversation_id,
+            sender_id=message.sender_id,
+            sender_name=(db.get(User, message.sender_id).full_name if db.get(User, message.sender_id) else "Người dùng"),
+            body=message.body,
+            created_at=message.created_at,
+        ) for message in messages],
+    )
+
+
+def list_customer_conversations(db: Session, customer: User):
+    conversations = db.scalars(
+        select(ShopConversation)
+        .where(ShopConversation.customer_id == customer.id)
+        .order_by(ShopConversation.updated_at.desc())
+    ).all()
+    return [_conversation_read(db, conversation) for conversation in conversations]
+
+
+def list_seller_conversations(db: Session, seller: User, shop_id: UUID):
+    from app.api.deps import ensure_shop_access
+    ensure_shop_access(db, seller, shop_id)
+    conversations = db.scalars(
+        select(ShopConversation)
+        .where(ShopConversation.shop_id == shop_id)
+        .order_by(ShopConversation.updated_at.desc())
+    ).all()
+    return [_conversation_read(db, conversation) for conversation in conversations]
+
+
+def send_message(db: Session, sender: User, conversation_id: UUID, body: str):
+    conversation = db.scalar(
+        select(ShopConversation).where(ShopConversation.id == conversation_id).with_for_update()
+    )
+    if not conversation:
+        raise not_found("Conversation")
+    if sender.id != conversation.customer_id:
+        from app.api.deps import ensure_shop_access
+        ensure_shop_access(db, sender, conversation.shop_id)
+    message = ShopMessage(conversation_id=conversation.id, sender_id=sender.id, body=body.strip())
+    if not message.body:
+        raise conflict("Message cannot be empty")
+    db.add(message)
+    conversation.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(message)
+    return MessageRead(
+        id=message.id,
+        conversation_id=message.conversation_id,
+        sender_id=message.sender_id,
+        sender_name=sender.full_name,
+        body=message.body,
+        created_at=message.created_at,
+    )
+
+
+def get_or_create_customer_conversation(db: Session, customer: User, shop_id: UUID):
+    shop = db.get(Shop, shop_id)
+    if not shop or shop.status != "active":
+        raise not_found("Shop")
+    conversation = db.scalar(select(ShopConversation).where(
+        ShopConversation.shop_id == shop_id,
+        ShopConversation.customer_id == customer.id,
+    ))
+    if conversation is None:
+        conversation = ShopConversation(shop_id=shop_id, customer_id=customer.id)
+        db.add(conversation)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            conversation = db.scalar(select(ShopConversation).where(
+                ShopConversation.shop_id == shop_id,
+                ShopConversation.customer_id == customer.id,
+            ))
+        if conversation is None:
+            raise conflict("Could not create conversation")
+    return _conversation_read(db, conversation)
 
 
 def approve(db: Session, admin: User, application_id: UUID) -> Shop:

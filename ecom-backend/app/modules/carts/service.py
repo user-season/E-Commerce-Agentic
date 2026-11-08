@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import conflict, not_found
 from app.modules.carts.models import Cart, CartItem
 from app.modules.carts.schemas import CartLine, CartRead
-from app.modules.catalog.models import Product, ProductImage, ProductVariant
+from app.modules.catalog.models import Product, ProductImage, ProductVariant, Category
 from app.modules.inventory.models import Inventory
 from app.modules.sellers.seller_models import Shop
 from app.modules.users.user_models import User
@@ -53,7 +53,9 @@ def add_item(db: Session, user: User, variant_id, quantity: int):
         raise not_found("Variant")
     product = db.get(Product, variant.product_id)
     shop = db.get(Shop, product.shop_id)
-    if product.status != "approved" or shop.status != "active" or shop.is_on_vacation:
+    category = db.get(Category, product.category_id)
+    if (product.status != "approved" or shop.status != "active" or shop.is_on_vacation
+            or not category or not category.is_active):
         raise conflict("Product is not available")
     cart = get_or_create_cart(db, user)
     item = db.scalar(select(CartItem).where(CartItem.cart_id == cart.id, CartItem.variant_id == variant_id))

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { defaultVariant, type Product, type Variant, finalPrice } from '../../data/store';
 import { useMarketplace } from './MarketplaceProvider';
 import { useAuth } from './AuthProvider';
@@ -72,9 +72,9 @@ const persist = (key: string, value: unknown) => {
   }
 };
 
-function readSelection(): string[] | null {
+function readSelection(key: string): string[] | null {
   try {
-    const v = JSON.parse(sessionStorage.getItem(SELECTION_KEY) || 'null');
+    const v = JSON.parse(sessionStorage.getItem(key) || 'null');
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null;
   } catch {
     return null;
@@ -117,7 +117,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [serverCart, setServerCart] = useState<ApiCartRead>({ items: [], total: 0 });
   const [cartLoading, setCartLoading] = useState(false);
   const [cartError, setCartError] = useState<string | null>(null);
-  const [cartRevision, setCartRevision] = useState(0);
+  const accountKey = isServerCart ? auth.user?.id ?? '' : '';
+  const currentAccount = useRef(accountKey);
+  currentAccount.current = accountKey;
+  const [loadedAccount, setLoadedAccount] = useState<string | null>(null);
+  const selectionKey = `${SELECTION_KEY}:${accountKey || 'guest'}`;
+  const [selection, setSelection] = useState<{ key: string; keys: string[] | null } | null>(null);
+  const selectionKeys = selection?.key === selectionKey ? selection.keys : readSelection(selectionKey);
+  const [cartRevision] = useState(0);
   const [wishlist, setWishlist] = useState<Array<number | string>>(loadWishlist);
   const [toast, setToast] = useState('');
 
@@ -125,18 +132,23 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     if (auth.status !== 'authenticated') {
       setServerCart({ items: [], total: 0 });
       setCartError(null);
+      setLoadedAccount(null);
+      setCartLoading(false);
       return;
     }
     let active = true;
     setCartLoading(true);
     cartService.getCart()
-      .then((data) => { if (active) { setServerCart(data); setCartError(null); } })
+      .then((data) => { if (active) { setServerCart(data); setCartError(null); setLoadedAccount(accountKey); } })
       .catch((error: unknown) => {
-        if (active) setCartError(error instanceof ApiError ? error.message : 'Không thể tải giỏ hàng.');
+        if (active) {
+          setCartError(error instanceof ApiError ? error.message : 'Không thể tải giỏ hàng.');
+          setLoadedAccount(accountKey);
+        }
       })
       .finally(() => { if (active) setCartLoading(false); });
     return () => { active = false; };
-  }, [auth.status, cartRevision]);
+  }, [auth.status, accountKey, cartRevision]);
 
   useEffect(() => persist(WISHLIST_KEY, wishlist), [wishlist]);
   useEffect(() => {
@@ -146,7 +158,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const cartLines = useMemo(() => isServerCart
-    ? serverCart.items.map(mapCartLine)
+    ? (loadedAccount === accountKey ? serverCart.items.map(mapCartLine) : [])
     : cartItems.flatMap(item => {
         const product = byId(item.productId);
         const variant = product?.variants.find(v => v.id === item.variantId);
@@ -161,35 +173,42 @@ export function ShopProvider({ children }: { children: ReactNode }) {
           lineTotal: finalPrice(product, variant.id) * quantity,
           quantity,
         }];
-      }), [isServerCart, serverCart.items, cartItems, market.products]);
+      }), [isServerCart, loadedAccount, accountKey, serverCart.items, cartItems, market.products]);
 
   const refreshCart = useCallback(async () => {
-    if (auth.status === 'authenticated') {
+    if (auth.status !== 'authenticated') return;
+    setCartLoading(true);
+    try {
       const data = await cartService.getCart();
+      if (currentAccount.current !== accountKey) return;
       setServerCart(data);
       setCartError(null);
-    } else {
-      setCartRevision((revision) => revision + 1);
+      setLoadedAccount(accountKey);
+    } catch (error) {
+      if (currentAccount.current === accountKey) {
+        setCartError(error instanceof ApiError ? error.message : 'Không thể tải giỏ hàng.');
+        setLoadedAccount(accountKey);
+      }
+      throw error;
+    } finally {
+      if (currentAccount.current === accountKey) setCartLoading(false);
     }
-  }, [auth.status]);
+  }, [auth.status, accountKey]);
 
   const mutateCart = useCallback(async (operation: () => Promise<unknown>) => {
     setCartError(null);
     try {
       await operation();
-      if (auth.status === 'authenticated') {
-        const data = await cartService.getCart();
-        setServerCart(data);
-      } else {
-        setCartRevision((revision) => revision + 1);
-      }
     } catch (error) {
       const message = error instanceof ApiError ? error.message : 'Không thể cập nhật giỏ hàng.';
       setCartError(message);
       setToast(message);
       throw error;
     }
-  }, [auth.status]);
+    // The mutation already succeeded. A failed GET must not invite duplicate writes.
+    try { await refreshCart(); }
+    catch { setToast('Đã lưu thay đổi. Chưa đồng bộ được giỏ hàng; vui lòng tải lại giỏ.'); }
+  }, [refreshCart]);
 
   const addItem = async (productId: number | string, quantity = 1, variantId?: string, productOverride?: Product) => {
     const product = productOverride ?? byId(productId);
@@ -268,17 +287,18 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   };
 
   const prepareCheckout = (keys: string[]) => {
-    sessionStorage.setItem(SELECTION_KEY, JSON.stringify(keys));
+    setSelection({ key: selectionKey, keys });
+    try { sessionStorage.setItem(selectionKey, JSON.stringify(keys)); } catch { /* in-memory selection still works */ }
   };
 
   const selectedCheckoutLines = (): CartLine[] => {
-    const keys = readSelection();
-    if (!keys || keys.length === 0) return cartLines;
-    return cartLines.filter(line => keys.includes(line.key));
+    if (selectionKeys === null) return cartLines;
+    return cartLines.filter(line => selectionKeys.includes(line.key));
   };
 
   const clearSelectedCheckout = () => {
-    try { sessionStorage.removeItem(SELECTION_KEY); } catch { /* storage may be unavailable */ }
+    setSelection({ key: selectionKey, keys: [] });
+    try { sessionStorage.removeItem(selectionKey); } catch { /* storage may be unavailable */ }
   };
 
   const placeDemoOrder = (order: Omit<DemoOrder, 'id' | 'createdAt' | 'lines'>, lines: CartLine[]): DemoOrder => {
@@ -299,7 +319,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     cartItems,
     cartLines,
     cartCount: cartLines.reduce((n, line) => n + line.quantity, 0),
-    cartLoading,
+    cartLoading: auth.status === 'loading' || cartLoading || (isServerCart && loadedAccount !== accountKey),
     cartError,
     isServerCart,
     addItem,

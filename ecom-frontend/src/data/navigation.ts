@@ -27,7 +27,7 @@ export const sellerNav: NavItem[] = [
   { label: "Đổi trả", to: "/seller/returns" },
   { label: "Voucher gian hàng", to: "/seller/vouchers" },
   { label: "Đánh giá & phản hồi", to: "/seller/reviews" },
-  { label: "Hộp thư khách hàng", to: "/seller/messages" },
+  { label: "Hộp thư", to: "/seller/messages" },
 ];
 export const adminNav: NavItem[] = [
   { label: "Dashboard toàn sàn", to: "/admin" },

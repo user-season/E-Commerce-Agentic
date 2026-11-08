@@ -4,6 +4,7 @@ from app.modules.access.models import Role, UserRole
 from app.modules.inventory.models import Inventory
 from app.modules.catalog.models import Category, ProductVariant
 from app.main import app as fastapi_app
+from tests.checkout_helpers import checkout_request
 
 
 def register_and_login(client, email: str):
@@ -88,6 +89,25 @@ def test_seller_admin_customer_end_to_end(client, db):
     shop_r = client.post(f'/api/v1/admin/seller-applications/{app_id}/approve', headers=admin)
     assert shop_r.status_code == 200, shop_r.text
     shop_id = shop_r.json()['id']
+    conversation = client.post(f'/api/v1/shops/{shop_id}/messages/conversations', headers=customer)
+    assert conversation.status_code == 200, conversation.text
+    conversation_id = conversation.json()['id']
+    sent_customer = client.post(f'/api/v1/messages/conversations/{conversation_id}/messages', headers=customer,
+                                json={'body': 'Tư vấn sản phẩm giúp tôi'})
+    assert sent_customer.status_code == 201, sent_customer.text
+    customer_inbox = client.get('/api/v1/messages/conversations', headers=customer)
+    assert customer_inbox.status_code == 200
+    assert customer_inbox.json()[0]['messages'][0]['body'] == 'Tư vấn sản phẩm giúp tôi'
+    seller_inbox = client.get(f'/api/v1/seller/shops/{shop_id}/messages/conversations', headers=seller)
+    assert seller_inbox.status_code == 200, seller_inbox.text
+    assert seller_inbox.json()[0]['customer_email'] == 'buyer@example.com'
+    seller_reply = client.post(f'/api/v1/messages/conversations/{conversation_id}/messages', headers=seller,
+                               json={'body': 'Chào bạn, shop sẵn sàng hỗ trợ'})
+    assert seller_reply.status_code == 201, seller_reply.text
+    assert client.get('/api/v1/messages/conversations', headers=outsider).json() == []
+    assert client.get(f'/api/v1/seller/shops/{shop_id}/messages/conversations', headers=outsider).status_code == 403
+    assert len(client.get('/api/v1/messages/conversations', headers=customer).json()[0]['messages']) == 2
+
     category = client.post('/api/v1/admin/categories', headers=admin, json={
         'name': 'T shirts', 'slug': 't-shirts'
     })
@@ -160,6 +180,12 @@ def test_seller_admin_customer_end_to_end(client, db):
     })
     assert address_r.status_code == 201, address_r.text
     address_id = address_r.json()['id']
+    # An inactive category must block adding a new cart line, not only public reads.
+    assert client.post('/api/v1/cart/items', headers=customer, json={
+        'variant_id': sku_id, 'quantity': 2
+    }).status_code == 409
+    active_category.is_active = True
+    db.commit()
     assert client.post('/api/v1/cart/items', headers=customer, json={
         'variant_id': sku_id, 'quantity': 2
     }).status_code == 201
@@ -173,16 +199,16 @@ def test_seller_admin_customer_end_to_end(client, db):
     assert selected_cart_line['product_id'] == product_id
     assert selected_cart_line['shop_id'] == shop_id
     assert selected_cart_line['available_quantity'] == 2
-    no_payment = client.post('/api/v1/checkout', headers=customer, json={
+    no_payment = checkout_request(client, headers=customer, json={
         'address_id': address_id, 'payment_method': 'VNPAY'
     })
     assert no_payment.status_code == 409
     selected_item_id = selected_cart_line['id']
     unselected_item_id = next(item['id'] for item in cart_line.json()['items'] if item['variant_id'] != sku_id)
-    assert client.post('/api/v1/checkout', headers=customer, json={
+    assert checkout_request(client, headers=customer, json={
         'address_id': address_id, 'payment_method': 'COD', 'cart_item_ids': ['00000000-0000-0000-0000-000000000001']
     }).status_code == 409
-    checkout = client.post('/api/v1/checkout', headers=customer, json={
+    checkout = checkout_request(client, headers=customer, json={
         'address_id': address_id, 'payment_method': 'COD', 'cart_item_ids': [selected_item_id]
     })
     assert checkout.status_code == 201, checkout.text
@@ -207,11 +233,21 @@ def test_seller_admin_customer_end_to_end(client, db):
     assert detail.json()['shop_orders'][0]['shop_name'] == 'NAOH Shop'
     assert detail.json()['shop_orders'][0]['items'][0]['product_id'] == product_id
     part_id = detail.json()['shop_orders'][0]['order']['id']
+    seller_orders = client.get(f'/api/v1/seller/shops/{shop_id}/orders', headers=seller)
+    assert seller_orders.status_code == 200, seller_orders.text
+    seller_order = next(row for row in seller_orders.json() if row['id'] == part_id)
+    assert seller_order['order_number'] == detail.json()['order']['order_number']
+    assert seller_order['customer_name'] == 'Test Person'
+    assert seller_order['customer_email'] == 'buyer@example.com'
+    assert seller_order['shipping_address']['recipient_name'] == 'Buyer'
+    assert seller_order['items'][0]['product_name'] == 'Basic T shirt'
+    assert seller_order['items'][0]['sku_snapshot'] == 'SHIRT-BLACK-M'
+    assert client.get(f'/api/v1/seller/shops/{shop_id}/orders', headers=outsider).status_code == 403
     assert client.get(f'/api/v1/orders/{order_id}', headers=outsider).status_code == 404
     assert client.post('/api/v1/cart/items', headers=outsider, json={
         'variant_id': sku_id, 'quantity': 1
     }).status_code == 201
-    assert client.post('/api/v1/checkout', headers=outsider, json={
+    assert checkout_request(client, headers=outsider, json={
         'address_id': address_id, 'payment_method': 'COD'
     }).status_code == 404
 
@@ -219,6 +255,7 @@ def test_seller_admin_customer_end_to_end(client, db):
     db.refresh(stock)
     assert stock.quantity_reserved == 2
     assert client.post(f'/api/v1/seller/shop-orders/{part_id}/advance', headers=outsider).status_code == 403
+    assert client.post(f'/api/v1/seller/shop-orders/{part_id}/cancel', headers=outsider).status_code == 403
     for expected in ['CONFIRMED', 'PROCESSING', 'SHIPPED']:
         r = client.post(f'/api/v1/seller/shop-orders/{part_id}/advance', headers=seller)
         assert r.status_code == 200, r.text
@@ -235,6 +272,42 @@ def test_seller_admin_customer_end_to_end(client, db):
     })
     assert review.status_code == 201, review.text
     assert len(client.get(f'/api/v1/reviews/product/{product_id}').json()) == 1
+
+
+def test_seller_can_cancel_before_shipment_and_releases_inventory(client, db):
+    admin_id, admin = register_and_login(client, 'seller-cancel-admin@example.com')
+    seller_id, seller = register_and_login(client, 'seller-cancel-seller@example.com')
+    customer_id, customer = register_and_login(client, 'seller-cancel-customer@example.com')
+    role = Role(code='ADMIN', name='Admin')
+    db.add(role); db.flush(); db.add(UserRole(user_id=UUID(admin_id), role_id=role.id)); db.commit()
+    application = client.post('/api/v1/seller-applications', headers=seller, json={
+        'shop_name': 'Cancel Shop', 'slug': 'seller-cancel-shop', 'business_type': 'individual'
+    }).json()
+    shop = client.post(f"/api/v1/admin/seller-applications/{application['id']}/approve", headers=admin).json()
+    category = client.post('/api/v1/admin/categories', headers=admin, json={'name': 'Cancel Category', 'slug': 'seller-cancel-category'}).json()
+    product = client.post('/api/v1/seller/products', headers=seller, json={
+        'shop_id': shop['id'], 'category_id': category['id'], 'name': 'Cancel Product', 'slug': 'seller-cancel-product'
+    }).json()
+    variant = client.post(f"/api/v1/seller/products/{product['id']}/variants", headers=seller,
+        json={'sku': 'CANCEL-SKU', 'price': '100.00', 'stock': 3}).json()
+    client.post(f"/api/v1/seller/products/{product['id']}/submit", headers=seller)
+    client.post(f"/api/v1/admin/products/{product['id']}/moderate", headers=admin, json={'decision': 'approved'})
+    address = client.post('/api/v1/users/me/addresses', headers=customer, json={
+        'recipient_name': 'Buyer', 'recipient_phone': '0900000000', 'province': 'HCM',
+        'district': '1', 'ward': 'A', 'address_line': '123 Street'
+    }).json()
+    client.post('/api/v1/cart/items', headers=customer, json={'variant_id': variant['id'], 'quantity': 2})
+    order = checkout_request(client, headers=customer, json={'address_id': address['id']}).json()
+    part_id = client.get(f"/api/v1/orders/{order['id']}", headers=customer).json()['shop_orders'][0]['order']['id']
+
+    cancelled = client.post(f'/api/v1/seller/shop-orders/{part_id}/cancel', headers=seller)
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()['status'] == 'CANCELLED'
+    stock = db.scalar(select(Inventory).where(Inventory.variant_id == UUID(variant['id'])))
+    db.refresh(stock)
+    assert stock.quantity_on_hand == 3 and stock.quantity_reserved == 0
+    assert client.post(f'/api/v1/seller/shop-orders/{part_id}/cancel', headers=seller).status_code == 409
+    assert client.post(f'/api/v1/seller/shop-orders/{part_id}/advance', headers=seller).status_code == 409
 
 
 def test_cancel_releases_inventory(client, db):
@@ -260,7 +333,7 @@ def test_cancel_releases_inventory(client, db):
         'district':'1','ward':'A', 'address_line':'123 Street'
     }).json()
     client.post('/api/v1/cart/items', headers=customer, json={'variant_id':variant['id'],'quantity':2})
-    order = client.post('/api/v1/checkout', headers=customer, json={'address_id':address['id']}).json()
+    order = checkout_request(client, headers=customer, json={'address_id':address['id']}).json()
     part_id = client.get(f"/api/v1/orders/{order['id']}", headers=customer).json()['shop_orders'][0]['order']['id']
     cancelled = client.post(f'/api/v1/orders/shop-orders/{part_id}/cancel', headers=customer)
     assert cancelled.status_code == 200, cancelled.text

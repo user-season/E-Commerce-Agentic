@@ -40,6 +40,7 @@ ON CONFLICT (role_id, permission_id) DO NOTHING;
 WITH users_seed AS (
  SELECT n,
         ('00000000-0000-0000-0001-' || lpad(n::text,12,'0'))::uuid AS id,
+       --  Password123!
         CASE WHEN n=1 THEN 'admin@naoh.com'
              WHEN n=2 THEN 'superadmin@naoh.com'
              WHEN n BETWEEN 3 AND 10 THEN 'seller' || (n-2) || '@naoh.com'

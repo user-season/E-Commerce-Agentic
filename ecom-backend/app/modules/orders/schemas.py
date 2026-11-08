@@ -3,11 +3,40 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class CheckoutRequest(BaseModel):
+class CheckoutQuoteRequest(BaseModel):
     address_id: UUID
     payment_method: str = "COD"
-    # Omitted means checkout every cart line; an explicit list checks out only those lines.
-    cart_item_ids: list[UUID] | None = None
+    cart_item_ids: list[UUID] = Field(min_length=1, max_length=200)
+
+
+class CheckoutRequest(CheckoutQuoteRequest):
+    expected_total: Decimal = Field(ge=0, max_digits=18, decimal_places=2)
+    quote_token: str = Field(min_length=64, max_length=64, pattern=r"^[a-f0-9]{64}$")
+    idempotency_key: UUID
+
+
+class ShopQuoteRead(BaseModel):
+    shop_id: UUID
+    subtotal_amount: Decimal
+    shipping_amount: Decimal
+    total_amount: Decimal
+
+
+class QuoteLineRead(BaseModel):
+    cart_item_id: UUID
+    quantity: int
+    unit_price: Decimal
+    total_amount: Decimal
+
+
+class CheckoutQuoteRead(BaseModel):
+    quote_token: str
+    subtotal_amount: Decimal
+    shipping_amount: Decimal
+    total_amount: Decimal
+    shipping_policy: str
+    shops: list[ShopQuoteRead]
+    lines: list[QuoteLineRead]
 
 
 class OrderRead(BaseModel):
@@ -16,6 +45,8 @@ class OrderRead(BaseModel):
     order_number: str
     status: str
     total_amount: Decimal
+    shipping_amount: Decimal
+    shipping_policy: str
 
 
 class OrderItemSummary(BaseModel):
@@ -38,6 +69,14 @@ class ShopOrderRead(BaseModel):
     shop_id: UUID
     status: str
     subtotal_amount: Decimal
+
+
+class SellerShopOrderRead(ShopOrderRead):
+    order_number: str
+    customer_name: str
+    customer_email: str
+    shipping_address: dict
+    items: list["OrderItemRead"] = Field(default_factory=list)
 
 
 class OrderItemRead(BaseModel):

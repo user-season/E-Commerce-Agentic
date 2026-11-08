@@ -4,6 +4,25 @@
  */
 import { apiGet, apiPatch, apiPost } from "../client";
 
+export interface MessageRead {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  sender_name: string;
+  body: string;
+  created_at: string;
+}
+
+export interface ConversationRead {
+  id: string;
+  shop_id: string;
+  shop_name: string;
+  customer_id: string;
+  customer_name: string;
+  customer_email: string;
+  messages: MessageRead[];
+}
+
 export interface SellerApplicationCreate {
   shop_name: string;
   slug: string;
@@ -24,9 +43,21 @@ export interface ShopRead {
   owner_id: string;
   name: string;
   slug: string;
-  description?: string;
+  description?: string | null;
+  is_on_vacation: boolean;
   status: string;
   created_at?: string;
+}
+
+export interface SellerOrderItemRead {
+  id: string;
+  product_id: string;
+  product_name: string;
+  sku_snapshot: string;
+  attributes_snapshot: Record<string, string>;
+  unit_price: number;
+  quantity: number;
+  total_amount: number;
 }
 
 export interface ShopOrderRead {
@@ -34,9 +65,20 @@ export interface ShopOrderRead {
   order_id: string;
   shop_id: string;
   status: string;
-  shipping_fee: number;
-  total_price: number;
-  created_at?: string;
+  subtotal_amount: number;
+  order_number: string;
+  customer_name: string;
+  customer_email: string;
+  shipping_address: Record<string, unknown>;
+  items: SellerOrderItemRead[];
+}
+
+export interface ShopOrderStatusRead {
+  id: string;
+  order_id: string;
+  shop_id: string;
+  status: string;
+  subtotal_amount: number;
 }
 
 /** Nộp hồ sơ đăng ký mở gian hàng */
@@ -55,7 +97,7 @@ export async function getMyShops(): Promise<ShopRead[]> {
 }
 
 /** Cập nhật thông tin gian hàng */
-export async function updateShop(shopId: string, payload: Partial<Pick<ShopRead, "name" | "description">>): Promise<ShopRead> {
+export async function updateShop(shopId: string, payload: Partial<Pick<ShopRead, "name" | "description" | "is_on_vacation">>): Promise<ShopRead> {
   return apiPatch<ShopRead>(`/seller/shops/${shopId}`, payload);
 }
 
@@ -65,6 +107,27 @@ export async function getShopOrders(shopId: string): Promise<ShopOrderRead[]> {
 }
 
 /** Chuyển tiếp trạng thái đơn hàng gian hàng (Fulfillment transition) */
-export async function advanceShopOrder(partId: string): Promise<ShopOrderRead> {
-  return apiPost<ShopOrderRead>(`/seller/shop-orders/${partId}/advance`);
+export async function advanceShopOrder(partId: string): Promise<ShopOrderStatusRead> {
+  return apiPost<ShopOrderStatusRead>(`/seller/shop-orders/${partId}/advance`);
+}
+
+/** Hủy đơn thuộc gian hàng hiện tại khi đơn chưa được giao vận chuyển. */
+export async function cancelShopOrder(partId: string): Promise<ShopOrderStatusRead> {
+  return apiPost<ShopOrderStatusRead>(`/seller/shop-orders/${partId}/cancel`);
+}
+
+export async function getCustomerConversations(): Promise<ConversationRead[]> {
+  return apiGet<ConversationRead[]>("/messages/conversations");
+}
+
+export async function getOrCreateConversation(shopId: string): Promise<ConversationRead> {
+  return apiPost<ConversationRead>(`/shops/${shopId}/messages/conversations`);
+}
+
+export async function getSellerConversations(shopId: string): Promise<ConversationRead[]> {
+  return apiGet<ConversationRead[]>(`/seller/shops/${shopId}/messages/conversations`);
+}
+
+export async function sendConversationMessage(conversationId: string, body: string): Promise<MessageRead> {
+  return apiPost<MessageRead>(`/messages/conversations/${conversationId}/messages`, { body });
 }

@@ -36,10 +36,41 @@ class ShopRead(BaseModel):
     is_on_vacation: bool
 
 
+class ShopPage(BaseModel):
+    items: list[ShopRead]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
+
+
 class ShopUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=3, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
     is_on_vacation: bool | None = None
+
+
+class MessageCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class MessageRead(BaseModel):
+    id: UUID
+    conversation_id: UUID
+    sender_id: UUID
+    sender_name: str
+    body: str
+    created_at: datetime
+
+
+class ConversationRead(BaseModel):
+    id: UUID
+    shop_id: UUID
+    shop_name: str
+    customer_id: UUID
+    customer_name: str
+    customer_email: str
+    messages: list[MessageRead]
 
 
 class MemberInvite(BaseModel):
