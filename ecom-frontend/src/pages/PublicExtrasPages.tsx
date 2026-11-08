@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router';
-import { Store, Heart, ArrowRight, Tag } from 'lucide-react';
+import { Store, Heart, MessageCircle, Tag } from 'lucide-react';
 import { useMarketplace } from '../app/providers/MarketplaceProvider';
 import { ProductCard } from '../components/product/ProductCard';
 import { useShop } from '../app/providers/ShopProvider';
@@ -41,17 +41,27 @@ export function ShopDetailPage() {
           <p>{shop.description || 'Chưa có mô tả gian hàng.'}</p>
           <small>{products.length} sản phẩm{shop.is_on_vacation ? ' · Cửa hàng đang tạm nghỉ' : ''}</small>
         </div>
-        <button
-          className="btn btn-dark"
-          onClick={() =>
-            m.setFollowedShops((v) =>
-              followed ? v.filter((x) => x !== shop.id) : [...v, shop.id],
-            )
-          }
-        >
-          <Heart size={16} />
-          {followed ? 'Đang theo dõi' : 'Theo dõi cửa hàng'}
-        </button>
+        <div className="shop-banner-actions">
+          <Link
+            className="btn btn-dark"
+            to={`/account/messages?shopId=${encodeURIComponent(shop.id)}`}
+          >
+            <MessageCircle size={16} aria-hidden="true" />
+            Nhắn tin cho shop
+          </Link>
+          <button
+            className="btn btn-outline"
+            type="button"
+            onClick={() =>
+              m.setFollowedShops((v) =>
+                followed ? v.filter((x) => x !== shop.id) : [...v, shop.id],
+              )
+            }
+          >
+            <Heart size={16} aria-hidden="true" />
+            {followed ? 'Đang theo dõi' : 'Theo dõi cửa hàng'}
+          </button>
+        </div>
       </div>
 
       {savedShop?.policy && (
@@ -73,10 +83,6 @@ export function ShopDetailPage() {
           ))}
         </div>
       )}
-
-      <Link className="mini-link" to="/account/messages" style={{ marginTop: 24, display: 'inline-flex' }}>
-        Nhắn tin cho cửa hàng <ArrowRight size={16} />
-      </Link>
     </main>
   );
 }

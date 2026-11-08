@@ -65,24 +65,67 @@ def _checkout_data(db: Session, user: User, address_id: UUID, payment_method: st
                        .execution_options(populate_existing=True)).all()
     if len(items) != len(cart_item_ids):
         raise conflict("One or more selected cart items are unavailable")
+    # Acquire locks by entity type, then primary key, for every checkout. Locking
+    # each line's variant -> product -> shop/category -> inventory would let
+    # overlapping carts acquire shared rows in opposite orders.
+    variant_ids = sorted({item.variant_id for item in items})
+    variants = db.scalars(
+        select(ProductVariant).where(ProductVariant.id.in_(variant_ids))
+        .order_by(ProductVariant.id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    variants_by_id = {variant.id: variant for variant in variants}
+    if len(variants_by_id) != len(variant_ids):
+        raise conflict("Variant is no longer available")
+
+    product_ids = sorted({variant.product_id for variant in variants})
+    products = db.scalars(
+        select(Product).where(Product.id.in_(product_ids))
+        .order_by(Product.id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    products_by_id = {product.id: product for product in products}
+
+    shop_ids = sorted({product.shop_id for product in products})
+    shops = db.scalars(
+        select(Shop).where(Shop.id.in_(shop_ids))
+        .order_by(Shop.id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    shops_by_id = {shop.id: shop for shop in shops}
+
+    category_ids = sorted({product.category_id for product in products})
+    categories = db.scalars(
+        select(Category).where(Category.id.in_(category_ids))
+        .order_by(Category.id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    categories_by_id = {category.id: category for category in categories}
+
+    stocks = db.scalars(
+        select(Inventory).where(Inventory.variant_id.in_(variant_ids))
+        .order_by(Inventory.variant_id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    stocks_by_variant_id = {stock.variant_id: stock for stock in stocks}
+
     grouped = defaultdict(list)
     reservations = []
     quote_lines = []
     total = Decimal("0.00")
     for cart_item in items:
-        variant = db.get(ProductVariant, cart_item.variant_id, with_for_update=True, populate_existing=True)
-        if variant is None or not variant.is_active:
+        variant = variants_by_id[cart_item.variant_id]
+        if not variant.is_active:
             raise conflict("Variant is no longer available")
-        product = db.get(Product, variant.product_id, with_for_update=True, populate_existing=True)
+        product = products_by_id.get(variant.product_id)
         if not product:
             raise conflict("A product is no longer available")
-        shop = db.get(Shop, product.shop_id, with_for_update=True, populate_existing=True)
-        category = db.get(Category, product.category_id, with_for_update=True, populate_existing=True)
+        shop = shops_by_id.get(product.shop_id)
+        category = categories_by_id.get(product.category_id)
         if (product.status != "approved" or not shop or shop.status != "active" or shop.is_on_vacation
                 or not category or not category.is_active):
             raise conflict("A product is no longer available")
-        stock = db.scalar(select(Inventory).where(Inventory.variant_id == variant.id).with_for_update()
-                          .execution_options(populate_existing=True))
+        stock = stocks_by_variant_id.get(variant.id)
         if stock is None or stock.quantity_on_hand - stock.quantity_reserved < cart_item.quantity:
             raise conflict(f"Insufficient inventory for SKU {variant.sku}")
         reservations.append((stock, cart_item.quantity))

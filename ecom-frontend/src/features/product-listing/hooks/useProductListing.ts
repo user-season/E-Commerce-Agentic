@@ -12,7 +12,8 @@ function mapProductSummary(product: import('../../../lib/api/services/catalogSer
     id: product.id, slug: product.slug, name: product.name,
     category: categoryNames.get(product.category_id) ?? product.category_id,
     brand: product.shop_name, image: product.thumbnail_url ?? '', gallery: product.thumbnail_url ? [product.thumbnail_url] : [],
-    price: product.min_price, rating: 0, reviews: 0, createdAt: product.created_at ?? '',
+    // The card quick-adds this SKU, so its displayed/base price must match that SKU.
+    price: variant.price, rating: 0, reviews: 0, createdAt: product.created_at ?? '',
     sellerId: product.shop_id, description: '', highlights: [], specifications: [],
     variants: [{
       id: variant.id,
@@ -27,13 +28,16 @@ export function useProductListing() {
   const [categories, setCategories] = useState<CategoryRead[]>([]);
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [categoriesLoaded, setCategoriesLoaded] = useState(false);
+  const [categoryRevision, setCategoryRevision] = useState(0);
   useEffect(() => {
     let active = true;
+    setCategoriesLoaded(false);
+    setCategoryError(null);
     catalogService.listCategories()
       .then((items) => { if (active) { setCategories(items); setCategoryError(null); setCategoriesLoaded(true); } })
       .catch(() => { if (active) { setCategoryError('Không thể tải danh mục sản phẩm.'); setCategoriesLoaded(true); } });
     return () => { active = false; };
-  }, []);
+  }, [categoryRevision]);
   const query = params.get('q') || '';
   const categoryIdParam = params.get('category_id');
   const categoryNameParam = params.get('category');
@@ -62,7 +66,7 @@ export function useProductListing() {
   const requestedPage = Number.isSafeInteger(Number(params.get('page') || 1)) && Number(params.get('page') || 1) > 0
     ? Number(params.get('page') || 1)
     : 1;
-  const { products: summaries, page: pageData, loading, error, refetch } = useProducts({
+  const { products: summaries, page: pageData, loading, error, refetch: refetchProducts } = useProducts({
     search: query || undefined, category_id: shouldWaitForCategory || unresolvedCategory ? undefined : apiCategoryId, page: requestedPage, page_size: PAGE_SIZE,
   });
   const categoryNames = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
@@ -94,6 +98,10 @@ export function useProductListing() {
     }, { replace: true });
   };
   const clear = () => setParams(new URLSearchParams(), { replace: true });
+  const refetch = () => {
+    setCategoryRevision((revision) => revision + 1);
+    refetchProducts();
+  };
   return {
     filters, filtered, visibleProducts: filtered,
     page: pageData?.page ?? requestedPage, totalPages: pageData?.total_pages ?? 0, total: pageData?.total ?? 0,

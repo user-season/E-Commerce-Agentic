@@ -124,8 +124,15 @@ export async function getOrCreateConversation(shopId: string): Promise<Conversat
   return apiPost<ConversationRead>(`/shops/${shopId}/messages/conversations`);
 }
 
-export async function getSellerConversations(shopId: string): Promise<ConversationRead[]> {
-  return apiGet<ConversationRead[]>(`/seller/shops/${shopId}/messages/conversations`);
+export async function getSellerConversations(shopId: string, offset = 0): Promise<ConversationRead[]> {
+  return apiGet<ConversationRead[]>(`/seller/shops/${shopId}/messages/conversations?limit=20&offset=${offset}`);
+}
+
+/** Latest bounded window, or the preceding history page in chronological order. */
+export async function getConversationMessages(conversationId: string, before?: string): Promise<MessageRead[]> {
+  const query = new URLSearchParams({ limit: "50" });
+  if (before) query.set("before", before);
+  return apiGet<MessageRead[]>(`/messages/conversations/${conversationId}/messages?${query}`);
 }
 
 export async function sendConversationMessage(conversationId: string, body: string): Promise<MessageRead> {

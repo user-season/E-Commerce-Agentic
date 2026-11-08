@@ -1,11 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useMarketplace } from "../../app/providers/MarketplaceProvider";
 import { useShop } from "../../app/providers/ShopProvider";
 import { ApiError, sellerService, type ShopRead } from "../../lib/api";
-import type { ConversationRead, ShopOrderRead } from "../../lib/api/services/sellerService";
+import type {
+  ConversationRead,
+  ShopOrderRead,
+} from "../../lib/api/services/sellerService";
+import { mergeMessages } from "../../features/marketplace/utils/messages";
+import { MessageHistoryButton } from "../../features/marketplace/components/MessageHistoryButton";
 import { vnd } from "../../data/store";
-import { Field, PageHeading, Pill, uid } from "../../features/marketplace/components/WorkspaceLayout";
+import {
+  Field,
+  PageHeading,
+  Pill,
+  uid,
+} from "../../features/marketplace/components/WorkspaceLayout";
 
 const SELLER_STATUS_LABELS: Record<string, string> = {
   PENDING: "Chờ xác nhận",
@@ -31,7 +41,8 @@ export function SellerOrdersPage() {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    sellerService.getMyShops()
+    sellerService
+      .getMyShops()
       .then(async (data) => {
         if (cancelled) return;
         setShops(data);
@@ -44,12 +55,20 @@ export function SellerOrdersPage() {
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setError(cause instanceof ApiError ? cause.message : "Không thể tải đơn hàng gian hàng.");
+          setError(
+            cause instanceof ApiError
+              ? cause.message
+              : "Không thể tải đơn hàng gian hàng.",
+          );
           setOrders([]);
         }
       })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [refreshKey]);
 
   const updateOrder = async (partId: string, action: "advance" | "cancel") => {
@@ -60,7 +79,11 @@ export function SellerOrdersPage() {
       else await sellerService.advanceShopOrder(partId);
       refetchOrders();
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Không thể cập nhật trạng thái đơn hàng.");
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : "Không thể cập nhật trạng thái đơn hàng.",
+      );
     } finally {
       setWorkingId(null);
     }
@@ -68,50 +91,126 @@ export function SellerOrdersPage() {
 
   return (
     <>
-      <PageHeading title="Đơn hàng gian hàng" description="Xử lý xác nhận, chuẩn bị và giao hàng cho người mua." />
-      {error && <p role="alert" className="checkout-error">{error}</p>}
+      <PageHeading
+        title="Đơn hàng gian hàng"
+        description="Xử lý xác nhận, chuẩn bị và giao hàng cho người mua."
+      />
+      {error && (
+        <p role="alert" className="checkout-error">
+          {error}
+        </p>
+      )}
       {loading ? (
-        <div className="workspace-card"><p role="status">Đang tải danh sách đơn hàng...</p></div>
+        <div className="workspace-card">
+          <p role="status">Đang tải danh sách đơn hàng...</p>
+        </div>
       ) : error && shops.length === 0 ? (
-        <div className="workspace-card"><p>Không thể xác định gian hàng để tải đơn hàng. Vui lòng thử tải lại trang.</p></div>
+        <div className="workspace-card">
+          <p>
+            Không thể xác định gian hàng để tải đơn hàng. Vui lòng thử tải lại
+            trang.
+          </p>
+        </div>
       ) : shops.length === 0 ? (
         <div className="workspace-card">
           <p>Bạn chưa có gian hàng nào để quản lý đơn hàng.</p>
-          <Link to="/seller/register" className="btn btn-dark" style={{ marginTop: 12, display: "inline-block" }}>Đăng ký mở gian hàng →</Link>
+          <Link
+            to="/seller/register"
+            className="btn btn-dark"
+            style={{ marginTop: 12, display: "inline-block" }}
+          >
+            Đăng ký mở gian hàng →
+          </Link>
         </div>
       ) : orders.length === 0 ? (
-        <div className="workspace-card"><p>Hiện chưa có đơn đặt hàng nào cho gian hàng {activeShop?.name}.</p></div>
+        <div className="workspace-card">
+          <p>Hiện chưa có đơn đặt hàng nào cho gian hàng {activeShop?.name}.</p>
+        </div>
       ) : (
         <div className="workspace-stack">
           {orders.map((order) => (
             <article className="workspace-card" key={order.id}>
               <div className="workspace-row">
                 <strong>Mã đơn: {order.order_number}</strong>
-                <Pill status={SELLER_STATUS_LABELS[order.status] ?? order.status} />
+                <Pill
+                  status={SELLER_STATUS_LABELS[order.status] ?? order.status}
+                />
               </div>
-              <p>Khách hàng: {order.customer_name} · {order.customer_email}</p>
-              <p>Địa chỉ nhận hàng: {[order.shipping_address.recipient_name, order.shipping_address.recipient_phone, order.shipping_address.address_line, order.shipping_address.ward, order.shipping_address.district, order.shipping_address.province].filter((value): value is string => typeof value === "string" && value.length > 0).join(" · ")}</p>
+              <p>
+                Khách hàng: {order.customer_name} · {order.customer_email}
+              </p>
+              <p>
+                Địa chỉ nhận hàng:{" "}
+                {[
+                  order.shipping_address.recipient_name,
+                  order.shipping_address.recipient_phone,
+                  order.shipping_address.address_line,
+                  order.shipping_address.ward,
+                  order.shipping_address.district,
+                  order.shipping_address.province,
+                ]
+                  .filter(
+                    (value): value is string =>
+                      typeof value === "string" && value.length > 0,
+                  )
+                  .join(" · ")}
+              </p>
               <div>
                 {order.items.map((item) => (
                   <div className="order-line" key={item.id}>
-                    <div><strong>{item.product_name}</strong><p>Mã SP: {item.sku_snapshot} · SL: {item.quantity}</p></div>
+                    <div>
+                      <strong>{item.product_name}</strong>
+                      <p>
+                        Mã SP: {item.sku_snapshot} · SL: {item.quantity}
+                      </p>
+                    </div>
                     <b>{vnd(Number(item.total_amount))}</b>
                   </div>
                 ))}
               </div>
-              <div className="workspace-row"><span>Tạm tính</span><b>{vnd(Number(order.subtotal_amount))}</b></div>
+              <div className="workspace-row">
+                <span>Tạm tính</span>
+                <b>{vnd(Number(order.subtotal_amount))}</b>
+              </div>
               <div className="actions">
-                {({ PENDING: "Xác nhận đơn", CONFIRMED: "Bắt đầu chuẩn bị", PROCESSING: "Xác nhận đã giao vận chuyển" } as Record<string, string>)[order.status] && (
-                  <button className="btn btn-dark" disabled={workingId !== null} onClick={() => void updateOrder(order.id, "advance")}>
-                    {workingId === order.id ? "Đang cập nhật…" : ({ PENDING: "Xác nhận đơn", CONFIRMED: "Bắt đầu chuẩn bị", PROCESSING: "Xác nhận đã giao vận chuyển" } as Record<string, string>)[order.status]}
+                {(
+                  {
+                    PENDING: "Xác nhận đơn",
+                    CONFIRMED: "Bắt đầu chuẩn bị",
+                    PROCESSING: "Xác nhận đã giao vận chuyển",
+                  } as Record<string, string>
+                )[order.status] && (
+                  <button
+                    className="btn btn-dark"
+                    disabled={workingId !== null}
+                    onClick={() => void updateOrder(order.id, "advance")}
+                  >
+                    {workingId === order.id
+                      ? "Đang cập nhật…"
+                      : (
+                          {
+                            PENDING: "Xác nhận đơn",
+                            CONFIRMED: "Bắt đầu chuẩn bị",
+                            PROCESSING: "Xác nhận đã giao vận chuyển",
+                          } as Record<string, string>
+                        )[order.status]}
                   </button>
                 )}
-                {["PENDING", "CONFIRMED", "PROCESSING"].includes(order.status) && (
-                  <button disabled={workingId !== null} onClick={() => {
-                    if (window.confirm(`Bạn có chắc muốn hủy đơn ${order.order_number} của gian hàng?`)) {
-                      void updateOrder(order.id, "cancel");
-                    }
-                  }}>
+                {["PENDING", "CONFIRMED", "PROCESSING"].includes(
+                  order.status,
+                ) && (
+                  <button
+                    disabled={workingId !== null}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Bạn có chắc muốn hủy đơn ${order.order_number} của gian hàng?`,
+                        )
+                      ) {
+                        void updateOrder(order.id, "cancel");
+                      }
+                    }}
+                  >
                     {workingId === order.id ? "Đang cập nhật…" : "Hủy đơn"}
                   </button>
                 )}
@@ -140,7 +239,9 @@ export function SellerReturnsPage() {
   const activeShop = shops[0];
   const returns = activeShop
     ? m.returns.filter((r) =>
-        m.products.some((p) => p.id === r.productId && p.sellerId === activeShop.id),
+        m.products.some(
+          (p) => p.id === r.productId && p.sellerId === activeShop.id,
+        ),
       )
     : [];
 
@@ -152,7 +253,9 @@ export function SellerReturnsPage() {
       />
 
       {loading ? (
-        <div className="workspace-card"><p>Đang tải yêu cầu đổi trả...</p></div>
+        <div className="workspace-card">
+          <p>Đang tải yêu cầu đổi trả...</p>
+        </div>
       ) : shops.length === 0 ? (
         <div className="workspace-card">
           <p>Bạn chưa có gian hàng nào để quản lý đổi trả.</p>
@@ -165,10 +268,14 @@ export function SellerReturnsPage() {
         returns.map((r) => (
           <div className="workspace-card" key={r.id}>
             <div className="workspace-row">
-              <strong>{r.orderId} · {r.reason}</strong>
+              <strong>
+                {r.orderId} · {r.reason}
+              </strong>
               <Pill status={r.status} />
             </div>
-            <p>{r.details} {r.evidence && `· ${r.evidence}`}</p>
+            <p>
+              {r.details} {r.evidence && `· ${r.evidence}`}
+            </p>
             <div className="actions">
               {r.status === "requested" && (
                 <>
@@ -176,7 +283,9 @@ export function SellerReturnsPage() {
                     className="btn btn-dark"
                     onClick={() =>
                       m.setReturns((x) =>
-                        x.map((y) => (y.id === r.id ? { ...y, status: "accepted" } : y)),
+                        x.map((y) =>
+                          y.id === r.id ? { ...y, status: "accepted" } : y,
+                        ),
                       )
                     }
                   >
@@ -185,7 +294,9 @@ export function SellerReturnsPage() {
                   <button
                     onClick={() =>
                       m.setReturns((x) =>
-                        x.map((y) => (y.id === r.id ? { ...y, status: "rejected" } : y)),
+                        x.map((y) =>
+                          y.id === r.id ? { ...y, status: "rejected" } : y,
+                        ),
                       )
                     }
                   >
@@ -197,7 +308,9 @@ export function SellerReturnsPage() {
                 <button
                   onClick={() =>
                     m.setReturns((x) =>
-                      x.map((y) => (y.id === r.id ? { ...y, status: "refunded" } : y)),
+                      x.map((y) =>
+                        y.id === r.id ? { ...y, status: "refunded" } : y,
+                      ),
                     )
                   }
                 >
@@ -263,7 +376,9 @@ export function SellerVoucherPage() {
       />
 
       {loading ? (
-        <div className="workspace-card"><p>Đang tải thông tin mã giảm giá...</p></div>
+        <div className="workspace-card">
+          <p>Đang tải thông tin mã giảm giá...</p>
+        </div>
       ) : shops.length === 0 ? (
         <div className="workspace-card">
           <p>Bạn chưa có gian hàng nào để phát hành voucher.</p>
@@ -323,10 +438,14 @@ export function SellerVoucherPage() {
                 <tbody>
                   {vouchers.map((v) => (
                     <tr key={v.id}>
-                      <td><b>{v.code}</b></td>
+                      <td>
+                        <b>{v.code}</b>
+                      </td>
                       <td>{vnd(v.discount)}</td>
                       <td>{vnd(v.minSpend)}</td>
-                      <td><Pill status={v.active ? "active" : "suspended"} /></td>
+                      <td>
+                        <Pill status={v.active ? "active" : "suspended"} />
+                      </td>
                       <td>
                         <button
                           onClick={() =>
@@ -369,7 +488,9 @@ export function SellerReviewsPage() {
   const activeShop = shops[0];
   const ownReviews = activeShop
     ? m.reviews.filter((r) =>
-        m.products.some((p) => p.id === r.productId && p.sellerId === activeShop.id),
+        m.products.some(
+          (p) => p.id === r.productId && p.sellerId === activeShop.id,
+        ),
       )
     : [];
 
@@ -381,7 +502,9 @@ export function SellerReviewsPage() {
       />
 
       {loading ? (
-        <div className="workspace-card"><p>Đang tải đánh giá...</p></div>
+        <div className="workspace-card">
+          <p>Đang tải đánh giá...</p>
+        </div>
       ) : shops.length === 0 ? (
         <div className="workspace-card">
           <p>Bạn chưa có gian hàng nào.</p>
@@ -395,10 +518,15 @@ export function SellerReviewsPage() {
           {ownReviews.map((r) => (
             <div className="workspace-card" key={r.id}>
               <div className="workspace-row">
-                <b>{m.products.find((p) => p.id === r.productId)?.name || "Sản phẩm"}</b>
+                <b>
+                  {m.products.find((p) => p.id === r.productId)?.name ||
+                    "Sản phẩm"}
+                </b>
                 <Pill status={r.status} />
               </div>
-              <p>★ {r.rating}/5 · {r.author}</p>
+              <p>
+                ★ {r.rating}/5 · {r.author}
+              </p>
               <p>{r.comment}</p>
               {r.reply && <blockquote>Đã phản hồi: {r.reply}</blockquote>}
               <div className="actions">
@@ -412,7 +540,11 @@ export function SellerReviewsPage() {
                 <button
                   onClick={() => {
                     m.setReviews((x) =>
-                      x.map((y) => (y.id === r.id ? { ...y, reply: replies[r.id] ?? "" } : y)),
+                      x.map((y) =>
+                        y.id === r.id
+                          ? { ...y, reply: replies[r.id] ?? "" }
+                          : y,
+                      ),
                     );
                     setReplies((s) => ({ ...s, [r.id]: "" }));
                   }}
@@ -436,79 +568,221 @@ export function SellerMessagesPage() {
   const [message, setMessage] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const activeShop = shops[0];
-
-  const loadConversations = async (shopId: string) => {
-    setConversations(await sellerService.getSellerConversations(shopId));
-  };
+  const [offset, setOffset] = useState(0);
+  const sendLock = useRef(false);
 
   useEffect(() => {
     if (!activeShop) return;
-    const timer = window.setInterval(() => {
-      void loadConversations(activeShop.id).catch((cause: unknown) => {
-        setError(cause instanceof ApiError ? cause.message : "Không thể làm mới hộp thư.");
-      });
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [activeShop?.id]);
+    let cancelled = false;
+    let timer: number;
+    setConversations([]);
+    const poll = async () => {
+      try {
+        const items = await sellerService.getSellerConversations(
+          activeShop.id,
+          offset,
+        );
+        if (!cancelled)
+          setConversations((current) =>
+            items.map((item) => ({
+              ...item,
+              messages: mergeMessages(
+                current.find((previous) => previous.id === item.id)?.messages ??
+                  [],
+                item.messages,
+              ),
+            })),
+          );
+      } catch (cause) {
+        if (!cancelled)
+          setError(
+            cause instanceof ApiError
+              ? cause.message
+              : "Không thể làm mới hộp thư.",
+          );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+          timer = window.setTimeout(() => void poll(), 3000);
+        }
+      }
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeShop?.id, offset]);
   useEffect(() => {
     let cancelled = false;
-    sellerService.getMyShops()
+    sellerService
+      .getMyShops()
       .then(async (data) => {
         if (cancelled) return;
         setShops(data);
-        if (data[0]) {
-          const result = await sellerService.getSellerConversations(data[0].id);
-          if (!cancelled) setConversations(result);
-        }
+        // The page/poll effect owns the single in-flight conversation request.
       })
       .catch((cause: unknown) => {
-        if (!cancelled) setError(cause instanceof ApiError ? cause.message : "Không thể tải hộp thư.");
+        if (!cancelled)
+          setError(
+            cause instanceof ApiError
+              ? cause.message
+              : "Không thể tải hộp thư.",
+          );
       })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const send = async (conversationId: string) => {
     const text = message[conversationId]?.trim();
-    if (!text || !activeShop) return;
-    setWorkingId(conversationId); setError("");
+    if (!text || !activeShop || sendLock.current) return;
+    sendLock.current = true;
+    const draft = message[conversationId];
+    setWorkingId(conversationId);
+    setError("");
     try {
-      await sellerService.sendConversationMessage(conversationId, text);
-      await loadConversations(activeShop.id);
-      setMessage((current) => ({ ...current, [conversationId]: "" }));
+      const saved = await sellerService.sendConversationMessage(
+        conversationId,
+        text,
+      );
+      setMessage((current) =>
+        current[conversationId] === draft
+          ? { ...current, [conversationId]: "" }
+          : current,
+      );
+      setConversations((current) =>
+        current.map((item) =>
+          item.id === conversationId
+            ? { ...item, messages: mergeMessages(item.messages, [saved]) }
+            : item,
+        ),
+      );
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Không thể gửi tin nhắn.");
-    } finally { setWorkingId(null); }
+      setError(
+        cause instanceof ApiError ? cause.message : "Không thể gửi tin nhắn.",
+      );
+    } finally {
+      sendLock.current = false;
+      setWorkingId(null);
+    }
   };
 
   return (
     <>
-      <PageHeading title="Hộp thư khách hàng" description="Tư vấn và giải đáp thắc mắc cho người mua hàng." />
-      {error && <p role="alert" className="checkout-error">{error}</p>}
-      {loading ? <div className="workspace-card"><p role="status">Đang tải hội thoại tin nhắn...</p></div> : shops.length === 0 ? (
-        <div className="workspace-card"><p>Bạn chưa có gian hàng nào để nhận tin nhắn.</p></div>
-      ) : conversations.length === 0 ? (
-        <div className="workspace-card"><p>Chưa có cuộc trò chuyện nào từ khách hàng.</p></div>
-      ) : conversations.map((conversation) => (
-        <div className="workspace-card workspace-form" key={conversation.id}>
-          <h3>{conversation.customer_name} · {conversation.customer_email}</h3>
-          <div className="message-thread">
-            {conversation.messages.map((item) => (
-              <div className={`chat-bubble ${item.sender_id !== conversation.customer_id ? "mine" : ""}`} key={item.id}>
-                <small>{item.sender_id !== conversation.customer_id ? "Shop" : conversation.customer_name}</small>
-                <p>{item.body}</p>
-                <small>{new Date(item.created_at).toLocaleString("vi-VN")}</small>
-              </div>
-            ))}
-          </div>
-          <div className="actions">
-            <input placeholder="Nhập câu trả lời..." value={message[conversation.id] || ""} onChange={(event) => setMessage((current) => ({ ...current, [conversation.id]: event.target.value }))} />
-            <button className="btn btn-dark" disabled={!message[conversation.id]?.trim() || workingId !== null} onClick={() => void send(conversation.id)}>
-              {workingId === conversation.id ? "Đang gửi…" : "Trả lời"}
-            </button>
-          </div>
+      <PageHeading
+        title="Hộp thư khách hàng"
+        description="Tư vấn và giải đáp thắc mắc cho người mua hàng."
+      />
+      {error && (
+        <p role="alert" className="checkout-error">
+          {error}
+        </p>
+      )}
+      {activeShop && (
+        <div className="actions">
+          <button
+            disabled={offset === 0}
+            onClick={() => {
+              setLoading(true);
+              setOffset((value) => Math.max(0, value - 20));
+            }}
+          >
+            Trang trước
+          </button>
+          <span>Trang {offset / 20 + 1}</span>
+          <button
+            disabled={conversations.length < 20 || loading}
+            onClick={() => {
+              setLoading(true);
+              setOffset((value) => value + 20);
+            }}
+          >
+            Trang sau
+          </button>
         </div>
-      ))}
+      )}
+      {loading ? (
+        <div className="workspace-card">
+          <p role="status">Đang tải hội thoại tin nhắn...</p>
+        </div>
+      ) : shops.length === 0 ? (
+        <div className="workspace-card">
+          <p>Bạn chưa có gian hàng nào để nhận tin nhắn.</p>
+        </div>
+      ) : conversations.length === 0 ? (
+        <div className="workspace-card">
+          <p>Chưa có cuộc trò chuyện nào từ khách hàng.</p>
+        </div>
+      ) : (
+        conversations.map((conversation) => (
+          <div className="workspace-card workspace-form" key={conversation.id}>
+            <h3>
+              {conversation.customer_name} · {conversation.customer_email}
+            </h3>
+            <MessageHistoryButton
+              conversationId={conversation.id}
+              oldestId={conversation.messages[0]?.id}
+              onError={setError}
+              onMessages={(messages) =>
+                setConversations((current) =>
+                  current.map((item) =>
+                    item.id === conversation.id
+                      ? {
+                          ...item,
+                          messages: mergeMessages(item.messages, messages),
+                        }
+                      : item,
+                  ),
+                )
+              }
+            />
+            <div className="message-thread">
+              {conversation.messages.map((item) => (
+                <div
+                  className={`chat-bubble ${item.sender_id !== conversation.customer_id ? "mine" : ""}`}
+                  key={item.id}
+                >
+                  <small>
+                    {item.sender_id !== conversation.customer_id
+                      ? "Shop"
+                      : conversation.customer_name}
+                  </small>
+                  <p>{item.body}</p>
+                  <small>
+                    {new Date(item.created_at).toLocaleString("vi-VN")}
+                  </small>
+                </div>
+              ))}
+            </div>
+            <div className="actions">
+              <input
+                placeholder="Nhập câu trả lời..."
+                value={message[conversation.id] || ""}
+                onChange={(event) =>
+                  setMessage((current) => ({
+                    ...current,
+                    [conversation.id]: event.target.value,
+                  }))
+                }
+              />
+              <button
+                className="btn btn-dark"
+                disabled={
+                  !message[conversation.id]?.trim() || workingId !== null
+                }
+                onClick={() => void send(conversation.id)}
+              >
+                {workingId === conversation.id ? "Đang gửi…" : "Gửi"}
+              </button>
+            </div>
+          </div>
+        ))
+      )}
     </>
   );
 }

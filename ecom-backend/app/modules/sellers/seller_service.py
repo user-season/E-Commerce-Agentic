@@ -59,14 +59,37 @@ def apply(db: Session, user: User, data: SellerApplicationCreate) -> SellerAppli
     return record
 
 
+def _message_window(db: Session, conversation_id: UUID, *, before: UUID | None = None, limit: int = 50):
+    query = select(ShopMessage).where(ShopMessage.conversation_id == conversation_id)
+    if before is not None:
+        cursor = db.get(ShopMessage, before)
+        if cursor is None or cursor.conversation_id != conversation_id:
+            raise not_found("Message")
+        query = query.where(
+            (ShopMessage.created_at < cursor.created_at)
+            | ((ShopMessage.created_at == cursor.created_at) & (ShopMessage.id < cursor.id))
+        )
+    messages = db.scalars(query.order_by(ShopMessage.created_at.desc(), ShopMessage.id.desc()).limit(limit)).all()
+    return [MessageRead(
+        id=message.id, conversation_id=message.conversation_id, sender_id=message.sender_id,
+        sender_name=(sender.full_name if (sender := db.get(User, message.sender_id)) else "Người dùng"),
+        body=message.body, created_at=message.created_at,
+    ) for message in reversed(messages)]
+
+
+def conversation_messages(db: Session, user: User, conversation_id: UUID, *, before: UUID | None = None, limit: int = 50):
+    conversation = db.get(ShopConversation, conversation_id)
+    if conversation is None:
+        raise not_found("Conversation")
+    if user.id != conversation.customer_id:
+        from app.api.deps import ensure_shop_access
+        ensure_shop_access(db, user, conversation.shop_id)
+    return _message_window(db, conversation_id, before=before, limit=min(max(1, limit), 50))
+
+
 def _conversation_read(db: Session, conversation: ShopConversation) -> ConversationRead:
     shop = db.get(Shop, conversation.shop_id)
     customer = db.get(User, conversation.customer_id)
-    messages = db.scalars(
-        select(ShopMessage)
-        .where(ShopMessage.conversation_id == conversation.id)
-        .order_by(ShopMessage.created_at, ShopMessage.id)
-    ).all()
     return ConversationRead(
         id=conversation.id,
         shop_id=conversation.shop_id,
@@ -74,33 +97,36 @@ def _conversation_read(db: Session, conversation: ShopConversation) -> Conversat
         customer_id=conversation.customer_id,
         customer_name=customer.full_name if customer else "Khách hàng",
         customer_email=customer.email if customer else "",
-        messages=[MessageRead(
-            id=message.id,
-            conversation_id=message.conversation_id,
-            sender_id=message.sender_id,
-            sender_name=(db.get(User, message.sender_id).full_name if db.get(User, message.sender_id) else "Người dùng"),
-            body=message.body,
-            created_at=message.created_at,
-        ) for message in messages],
+        messages=_message_window(db, conversation.id),
     )
 
 
-def list_customer_conversations(db: Session, customer: User):
+def _inbox_query():
+    """Exclude unopened/empty threads before applying inbox pagination."""
+    has_messages = select(ShopMessage.id).where(
+        ShopMessage.conversation_id == ShopConversation.id
+    ).exists()
+    return select(ShopConversation).where(has_messages)
+
+
+def list_customer_conversations(db: Session, customer: User, *, limit: int = 20, offset: int = 0):
     conversations = db.scalars(
-        select(ShopConversation)
+        _inbox_query()
         .where(ShopConversation.customer_id == customer.id)
-        .order_by(ShopConversation.updated_at.desc())
+        .order_by(ShopConversation.updated_at.desc(), ShopConversation.id)
+        .limit(min(max(1, limit), 20)).offset(max(0, offset))
     ).all()
     return [_conversation_read(db, conversation) for conversation in conversations]
 
 
-def list_seller_conversations(db: Session, seller: User, shop_id: UUID):
+def list_seller_conversations(db: Session, seller: User, shop_id: UUID, *, limit: int = 20, offset: int = 0):
     from app.api.deps import ensure_shop_access
     ensure_shop_access(db, seller, shop_id)
     conversations = db.scalars(
-        select(ShopConversation)
+        _inbox_query()
         .where(ShopConversation.shop_id == shop_id)
-        .order_by(ShopConversation.updated_at.desc())
+        .order_by(ShopConversation.updated_at.desc(), ShopConversation.id)
+        .limit(min(max(1, limit), 20)).offset(max(0, offset))
     ).all()
     return [_conversation_read(db, conversation) for conversation in conversations]
 

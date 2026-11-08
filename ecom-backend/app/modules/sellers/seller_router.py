@@ -47,8 +47,8 @@ def shop_detail(shop_id: UUID, db: DB):
 
 
 @router.get("/messages/conversations", response_model=list[seller_schemas.ConversationRead])
-def customer_conversations(db: DB, user: CurrentUser):
-    return seller_service.list_customer_conversations(db, user)
+def customer_conversations(db: DB, user: CurrentUser, limit: int = Query(default=20, ge=1, le=20), offset: int = Query(default=0, ge=0)):
+    return seller_service.list_customer_conversations(db, user, limit=limit, offset=offset)
 
 
 @router.post("/shops/{shop_id}/messages/conversations", response_model=seller_schemas.ConversationRead)
@@ -57,8 +57,16 @@ def create_customer_conversation(shop_id: UUID, db: DB, user: CurrentUser):
 
 
 @router.get("/seller/shops/{shop_id}/messages/conversations", response_model=list[seller_schemas.ConversationRead])
-def seller_conversations(shop_id: UUID, db: DB, user: CurrentUser):
-    return seller_service.list_seller_conversations(db, user, shop_id)
+def seller_conversations(shop_id: UUID, db: DB, user: CurrentUser, limit: int = Query(default=20, ge=1, le=20), offset: int = Query(default=0, ge=0)):
+    return seller_service.list_seller_conversations(db, user, shop_id, limit=limit, offset=offset)
+
+
+@router.get("/messages/conversations/{conversation_id}/messages", response_model=list[seller_schemas.MessageRead])
+def conversation_messages(
+    conversation_id: UUID, db: DB, user: CurrentUser,
+    before: UUID | None = None, limit: int = Query(default=50, ge=1, le=50),
+):
+    return seller_service.conversation_messages(db, user, conversation_id, before=before, limit=limit)
 
 
 @router.post("/messages/conversations/{conversation_id}/messages", response_model=seller_schemas.MessageRead, status_code=201)

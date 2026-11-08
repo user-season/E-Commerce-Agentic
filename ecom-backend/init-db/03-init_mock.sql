@@ -130,7 +130,7 @@ ON CONFLICT (id) DO NOTHING;
 -- 3. USER ROLES
 -- -----------------------------------------------------------------------------
 INSERT INTO user_roles (user_id, role_id)
-SELECT u.id, r.id
+SELECT u.user_id, r.id
 FROM (
   SELECT n,
          ('00000003-0000-0000-0001-' || lpad(n::text, 12, '0'))::uuid AS user_id,
@@ -245,7 +245,7 @@ SELECT ('00000003-0000-0000-0015-' || lpad(n::text, 12, '0'))::uuid,
        NOW() - make_interval(days => (55 - n)),
        NOW() - make_interval(days => (60 - n)),
        NOW() - make_interval(days => (55 - n))
-FROM generate_series(1, 10) AS s(n)
+FROM generate_series(1, 10) AS series(n)
 JOIN shops s ON s.id = ('00000003-0000-0000-0004-' || lpad(n::text, 12, '0'))::uuid
 ON CONFLICT (id) DO NOTHING;
 

@@ -12,6 +12,33 @@ from app.modules.payments.models import Payment
 from tests.test_checkout_guards import purchase, assert_untouched  # noqa: F401
 
 
+def test_checkout_locks_rows_by_entity_and_primary_key_order(client, db, purchase, monkeypatch):
+    from app.modules.catalog.models import Category, Product
+    from app.modules.sellers.seller_models import Shop
+
+    original_scalars = db.scalars
+    lock_queries = []
+    lock_entity_types = (ProductVariant, Product, Shop, Category, Inventory)
+
+    def capture_scalars(statement, *args, **kwargs):
+        entities = [description.get("entity") for description in statement.column_descriptions]
+        entity = entities[0] if entities else None
+        if entity in lock_entity_types:
+            lock_queries.append((entity, tuple(statement._order_by_clauses)))
+        return original_scalars(statement, *args, **kwargs)
+
+    monkeypatch.setattr(db, "scalars", capture_scalars)
+    response = client.post('/api/v1/checkout/quote', headers=purchase['buyer'], json=purchase['payload'])
+
+    assert response.status_code == 200, response.text
+    assert [entity for entity, _ in lock_queries] == [
+        ProductVariant, Product, Shop, Category, Inventory,
+    ]
+    assert [str(order_by[0]).split(".")[-1] for _, order_by in lock_queries] == [
+        "id", "id", "id", "id", "variant_id",
+    ]
+
+
 def test_quote_is_read_only_and_exposes_final_free_shipping(client, db, purchase):
     response = client.post('/api/v1/checkout/quote', headers=purchase['buyer'], json=purchase['payload'])
     assert response.status_code == 200, response.text

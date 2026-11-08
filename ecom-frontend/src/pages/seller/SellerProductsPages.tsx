@@ -109,16 +109,23 @@ export function SellerProductFormPage() {
     }
   };
   // A committed write remains successful if its subsequent GET fails. Do not suggest resending it.
-  const mutate = async (operation: () => Promise<unknown>, success: string, onSaved?: () => void) => {
+  const mutate = async (operation: () => Promise<SellerProductDetail | void>, success: string, onSaved?: () => void) => {
     if (!id || lock.current || stale) return;
     lock.current = true; setBusy(true); setError(""); setMessage("");
     try {
-      await operation(); onSaved?.(); setMessage(success);
-      try { await refresh(id); } catch (e) { setError(errorText(e)); }
+      const saved = await operation();
+      onSaved?.(); setMessage(success);
+      // Product services already refreshed after committing the write. Only stock
+      // operations return void and need a detail GET at this layer.
+      if (saved) { setProduct(saved); setStale(false); }
+      else { try { await refresh(id); } catch (e) { setError(errorText(e)); } }
     } catch (e) {
-      if (e instanceof SavedButRefreshFailed) setMessage(success);
-      setError(errorText(e));
-      try { await refresh(id); } catch (refreshError) { setError(`${errorText(e)} ${errorText(refreshError)}`); }
+      if (e instanceof SavedButRefreshFailed) {
+        onSaved?.(); setMessage(success); setStale(true); setError(errorText(e));
+      } else {
+        setError(errorText(e));
+        try { await refresh(id); } catch (refreshError) { setError(`${errorText(e)} ${errorText(refreshError)}`); }
+      }
     } finally { lock.current = false; setBusy(false); }
   };
 
@@ -182,7 +189,7 @@ export function SellerProductFormPage() {
         </form>
         {product && <>
           <section className="workspace-card"><h3>SKU, giá và tồn kho</h3><p>Giá / thuộc tính của SKU đã lưu chưa có API sửa hoặc xóa. Có thể thêm nhiều SKU khi còn là bản nháp hoặc bị từ chối.</p>
-            {product.variants.length === 0 ? <p>Chưa có SKU.</p> : product.variants.map((item) => <SellerVariantRow key={item.id} variant={item} disabled={disabled} adjust={(delta, reason) => mutate(() => adjustSellerStock(item.id, Number(delta), reason), "Máy chủ đã lưu điều chỉnh tồn kho. Không gửi lặp khi mất phản hồi; hãy kiểm tra tồn trước.")} />)}
+            {product.variants.length === 0 ? <p>Chưa có SKU.</p> : product.variants.map((item) => <SellerVariantRow key={item.id} variant={item} disabled={disabled} adjust={(delta, reason) => mutate(async () => { await adjustSellerStock(item.id, Number(delta), reason); }, "Máy chủ đã lưu điều chỉnh tồn kho. Không gửi lặp khi mất phản hồi; hãy kiểm tra tồn trước.")} />)}
             {editable && <form className="workspace-form" onSubmit={saveVariant}><fieldset disabled={disabled} style={{ border: 0, padding: 0, minWidth: 0 }}><h4>Thêm SKU mới</h4><div className="form-two"><Field label="Mã SKU"><input required maxLength={100} value={variant.sku} onChange={(e) => setVariant({ ...variant, sku: e.target.value })} /></Field><Field label="Giá (VND, tối đa 2 chữ số thập phân)"><input required inputMode="decimal" value={variant.price} onChange={(e) => setVariant({ ...variant, price: e.target.value })} /></Field></div><Field label="Tồn ban đầu"><input required type="number" min={0} step={1} value={variant.stock} onChange={(e) => setVariant({ ...variant, stock: e.target.value })} /></Field><Field label={'Thuộc tính JSON, ví dụ {"Màu":"Đen","Size":"M"}'}><textarea required rows={2} value={variant.attributes} onChange={(e) => setVariant({ ...variant, attributes: e.target.value })} /></Field><button className="btn" type="submit">Lưu SKU và tồn ban đầu</button></fieldset></form>}
           </section>
           <section className="workspace-card"><h3>Ảnh sản phẩm bằng URL</h3><p>Chỉ lưu URL HTTP/HTTPS; chưa có tải file, đổi thứ tự hoặc xóa ảnh. Dùng URL ảnh công khai mà bạn có quyền sử dụng.</p>{product.images.length === 0 ? <p>Chưa có ảnh.</p> : <ul>{product.images.map((image) => <li key={image.id}><a href={image.url} target="_blank" rel="noopener noreferrer">Ảnh {image.sort_order + 1}</a></li>)}</ul>}{editable && <form className="workspace-form" onSubmit={saveImage}><Field label="URL ảnh"><input type="url" required disabled={disabled} value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://..." /></Field><button className="btn" disabled={disabled} type="submit">Lưu URL ảnh</button></form>}</section>

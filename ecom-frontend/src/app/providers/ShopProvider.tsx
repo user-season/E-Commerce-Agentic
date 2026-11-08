@@ -150,6 +150,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, [auth.status, accountKey, cartRevision]);
 
+  // cartItems contains only the guest cart; authenticated data lives in serverCart.
+  useEffect(() => persist(CART_KEY, cartItems), [cartItems]);
   useEffect(() => persist(WISHLIST_KEY, wishlist), [wishlist]);
   useEffect(() => {
     if (!toast) return;
