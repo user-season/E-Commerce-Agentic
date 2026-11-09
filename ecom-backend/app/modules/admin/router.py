@@ -10,6 +10,7 @@ from app.modules.orders.models import Order
 from app.modules.admin.models import AuditLog
 from app.modules.admin.schemas import AccountStatusUpdate, ShopStatusUpdate
 from app.modules.admin.service import audit
+from app.modules.admin import detail_schemas, detail_service
 from app.core.errors import conflict
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
@@ -75,6 +76,26 @@ def update_shop_status(shop_id: UUID, payload: ShopStatusUpdate, db: DB, admin: 
           {"before": before, "after": shop.status, "reason": payload.reason})
     db.commit()
     return {"shop_id": str(shop.id), "status": shop.status}
+
+
+@router.get("/users/{user_id}", response_model=detail_schemas.UserDetail)
+def user_detail(user_id: UUID, db: DB, admin: AdminUser):
+    return detail_service.user_detail(db, user_id)
+
+
+@router.get("/shops/{shop_id}", response_model=detail_schemas.ShopDetail)
+def shop_detail(shop_id: UUID, db: DB, admin: AdminUser):
+    return detail_service.shop_detail(db, shop_id)
+
+
+@router.get("/products/{product_id}", response_model=detail_schemas.ProductAdminDetail)
+def product_detail(product_id: UUID, db: DB, admin: AdminUser):
+    return detail_service.product_detail(db, product_id)
+
+
+@router.get("/seller-applications/{application_id}", response_model=detail_schemas.SellerApplicationDetail)
+def seller_application_detail(application_id: UUID, db: DB, admin: AdminUser):
+    return detail_service.seller_application_detail(db, application_id)
 
 
 @router.get("/audit-logs")

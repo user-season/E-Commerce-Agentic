@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { adminService, catalogService, type ProductModerationItem } from "../../lib/api";
 import { useShop } from "../../app/providers/ShopProvider";
 import { PageHeading, Pill } from "../../features/marketplace/components/WorkspaceLayout";
@@ -65,6 +66,7 @@ export function AdminModerationPage() {
                   <td><Pill status={p.status} /></td>
                   <td>
                     <div className="actions">
+                      <Link className="mini-link" to={`/admin/moderation/${p.id}`}>Xem chi tiết</Link>
                       <button
                         type="button"
                         className="btn btn-dark"

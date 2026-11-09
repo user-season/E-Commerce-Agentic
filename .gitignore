@@ -50,3 +50,30 @@ ecommerce_data/
 *.swo
 .DS_Store
 Thumbs.db
+# OS
+Desktop.ini
+# Environment variables and secrets
+!.env.*.example
+# Coding agents: generated or project-local configuration
+.claude/
+.mcp.json
+CLAUDE.md
+AGENTS.md
+.playwright-mcp/
+.gstack/
+.impeccable/
+# Local databases
+*.sqlite
+# Node.js
+.next/
+.nuxt/
+.turbo/
+# Java / JVM
+.gradle/
+target/
+*.class
+# Go
+bin/
+*.test
+coverage.out
+# Rust

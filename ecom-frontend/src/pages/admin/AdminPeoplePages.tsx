@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { adminService, type AdminUserRead, type AdminShopRead, type SellerApplicationRead } from "../../lib/api";
 import { useShop } from "../../app/providers/ShopProvider";
 import { PageHeading, Pill } from "../../features/marketplace/components/WorkspaceLayout";
@@ -82,6 +83,7 @@ export function AdminCustomersPage() {
                   <td>{c.email}</td>
                   <td><Pill status={c.status} /></td>
                   <td>
+                    <Link className="mini-link" to={`/admin/customers/${c.id}`}>Xem chi tiết</Link>{" "}
                     <button
                       type="button"
                       onClick={() => handleToggleStatus(c)}
@@ -147,6 +149,7 @@ export function AdminSellersPage() {
                 <th>Slug</th>
                 <th>Trạng thái</th>
                 <th>ID chủ shop</th>
+                <th>Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -156,6 +159,7 @@ export function AdminSellersPage() {
                   <td>{s.slug}</td>
                   <td><Pill status={s.status} /></td>
                   <td><small>{s.owner_id}</small></td>
+                  <td><Link className="mini-link" to={`/admin/sellers/${s.id}`}>Xem chi tiết</Link></td>
                 </tr>
               ))}
             </tbody>
@@ -228,6 +232,7 @@ export function AdminSellerApprovalsPage() {
               <Pill status={a.status} />
             </div>
             <div className="actions">
+              <Link className="mini-link" to={`/admin/seller-approvals/${a.id}`}>Xem chi tiết hồ sơ</Link>
               <button
                 type="button"
                 className="btn btn-dark"

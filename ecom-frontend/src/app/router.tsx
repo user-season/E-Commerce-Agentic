@@ -63,6 +63,12 @@ import {
 } from "../pages/seller/SellerOperationsPages";
 import AdminOverviewPage from "../pages/admin/AdminOverviewPage";
 import {
+  AdminCustomerDetailPage,
+  AdminShopDetailPage,
+  AdminProductDetailPage,
+  AdminSellerApplicationDetailPage,
+} from "../pages/admin/AdminDetailPages";
+import {
   AdminCustomersPage,
   AdminSellersPage,
   AdminSellerApprovalsPage,
@@ -186,6 +192,10 @@ export const router = createBrowserRouter([
           { path: "sellers", Component: AdminSellersPage },
           { path: "seller-approvals", Component: AdminSellerApprovalsPage },
           { path: "moderation", Component: AdminModerationPage },
+          { path: "customers/:id", Component: AdminCustomerDetailPage },
+          { path: "sellers/:id", Component: AdminShopDetailPage },
+          { path: "seller-approvals/:id", Component: AdminSellerApplicationDetailPage },
+          { path: "moderation/:id", Component: AdminProductDetailPage },
           { path: "catalog", Component: AdminCatalogPage },
           { path: "orders", Component: AdminOrdersPage },
           { path: "reviews", Component: AdminReviewReportsPage },
