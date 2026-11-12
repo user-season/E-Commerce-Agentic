@@ -53,8 +53,8 @@ services:
     command: ["ecom-training-worker"]
     environment:
       APP_ENV: ${APP_ENV:-development}
-      DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql+psycopg://${POSTGRES_USER:-ecommerce_user}:${POSTGRES_PASSWORD:-mysecretpassword}@postgres:5432/${POSTGRES_DB:-ecommerce_db}}
-      RECOMMENDER_DATABASE_URL: ${RECOMMENDER_DATABASE_URL:?Set RECOMMENDER_DATABASE_URL in .env to a SELECT-only source database URL}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-ecommerce_user}:${POSTGRES_PASSWORD:-mysecretpassword}@postgres:5432/${POSTGRES_DB:-ecommerce_db}}
+      RECOMMENDER_DATABASE_URL: ${DATABASE_URL:?Set RECOMMENDER_DATABASE_URL in .env to a SELECT-only source database URL}
       RECOMMENDER_DATASET_DIR: /var/lib/ecom/datasets
     volumes:
       - recommender_datasets:/var/lib/ecom/datasets
