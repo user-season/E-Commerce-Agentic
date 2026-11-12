@@ -7,19 +7,17 @@ A **working first iteration**, designed for the React NAOH storefront, seller ce
 ## Quick start — Windows PowerShell, Git Bash or terminal
 
 1. From the repository root, copy env: `cp ecom-backend/.env.example .env` (PowerShell: `Copy-Item ecom-backend/.env.example .env`). Docker Compose reads this root `.env` for interpolation.
-2. Set `POSTGRES_PASSWORD`, `JWT_SECRET` and `RECOMMENDER_DATABASE_URL` in the root `.env`. Use a SELECT-only account for the recommender source database. `RECOMMENDER_DATABASE_URL` must be reachable from Docker; on Docker Desktop, use `host.docker.internal` to reach a host database, or the Compose service name (for example `postgres`) for a database in the same Compose network.
-3. Start the complete Docker stack: `docker compose up -d --build`. Compose starts PostgreSQL, the API and the `mlops` worker; the worker automatically processes admin extraction and training jobs. The API and worker share a persistent dataset volume so snapshots can be downloaded through the API.
+2. Set `POSTGRES_PASSWORD` and `JWT_SECRET` in the root `.env`.
+3. Start the application stack: `docker compose up -d --build`. Compose starts PostgreSQL and the API.
 4. For existing databases, follow [the migration safety guide](migrations/README.md). **Do not run migrations automatically on startup or stamp a raw-bootstrap database without full schema verification.**
 5. To create the first admin, run `docker compose run --rm api python -m scripts.create_admin`. **Do not promote random public users to admin.**
 6. Open http://127.0.0.1:8000/docs; health: http://127.0.0.1:8000/health.
 
-To view worker logs: `docker compose logs -f mlops`. The worker polls the jobs table; if the source database URL is not configured or reachable, extraction jobs will fail and the reason appears in the job status/logs.
+### Run API locally without Docker
 
-### Run API and worker locally without Docker
-
-1. Create/activate a virtual environment and install the backend and MLOps package as described in their project setup.
-2. Set `DATABASE_URL`, `RECOMMENDER_DATABASE_URL`, and optionally `RECOMMENDER_DATASET_DIR` in the environment.
-3. Run `uvicorn app.main:app --reload` and, in another terminal, `ecom-training-worker`.
+1. Create/activate a virtual environment and install the backend project dependencies.
+2. Set `DATABASE_URL` in the environment.
+3. Run `uvicorn app.main:app --reload`.
 
 Docker Compose keeps PostgreSQL data in a persistent named volume. For production, use managed secrets, TLS, backups, a reverse proxy, and migrations as a reviewed pre-deployment job.
 

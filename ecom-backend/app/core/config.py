@@ -11,7 +11,6 @@ class Settings(BaseSettings):
     APP_NAME: str = "NAOH API"
     APP_ENV: Literal["development", "test", "production"] = "development"
     DATABASE_URL: str = "postgresql+psycopg://ecommerce_user:change-me@localhost:5432/ecommerce_db"
-    RECOMMENDER_DATABASE_URL: str | None = None
     JWT_SECRET: str = "local-only-change-me-before-production-0123456789"
     JWT_EXPIRE_MINUTES: int = Field(default=60, ge=1, le=10080)
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]

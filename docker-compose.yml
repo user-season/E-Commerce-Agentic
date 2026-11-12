@@ -36,32 +36,11 @@ services:
   #     DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql+psycopg://${POSTGRES_USER:-ecommerce_user}:${POSTGRES_PASSWORD:-mysecretpassword}@postgres:5432/${POSTGRES_DB:-ecommerce_db}}
   #     JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
   #     CORS_ORIGINS: '["http://localhost:5173","http://localhost:3000"]'
-  #     RECOMMENDER_DATASET_DIR: /var/lib/ecom/datasets
   #   ports:
   #     - "127.0.0.1:${API_PORT:-8000}:8000"
-  #   volumes:
-  #     - recommender_datasets:/var/lib/ecom/datasets
   #   depends_on:
   #     postgres:
   #       condition: service_healthy
 
-  mlops:
-    build:
-      context: .
-      dockerfile: ecom-backend/Dockerfile
-    restart: unless-stopped
-    command: ["ecom-training-worker"]
-    environment:
-      APP_ENV: ${APP_ENV:-development}
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-ecommerce_user}:${POSTGRES_PASSWORD:-mysecretpassword}@postgres:5432/${POSTGRES_DB:-ecommerce_db}}
-      RECOMMENDER_DATABASE_URL: ${DATABASE_URL:?Set RECOMMENDER_DATABASE_URL in .env to a SELECT-only source database URL}
-      RECOMMENDER_DATASET_DIR: /var/lib/ecom/datasets
-    volumes:
-      - recommender_datasets:/var/lib/ecom/datasets
-    depends_on:
-      postgres:
-        condition: service_healthy
-
 volumes:
   ecommerce_data:
-  recommender_datasets:
