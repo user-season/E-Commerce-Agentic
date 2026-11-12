@@ -62,6 +62,7 @@ AGENTS.md
 .playwright-mcp/
 .gstack/
 .impeccable/
+skills-lock.json
 # Local databases
 *.sqlite
 # Node.js
