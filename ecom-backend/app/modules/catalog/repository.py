@@ -1,3 +1,4 @@
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -6,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.modules.catalog.models import Category, Product, ProductImage, ProductVariant
 from app.modules.catalog.schemas import PublicProductRead, VariantRead
 from app.modules.inventory.models import Inventory
+from app.modules.orders.models import OrderItem, ShopOrder
+from app.modules.reviews.models import ProductReview
 from app.modules.sellers.seller_models import Shop
 
 
@@ -37,24 +40,40 @@ def _public_variant_query(product_ids: list[UUID] | None = None):
     return query
 
 
-def public_products(db: Session, category_id: UUID | None, search: str | None, page: int, page_size: int):
+def public_products(
+    db: Session, category_id: UUID | None, search: str | None, page: int, page_size: int,
+    sort: str = "newest", min_price: Decimal | None = None, max_price: Decimal | None = None,
+    min_rating: Decimal | None = None, min_sold: int | None = None,
+):
     conditions = _public_product_conditions(category_id, search)
-    eligible_products = (
-        select(Product.id.label("product_id"))
-        .join(Shop, Shop.id == Product.shop_id)
-        .join(ProductVariant, ProductVariant.product_id == Product.id)
-        .join(Category, Category.id == Product.category_id)
-        .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
-        .where(*conditions)
-        .distinct()
+    rating_stats = (
+        select(
+            ProductReview.product_id.label("product_id"),
+            func.avg(ProductReview.rating).label("average_rating"),
+            func.count(ProductReview.id).label("review_count"),
+        )
+        .where(ProductReview.status == "visible")
+        .group_by(ProductReview.product_id)
         .subquery()
     )
-    total = db.scalar(select(func.count()).select_from(eligible_products)) or 0
-
+    sales_stats = (
+        select(
+            OrderItem.product_id.label("product_id"),
+            func.coalesce(func.sum(OrderItem.quantity), 0).label("sold_count"),
+        )
+        .join(ShopOrder, ShopOrder.id == OrderItem.shop_order_id)
+        .where(ShopOrder.status == "DELIVERED")
+        .group_by(OrderItem.product_id)
+        .subquery()
+    )
     ranked_variants = (
         select(
             Product.id.label("product_id"),
             ProductVariant.id.label("variant_id"),
+            ProductVariant.price.label("min_price"),
+            func.coalesce(rating_stats.c.average_rating, 0).label("average_rating"),
+            func.coalesce(rating_stats.c.review_count, 0).label("review_count"),
+            func.coalesce(sales_stats.c.sold_count, 0).label("sold_count"),
             func.row_number().over(
                 partition_by=Product.id,
                 order_by=(ProductVariant.price.asc(), ProductVariant.sku.asc(), ProductVariant.id.asc()),
@@ -64,24 +83,53 @@ def public_products(db: Session, category_id: UUID | None, search: str | None, p
         .join(ProductVariant, ProductVariant.product_id == Product.id)
         .join(Category, Category.id == Product.category_id)
         .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
+        .outerjoin(rating_stats, rating_stats.c.product_id == Product.id)
+        .outerjoin(sales_stats, sales_stats.c.product_id == Product.id)
         .where(*conditions)
         .subquery()
     )
+    eligible_priced_products = (
+        select(
+            ranked_variants.c.product_id,
+            ranked_variants.c.min_price,
+            ranked_variants.c.average_rating,
+            ranked_variants.c.review_count,
+            ranked_variants.c.sold_count,
+        )
+        .where(ranked_variants.c.variant_rank == 1)
+    )
+    if min_price is not None:
+        eligible_priced_products = eligible_priced_products.where(ranked_variants.c.min_price >= min_price)
+    if max_price is not None:
+        eligible_priced_products = eligible_priced_products.where(ranked_variants.c.min_price <= max_price)
+    if min_rating is not None:
+        eligible_priced_products = eligible_priced_products.where(ranked_variants.c.average_rating >= min_rating)
+    if min_sold is not None:
+        eligible_priced_products = eligible_priced_products.where(ranked_variants.c.sold_count >= min_sold)
+    eligible_priced_products = eligible_priced_products.subquery()
+    total = db.scalar(select(func.count()).select_from(eligible_priced_products)) or 0
+
+    product_order = {
+        "price_asc": (eligible_priced_products.c.min_price.asc(), Product.id.asc()),
+        "price_desc": (eligible_priced_products.c.min_price.desc(), Product.id.asc()),
+    }.get(sort, (Product.created_at.desc(), Product.id.desc()))
     product_page = (
         select(Product.id)
-        .join(ranked_variants, (ranked_variants.c.product_id == Product.id) & (ranked_variants.c.variant_rank == 1))
-        .order_by(Product.created_at.desc(), Product.id.desc())
+        .join(eligible_priced_products, eligible_priced_products.c.product_id == Product.id)
+        .order_by(*product_order)
         .offset((page - 1) * page_size)
         .limit(page_size)
         .subquery()
     )
     products = db.execute(
-        select(Product, Shop.name)
+        select(Product, Shop.name, eligible_priced_products.c.average_rating,
+               eligible_priced_products.c.review_count, eligible_priced_products.c.sold_count)
         .join(product_page, product_page.c.id == Product.id)
         .join(Shop, Shop.id == Product.shop_id)
-        .order_by(Product.created_at.desc(), Product.id.desc())
+        .join(eligible_priced_products, eligible_priced_products.c.product_id == Product.id)
+        .order_by(*product_order)
     ).all()
-    ids = [product.id for product, _ in products]
+    ids = [product.id for product, _, _, _, _ in products]
     variants_by_product: dict[UUID, list[VariantRead]] = {product_id: [] for product_id in ids}
     if ids:
         for variant, available in db.execute(_public_variant_query(ids)).all():
@@ -100,7 +148,7 @@ def public_products(db: Session, category_id: UUID | None, search: str | None, p
             thumbnails.setdefault(product_id, url)
 
     items = []
-    for product, shop_name in products:
+    for product, shop_name, average_rating, review_count, sold_count in products:
         variants = variants_by_product[product.id]
         available_variants = [variant for variant in variants if variant.available_quantity > 0]
         listing_variant = available_variants[0] if available_variants else (variants[0] if variants else None)
@@ -110,6 +158,9 @@ def public_products(db: Session, category_id: UUID | None, search: str | None, p
             id=product.id, shop_id=product.shop_id, shop_name=shop_name,
             name=product.name, slug=product.slug, category_id=product.category_id,
             min_price=min(variant.price for variant in variants),
+            average_rating=average_rating,
+            review_count=review_count,
+            sold_count=sold_count,
             thumbnail_url=thumbnails.get(product.id),
             selected_variant=listing_variant,
             created_at=product.created_at.isoformat() if product.created_at else None,

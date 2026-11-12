@@ -28,10 +28,11 @@ beforeEach(() => { seam.slots = []; seam.effects = []; seam.cursor = 0; seam.par
 
 describe('listing selected SKU price and retry', () => {
   it('shows and carts the selected 150000 SKU rather than an unavailable 100000 minimum', async () => {
-    seam.summaries = [{ id: 'product', slug: 'product', name: 'Keyboard', shop_name: 'Shop', shop_id: 'shop', category_id: 'category', min_price: 100000,
+    seam.summaries = [{ id: 'product', slug: 'product', name: 'Keyboard', shop_name: 'Shop', shop_id: 'shop', category_id: 'category', min_price: 100000, average_rating: 4.5, review_count: 12, sold_count: 34,
       thumbnail_url: null, selected_variant: { id: 'available', sku: 'SKU', price: 150000, available_quantity: 4, attributes: {} } }];
     render(); const product = (await settle()).visibleProducts[0];
     expect(product.price).toBe(150000); expect(finalPrice(product, 'available')).toBe(150000);
+    expect(product.rating).toBe(4.5); expect(product.reviews).toBe(12);
     expect(product.variants[0].stock).toBe(4);
   });
   it('retries categories and products after category failure, then clears the page error', async () => {

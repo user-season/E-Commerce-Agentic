@@ -1,5 +1,6 @@
+from decimal import Decimal
 from uuid import UUID
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
 from app.api.deps import DB, CurrentUser, AdminUser, ensure_shop_access
 from app.core.errors import conflict, not_found
@@ -45,8 +46,10 @@ def create_brand(payload: schemas.BrandCreate, db: DB, admin: AdminUser):
 
 
 @router.get("/products", response_model=schemas.PublicProductPage)
-def list_products(db: DB, category_id: UUID | None = None, search: str | None = Query(default=None, max_length=100), page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100)):
-    return repository.public_products(db, category_id, search, page, page_size)
+def list_products(db: DB, category_id: UUID | None = None, search: str | None = Query(default=None, max_length=100), page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100), sort: str = Query(default="newest", pattern="^(newest|price_asc|price_desc)$"), min_price: Decimal | None = Query(default=None, ge=0), max_price: Decimal | None = Query(default=None, ge=0), min_rating: Decimal | None = Query(default=None, ge=0, le=5), min_sold: int | None = Query(default=None, ge=0)):
+    if min_price is not None and max_price is not None and min_price > max_price:
+        raise HTTPException(status_code=422, detail="min_price must be less than or equal to max_price")
+    return repository.public_products(db, category_id, search, page, page_size, sort, min_price, max_price, min_rating, min_sold)
 
 @router.get("/products/{product_id}", response_model=schemas.PublicProductDetail)
 def detail(product_id: UUID, db: DB):

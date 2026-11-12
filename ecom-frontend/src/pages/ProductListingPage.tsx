@@ -11,7 +11,6 @@ export default function ProductListingPage() {
   const {
     filters,
     visibleProducts,
-    total,
     page,
     totalPages,
     categories,
@@ -21,6 +20,8 @@ export default function ProductListingPage() {
     refetch,
     update,
     updateCategory,
+    updatePriceRange,
+    updateSalesFloor,
     clear,
   } = useProductListing();
   const [filterOpen, setFilterOpen] = useState(false);
@@ -47,6 +48,8 @@ export default function ProductListingPage() {
           categories={categories}
           categoryError={categoryError}
           update={(key, value) => key === "category_id" ? updateCategory(value) : update(key, value)}
+          updatePriceRange={updatePriceRange}
+          updateSalesFloor={updateSalesFloor}
           clear={clear}
           mobileOpen={filterOpen}
           onClose={() => setFilterOpen(false)}
@@ -54,9 +57,10 @@ export default function ProductListingPage() {
         <div className="listing-content">
           <ShopSearchResults query={filters.query} />
           <ListingToolbar
-            count={total}
             query={filters.query}
+            sort={filters.sort}
             onSearch={(value) => update("q", value)}
+            onSortChange={(value) => update("sort", value)}
             onOpenFilters={() => setFilterOpen(true)}
           />
           {loading ? (

@@ -10,4 +10,4 @@ from app.modules.orders.models import Order, ShopOrder, OrderItem, OrderStatusHi
 from app.modules.payments.models import Payment
 from app.modules.shipping.models import Shipment
 from app.modules.reviews.models import ProductReview
-from app.modules.admin.models import AuditLog, TrainingJob
+from app.modules.admin.models import AuditLog, DatasetExtractionJob, TrainingJob

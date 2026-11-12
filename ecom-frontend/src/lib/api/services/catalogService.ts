@@ -48,6 +48,9 @@ export interface PublicProductRead {
   slug: string;
   category_id: string;
   min_price: number;
+  average_rating: number;
+  review_count: number;
+  sold_count: number;
   thumbnail_url: string | null;
   selected_variant: VariantRead;
   created_at?: string | null;
@@ -73,6 +76,11 @@ export interface ListProductsParams {
   search?: string;
   page?: number;
   page_size?: number;
+  sort?: 'newest' | 'price_asc' | 'price_desc';
+  min_price?: number;
+  max_price?: number;
+  min_rating?: number;
+  min_sold?: number;
 }
 
 // ─── Service functions ───────────────────────────────────────────────────────

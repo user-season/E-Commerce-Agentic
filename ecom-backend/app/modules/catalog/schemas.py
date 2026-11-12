@@ -102,6 +102,9 @@ class PublicProductRead(BaseModel):
     slug: str
     category_id: UUID
     min_price: Decimal
+    average_rating: float = 0.0
+    review_count: int = 0
+    sold_count: int = 0
     thumbnail_url: str | None
     selected_variant: VariantRead
     created_at: str | None = None

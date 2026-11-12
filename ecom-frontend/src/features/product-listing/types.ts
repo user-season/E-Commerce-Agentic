@@ -7,6 +7,7 @@ export type ProductFilters = {
   minPrice: number | null;
   maxPrice: number | null;
   minRating: number;
+  minSold: number | null;
   inStock: boolean;
   sort: ProductSort;
   page: number;

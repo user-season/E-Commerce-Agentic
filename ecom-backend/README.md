@@ -6,26 +6,22 @@ A **working first iteration**, designed for the React NAOH storefront, seller ce
 
 ## Quick start — Windows PowerShell, Git Bash or terminal
 
-1. Copy env: `cp .env.example .env` (PowerShell: `Copy-Item .env.example .env`).
-2. Change **POSTGRES_PASSWORD** and **JWT_SECRET** in `.env`. Set `DATABASE_URL` to use the same password if running API outside Docker. For local Docker, `localhost` is correct for host-to-PostgreSQL access.
-3. Start PostgreSQL: `docker compose up -d db`.
-4. Create a virtual environment: `python -m venv .venv`; activate using `source .venv/Scripts/activate` in Git Bash or `.venv\\Scripts\\Activate.ps1` in PowerShell.
-5. Install: `pip install -e '.[dev]'` (PowerShell accepts quotes too); `python -m alembic upgrade head`.
-6. First admin: `python -m scripts.create_admin`. **Do not promote random public users to admin.**
-7. Run: `uvicorn app.main:app --reload`.
-8. Open: http://127.0.0.1:8000/docs; health: http://127.0.0.1:8000/health.
+1. From the repository root, copy env: `cp ecom-backend/.env.example .env` (PowerShell: `Copy-Item ecom-backend/.env.example .env`). Docker Compose reads this root `.env` for interpolation.
+2. Set `POSTGRES_PASSWORD`, `JWT_SECRET` and `RECOMMENDER_DATABASE_URL` in the root `.env`. Use a SELECT-only account for the recommender source database. `RECOMMENDER_DATABASE_URL` must be reachable from Docker; on Docker Desktop, use `host.docker.internal` to reach a host database, or the Compose service name (for example `postgres`) for a database in the same Compose network.
+3. Start the complete Docker stack: `docker compose up -d --build`. Compose starts PostgreSQL, the API and the `mlops` worker; the worker automatically processes admin extraction and training jobs. The API and worker share a persistent dataset volume so snapshots can be downloaded through the API.
+4. For existing databases, follow [the migration safety guide](migrations/README.md). **Do not run migrations automatically on startup or stamp a raw-bootstrap database without full schema verification.**
+5. To create the first admin, run `docker compose run --rm api python -m scripts.create_admin`. **Do not promote random public users to admin.**
+6. Open http://127.0.0.1:8000/docs; health: http://127.0.0.1:8000/health.
 
-### Run API entirely through Docker
+To view worker logs: `docker compose logs -f mlops`. The worker polls the jobs table; if the source database URL is not configured or reachable, extraction jobs will fail and the reason appears in the job status/logs.
 
-```bash
-docker compose up -d db
-docker compose --profile tools run --rm --build migrate
-docker compose up -d --build api
-# Interactive admin creation (runs as an ephemeral API image):
-docker compose run --rm -it api python -m scripts.create_admin
-```
+### Run API and worker locally without Docker
 
-The API binds to localhost:8000 by default. Docker Compose includes Postgres with persistent named volume. For a real deployment, use managed secrets, TLS, backups, reverse proxy, migrations as a pre-deployment job, and a separate deployment configuration.
+1. Create/activate a virtual environment and install the backend and MLOps package as described in their project setup.
+2. Set `DATABASE_URL`, `RECOMMENDER_DATABASE_URL`, and optionally `RECOMMENDER_DATASET_DIR` in the environment.
+3. Run `uvicorn app.main:app --reload` and, in another terminal, `ecom-training-worker`.
+
+Docker Compose keeps PostgreSQL data in a persistent named volume. For production, use managed secrets, TLS, backups, a reverse proxy, and migrations as a reviewed pre-deployment job.
 
 ## API groups (prefix: `/api/v1`)
 

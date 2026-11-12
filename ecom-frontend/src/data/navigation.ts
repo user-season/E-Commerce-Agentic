@@ -39,5 +39,6 @@ export const adminNav: NavItem[] = [
   { label: "Đơn hàng", to: "/admin/orders" },
   { label: "Báo cáo nội dung", to: "/admin/reviews" },
   { label: "Kiểm tra hệ thống", to: "/admin/system" },
+  { label: "Mô hình & huấn luyện", to: "/admin/mlops" },
   { label: "Nhật ký quản trị", to: "/admin/audit" },
 ];

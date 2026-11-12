@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.training_router import router as admin_training_router
+from app.modules.admin.dataset_extraction_router import router as admin_dataset_extraction_router
 from app.modules.auth.auth_router import router as auth_router
 from app.modules.carts.router import router as carts_router
 from app.modules.catalog.router import router as catalog_router
@@ -23,5 +24,6 @@ for router in (
     reviews_router,
     admin_router,
     admin_training_router,
+    admin_dataset_extraction_router,
 ):
     api_router.include_router(router)

@@ -42,7 +42,7 @@ export function Footer() {
             <Link to="/account/returns">Đổi trả</Link>
             <a href="mailto:hello@naoh.example">Liên hệ</a>
             <Link to="/seller">Kênh người bán</Link>
-            <Link to="/admin">Quản trị demo</Link>
+            {/* <Link to="/admin">Quản trị demo</Link> */}
           </div>
           <div>
             <h4>NAOH Shop</h4>

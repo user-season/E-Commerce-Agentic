@@ -15,6 +15,9 @@ function product(id: string, minPrice = 100, selectedPrice = 250): PublicProduct
     slug: `product-${id}`,
     category_id: 'category-1',
     min_price: minPrice,
+    average_rating: 0,
+    review_count: 0,
+    sold_count: 0,
     thumbnail_url: null,
     selected_variant: {
       id: `variant-${id}`,

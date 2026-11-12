@@ -6,6 +6,18 @@ import type { CategoryRead } from '../../../lib/api/services/catalogService';
 import type { Product } from '../../../data/store';
 import type { ProductFilters } from '../types';
 
+function parsePrice(value: string | null): number | null {
+  if (value === null || value.trim() === '') return null;
+  const price = Number(value);
+  return Number.isFinite(price) && price >= 0 ? price : null;
+}
+
+function parseNonNegativeInteger(value: string | null): number | null {
+  if (value === null || value.trim() === '') return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
 function mapProductSummary(product: import('../../../lib/api/services/catalogService').PublicProductRead, categoryNames: Map<string, string>): Product {
   const variant = product.selected_variant;
   return {
@@ -13,7 +25,7 @@ function mapProductSummary(product: import('../../../lib/api/services/catalogSer
     category: categoryNames.get(product.category_id) ?? product.category_id,
     brand: product.shop_name, image: product.thumbnail_url ?? '', gallery: product.thumbnail_url ? [product.thumbnail_url] : [],
     // The card quick-adds this SKU, so its displayed/base price must match that SKU.
-    price: variant.price, rating: 0, reviews: 0, createdAt: product.created_at ?? '',
+    price: variant.price, rating: product.average_rating, reviews: product.review_count, createdAt: product.created_at ?? '',
     sellerId: product.shop_id, description: '', highlights: [], specifications: [],
     variants: [{
       id: variant.id,
@@ -66,15 +78,31 @@ export function useProductListing() {
   const requestedPage = Number.isSafeInteger(Number(params.get('page') || 1)) && Number(params.get('page') || 1) > 0
     ? Number(params.get('page') || 1)
     : 1;
+  const sortParam = params.get('sort');
+  const sort = sortParam === 'price-asc' ? 'price-asc'
+    : sortParam === 'price-desc' ? 'price-desc' : 'newest';
+  const apiSort = sort === 'price-asc' ? 'price_asc' : sort === 'price-desc' ? 'price_desc' : 'newest';
+  const minPriceParam = params.get('min_price');
+  const maxPriceParam = params.get('max_price');
+  const minPrice = parsePrice(minPriceParam);
+  const maxPrice = parsePrice(maxPriceParam);
+  const validPriceRange = minPrice === null || maxPrice === null || minPrice <= maxPrice;
+  const minRatingParam = parsePrice(params.get('min_rating'));
+  const minRating = minRatingParam !== null && minRatingParam <= 5 ? minRatingParam : 0;
+  const minSold = parseNonNegativeInteger(params.get('min_sold'));
   const { products: summaries, page: pageData, loading, error, refetch: refetchProducts } = useProducts({
-    search: query || undefined, category_id: shouldWaitForCategory || unresolvedCategory ? undefined : apiCategoryId, page: requestedPage, page_size: PAGE_SIZE,
+    search: query || undefined, category_id: shouldWaitForCategory || unresolvedCategory ? undefined : apiCategoryId, page: requestedPage, page_size: PAGE_SIZE, sort: apiSort,
+    min_price: validPriceRange ? minPrice ?? undefined : undefined,
+    max_price: validPriceRange ? maxPrice ?? undefined : undefined,
+    min_rating: minRating || undefined,
+    min_sold: minSold ?? undefined,
   });
   const categoryNames = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
   const filtered = useMemo(() => summaries.map((product) => mapProductSummary(product, categoryNames)), [summaries, categoryNames]);
   const filters: ProductFilters = {
     query, categories: categoryParam ? [resolvedCategory?.name ?? categoryParam] : [],
-    brands: [], shops: [], minPrice: null, maxPrice: null, minRating: 0, inStock: false,
-    sort: 'newest',
+    brands: [], shops: [], minPrice, maxPrice, minRating, minSold, inStock: false,
+    sort,
     page: requestedPage,
   };
   const update = (key: string, value: string | string[] | null) => {
@@ -97,6 +125,26 @@ export function useProductListing() {
       return next;
     }, { replace: true });
   };
+  const updateSalesFloor = (minSold: string | null) => {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('min_sold');
+      if (minSold !== null && minSold !== '') next.set('min_sold', minSold);
+      next.delete('page');
+      return next;
+    }, { replace: true });
+  };
+  const updatePriceRange = (min: string | null, max: string | null) => {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('min_price');
+      next.delete('max_price');
+      if (min !== null && min !== '') next.set('min_price', min);
+      if (max !== null && max !== '') next.set('max_price', max);
+      next.delete('page');
+      return next;
+    }, { replace: true });
+  };
   const clear = () => setParams(new URLSearchParams(), { replace: true });
   const refetch = () => {
     setCategoryRevision((revision) => revision + 1);
@@ -105,6 +153,6 @@ export function useProductListing() {
   return {
     filters, filtered, visibleProducts: filtered,
     page: pageData?.page ?? requestedPage, totalPages: pageData?.total_pages ?? 0, total: pageData?.total ?? 0,
-    categories, categoryError: categoryFilterError, selectedShopIds: [], loading: loading || shouldWaitForCategory, error: categoryFilterError ?? error, refetch, update, updateCategory, clear,
+    categories, categoryError: categoryFilterError, selectedShopIds: [], loading: loading || shouldWaitForCategory, error: categoryFilterError ?? error, refetch, update, updateCategory, updatePriceRange, updateSalesFloor, clear,
   };
 }

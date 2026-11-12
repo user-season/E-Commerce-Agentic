@@ -1,15 +1,18 @@
 import { SlidersHorizontal, Search } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { ProductSort } from "../types";
 type Props = {
-  count: number;
   query: string;
+  sort: ProductSort;
   onSearch: (value: string) => void;
+  onSortChange: (value: ProductSort) => void;
   onOpenFilters: () => void;
 };
 export function ListingToolbar({
-  count,
   query,
+  sort,
   onSearch,
+  onSortChange,
   onOpenFilters,
 }: Props) {
   const [input, setInput] = useState(query);
@@ -33,13 +36,17 @@ export function ListingToolbar({
           <button type="submit">Tìm</button>
         </form>
       </div>
-      <span className="listing-result-count">{count} sản phẩm</span>
       <button className="listing-filter-toggle" onClick={onOpenFilters}>
         <SlidersHorizontal size={18} /> Bộ lọc
       </button>
-      <span className="listing-sort" aria-label="Thứ tự sản phẩm">
-        Sắp xếp: mới nhất trước
-      </span>
+      <label className="listing-sort">
+        <span>Sắp xếp:</span>
+        <select aria-label="Sắp xếp sản phẩm" value={sort} onChange={(event) => onSortChange(event.target.value as ProductSort)}>
+          <option value="newest">Mới nhất</option>
+          <option value="price-asc">Giá tăng dần</option>
+          <option value="price-desc">Giá giảm dần</option>
+        </select>
+      </label>
     </div>
   );
 }

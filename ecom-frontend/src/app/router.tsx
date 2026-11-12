@@ -83,6 +83,7 @@ import {
   AdminSystemPage,
   AdminAuditPage,
 } from "../pages/admin/AdminOperationsPages";
+import AdminMLOpsPage from "../pages/admin/AdminMLOpsPage";
 const customerLayout = (
   <RequireCustomerAuth>
     <WorkspaceLayout
@@ -117,6 +118,27 @@ const adminLayout = (
 );
 
 export const router = createBrowserRouter([
+  {
+    path: "/admin",
+    element: adminLayout,
+    children: [
+      { index: true, Component: AdminOverviewPage },
+      { path: "customers", Component: AdminCustomersPage },
+      { path: "sellers", Component: AdminSellersPage },
+      { path: "seller-approvals", Component: AdminSellerApprovalsPage },
+      { path: "moderation", Component: AdminModerationPage },
+      { path: "customers/:id", Component: AdminCustomerDetailPage },
+      { path: "sellers/:id", Component: AdminShopDetailPage },
+      { path: "seller-approvals/:id", Component: AdminSellerApplicationDetailPage },
+      { path: "moderation/:id", Component: AdminProductDetailPage },
+      { path: "catalog", Component: AdminCatalogPage },
+      { path: "orders", Component: AdminOrdersPage },
+      { path: "reviews", Component: AdminReviewReportsPage },
+      { path: "system", Component: AdminSystemPage },
+      { path: "mlops", Component: AdminMLOpsPage },
+      { path: "audit", Component: AdminAuditPage },
+    ],
+  },
   {
     path: "/",
     Component: StorefrontLayout,
@@ -181,26 +203,6 @@ export const router = createBrowserRouter([
           { path: "vouchers", Component: SellerVoucherPage },
           { path: "reviews", Component: SellerReviewsPage },
           { path: "messages", Component: SellerMessagesPage },
-        ],
-      },
-      {
-        path: "admin",
-        element: adminLayout,
-        children: [
-          { index: true, Component: AdminOverviewPage },
-          { path: "customers", Component: AdminCustomersPage },
-          { path: "sellers", Component: AdminSellersPage },
-          { path: "seller-approvals", Component: AdminSellerApprovalsPage },
-          { path: "moderation", Component: AdminModerationPage },
-          { path: "customers/:id", Component: AdminCustomerDetailPage },
-          { path: "sellers/:id", Component: AdminShopDetailPage },
-          { path: "seller-approvals/:id", Component: AdminSellerApplicationDetailPage },
-          { path: "moderation/:id", Component: AdminProductDetailPage },
-          { path: "catalog", Component: AdminCatalogPage },
-          { path: "orders", Component: AdminOrdersPage },
-          { path: "reviews", Component: AdminReviewReportsPage },
-          { path: "system", Component: AdminSystemPage },
-          { path: "audit", Component: AdminAuditPage },
         ],
       },
       { path: "*", Component: NotFoundPage },

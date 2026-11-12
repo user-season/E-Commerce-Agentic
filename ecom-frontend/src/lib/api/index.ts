@@ -16,6 +16,11 @@ export type {
   AdminShopRead,
   ProductModerationItem,
   AuditLogRead,
+  TrainingJobCreate,
+  TrainingJobEvent,
+  TrainingJobRead,
+  DatasetExtractionCreate,
+  DatasetExtractionRead,
 } from "./services/adminService";
 export type { SellerApplicationRead, ShopRead } from "./services/sellerService";
 export type { AddressRead } from "./services/usersService";
