@@ -33,11 +33,15 @@ Authentication contract: registration accepts `email`, `full_name`, and `passwor
 | Customer | `/cart`, `/cart/items`, `POST /checkout` | Registered-user cart; COD only |
 | Customer | `GET /orders`, `/orders/{id}`, `POST /orders/shop-orders/{id}/cancel`, `/received` | Own order access and lifecycle |
 | Customer | `GET /reviews/product/{id}`, `POST /reviews` | Verified delivered-item rating |
+| Customer | `GET /recommendations/customer/me?limit=10&exclude_product_ids=<uuid>` | Uses only the authenticated customer's delivered product history; returns public, currently eligible in-stock product details and ranking reasons. Empty history returns an empty list; MLOps outage returns 503. |
 | Seller | `POST /seller-applications`, `GET /seller-applications/me` | Submit seller application |
 | Seller | `/seller/shops`, `/seller/products`, `/seller/inventory/{variant_id}` | Manage own shop, SKUs and stock |
 | Seller | `GET /seller/shops/{id}/orders`, `POST /seller/shop-orders/{id}/advance` | Shop-scoped order fulfillment |
 | Admin | `/admin/seller-applications`, `/admin/products/pending`, `/admin/products/{id}/moderate` | Approve shops/products |
 | Admin | `/admin/categories`, `/admin/brands`, `/admin/dashboard`, `/admin/users/{id}/status`, `/admin/shops/{id}/status`, `/admin/audit-logs` | Platform operations |
+| Admin | `POST/GET /admin/mlops/dataset-extractions`, `GET /admin/mlops/dataset-extractions/{job_id}` | Export delivered-order/catalog snapshot to MLOps and inspect extraction jobs |
+| Admin | `POST/GET /admin/mlops/training-jobs`, `GET /admin/mlops/training-jobs/{job_id}` | Submit/inspect remote training jobs; status refreshes from MLOps on GET |
+| Admin | `GET /admin/mlops/models`, `GET /admin/mlops/models/{version}`, `GET/PUT /admin/mlops/deployments/active` | Read registry and activate/rollback a model version |
 
 **Typical happy path:** register a Seller and Customer; first Admin logs in and creates a category; Seller submits an application; Admin approves it; Seller creates a product and a SKU; Seller submits for moderation; Admin approves; Customer saves address, adds SKU to cart, checks out with COD; Seller advances PENDING→CONFIRMED→PROCESSING→SHIPPED; Customer marks received; Customer reviews.
 
@@ -64,7 +68,7 @@ Tests use SQLite in-memory (built-in driver) for quick API behavior checks. Befo
 
 - Google OAuth, phone OTP, verified email delivery, forgot/reset password, refresh/revocation tokens, 2FA; login attempt rate limiting.
 - Full multi-role shop staff RBAC, shop reports, KYC document upload, bank account verification, seller violation/appeal flows.
-- Media upload/S3/MinIO APIs, category attribute dictionaries, SEO media pipelines, flash sales, vouchers, loyalty points, price sorting/filtering, search history, product similarity/recommendations.
+- Media upload/S3/MinIO APIs, category attribute dictionaries, SEO media pipelines, flash sales, vouchers, loyalty points, price sorting/filtering and search history. Recommendation serving is an MLOps-backed MVP; offline quality evaluation, popularity fallback, durable distributed workers, shared multi-instance model storage and monitoring remain future work.
 - Guest persisted cart, user account deletion and data export, payment providers (MoMo/VNPay/bank), trusted webhook signature checks, shipping provider API, shipping charges, taxes, invoices, COD collection reconciliation.
 - Returns/refunds/complaint resolution, images for reviews, live chat, real push/email notification, advanced content moderation, report/analytics, audit log emission from every sensitive operation (currently records seller approvals, product moderation, account/shop status changes).
 - Production observability, infrastructure hardening, deadlock retry/serialization strategy, idempotent checkout key, transactional outbox, integration/load/security test suites.

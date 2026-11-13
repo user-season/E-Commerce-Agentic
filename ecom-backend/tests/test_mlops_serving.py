@@ -1,0 +1,140 @@
+"""Model registry and customer recommendation proxy integration tests."""
+
+from uuid import UUID, uuid4
+
+import httpx
+
+from app.modules.access.models import Role, UserRole
+
+from .test_mlops_integration import install_mlops_transport, make_catalog_order
+
+
+def register(client, email):
+    password = "correct-horse-battery"
+    response = client.post("/api/v1/auth/register", json={
+        "email": email, "password": password, "full_name": "Test User",
+    })
+    assert response.status_code == 201, response.text
+    token = client.post("/api/v1/auth/login", json={"email": email, "password": password}).json()["access_token"]
+    return response.json()["id"], {"Authorization": f"Bearer {token}"}
+
+
+def grant_admin(db, user_id):
+    role = db.query(Role).filter_by(code="ADMIN").first()
+    if role is None:
+        role = Role(code="ADMIN", name="Admin")
+        db.add(role)
+        db.flush()
+    db.add(UserRole(user_id=UUID(user_id), role_id=role.id))
+    db.commit()
+
+
+def test_admin_model_registry_and_activation_proxy(client, db, monkeypatch):
+    admin_id, admin = register(client, "mlops-admin@example.com")
+    grant_admin(db, admin_id)
+    model = {
+        "model_version": "rec-v1",
+        "dataset_id": str(uuid4()),
+        "computed_at": "2026-11-14T00:00:00Z",
+        "artifact_schema_version": 1,
+        "evaluation_status": "not_evaluated",
+    }
+    active = {
+        "model_version": "rec-v1",
+        "previous_model_version": None,
+        "activated_at": "2026-11-14T00:00:00Z",
+    }
+
+    def handler(request):
+        if request.url.path == "/api/v1/models":
+            return httpx.Response(200, json=[model])
+        if request.url.path == "/api/v1/models/rec-v1":
+            return httpx.Response(200, json=model)
+        if request.url.path == "/api/v1/deployments/active" and request.method == "PUT":
+            return httpx.Response(200, json=active)
+        return httpx.Response(200, json={**active, "evaluation_status": "not_evaluated"})
+
+    install_mlops_transport(monkeypatch, handler)
+    listed = client.get("/api/v1/admin/mlops/models", headers=admin)
+    fetched = client.get("/api/v1/admin/mlops/models/rec-v1", headers=admin)
+    activated = client.put(
+        "/api/v1/admin/mlops/deployments/active", headers=admin, json={"model_version": "rec-v1"}
+    )
+    active_read = client.get("/api/v1/admin/mlops/deployments/active", headers=admin)
+
+    assert listed.status_code == fetched.status_code == activated.status_code == active_read.status_code == 200
+    assert listed.json()[0]["model_version"] == "rec-v1"
+    assert activated.json()["previous_model_version"] is None
+
+
+def test_admin_model_operations_require_admin_and_map_remote_not_found(client, db, monkeypatch):
+    _, user_headers = register(client, "mlops-nonadmin@example.com")
+    admin_id, admin_headers = register(client, "mlops-admin2@example.com")
+    grant_admin(db, admin_id)
+
+    assert client.get("/api/v1/admin/mlops/models", headers=user_headers).status_code == 403
+    install_mlops_transport(monkeypatch, lambda request: httpx.Response(404, json={
+        "detail": {"code": "model_not_found", "model_version": "rec-missing"},
+    }))
+    assert client.get("/api/v1/admin/mlops/models/rec-missing", headers=admin_headers).status_code == 404
+
+
+def test_customer_recommendation_uses_delivered_history_hydrates_and_filters(client, db, monkeypatch):
+    _, customer = register(client, "mlops-customer@example.com")
+    customer_id = UUID(client.get("/api/v1/auth/me", headers=customer).json()["id"])
+    order = make_catalog_order(db, status="DELIVERED")
+    order["order"].user_id = customer_id
+    candidate = make_catalog_order(db, status="CANCELLED")
+    db.commit()
+    seed_id = order["product"].id
+    candidate_id = candidate["product"].id
+    captured = {}
+
+    def handler(request):
+        import json
+        captured.update(json.loads(request.content))
+        return httpx.Response(200, json={
+            "model_version": "rec-v1", "strategy": "hybrid",
+            "items": [
+                {"product_id": str(seed_id), "score": 0.99, "reasons": ["frequently_bought_together"]},
+                {"product_id": str(candidate_id), "score": 0.8, "reasons": ["similar_content"]},
+            ],
+        })
+
+    install_mlops_transport(monkeypatch, handler)
+    response = client.get("/api/v1/recommendations/customer/me?limit=5", headers=customer)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["model_version"] == "rec-v1"
+    assert [item["product_id"] for item in body["items"]] == [str(candidate_id)]
+    assert body["items"][0]["product"]["name"] == "Test product"
+    assert captured["seed_product_ids"] == [str(seed_id)]
+    assert str(seed_id) in captured["exclude_product_ids"]
+
+
+def test_customer_recommendation_empty_history_skips_mloops(client, monkeypatch):
+    _, customer = register(client, "mlops-cold-start@example.com")
+    install_mlops_transport(monkeypatch, lambda request: (_ for _ in ()).throw(AssertionError("unexpected call")))
+
+    response = client.get("/api/v1/recommendations/customer/me", headers=customer)
+
+    assert response.status_code == 200
+    assert response.json() == {"model_version": None, "strategy": "no_purchase_history", "items": []}
+
+
+def test_customer_recommendation_mloops_outage_returns_safe_error(client, db, monkeypatch):
+    customer_id, customer = register(client, "mlops-outage@example.com")
+    order = make_catalog_order(db, status="DELIVERED")
+    order["order"].user_id = UUID(customer_id)
+    db.commit()
+    install_mlops_transport(monkeypatch, lambda request: httpx.Response(503, json={"detail": "unavailable"}))
+
+    response = client.get("/api/v1/recommendations/customer/me", headers=customer)
+
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "recommendation_unavailable"
+
+
+def test_customer_recommendation_requires_authentication(client):
+    assert client.get("/api/v1/recommendations/customer/me").status_code == 401

@@ -6,8 +6,10 @@
 -- 10 demo root categories, demo brands, and CUSTOMER role created by 03-init_mock.sql.
 -- It adds namespaced synthetic customers, 8 child categories, 108 products
 -- (96 eligible + 12 deliberately ineligible), variants/inventory, and 400
--- marketplace checkouts. Of the checkouts, 300 are fully delivered, 40 are
+-- marketplace checkouts. Of the checkouts, 320 are fully delivered, 20 are
 -- mixed delivered/cancelled across shops, and 60 have no delivered shop order.
+-- Customers 1..60 have regular history, 61..70 have two delivered checkouts,
+-- and 71..80 have no delivered checkouts (cold-start coverage).
 -- Thus 340 checkouts have at least one delivered shop order; only those
 -- delivered shop-order lines should be exported to MLOps.
 --
@@ -55,7 +57,26 @@ VALUES
  ('00000005-0000-0000-0005-000000000005','00000003-0000-0000-0005-000000000003','Tai nghe không dây','mlops-tai-nghe-khong-day',TRUE),
  ('00000005-0000-0000-0005-000000000006','00000003-0000-0000-0005-000000000003','Phụ kiện âm thanh','mlops-phu-kien-am-thanh',TRUE),
  ('00000005-0000-0000-0005-000000000007','00000003-0000-0000-0005-000000000008','Giày chạy bộ','mlops-giay-chay-bo',TRUE),
- ('00000005-0000-0000-0005-000000000008','00000003-0000-0000-0005-000000000008','Phụ kiện chạy bộ','mlops-phu-kien-chay-bo',TRUE)
+ ('00000005-0000-0000-0005-000000000008','00000003-0000-0000-0005-000000000008','Phụ kiện chạy bộ','mlops-phu-kien-chay-bo',TRUE),
+ ('00000005-0000-0000-0005-000000000009','00000003-0000-0000-0005-000000000001','Danh mục thử nghiệm không hoạt động 1','mlops-inactive-category-1',FALSE),
+ ('00000005-0000-0000-0005-000000000010','00000003-0000-0000-0005-000000000008','Danh mục thử nghiệm không hoạt động 2','mlops-inactive-category-2',FALSE)
+ON CONFLICT (id) DO NOTHING;
+
+-- Dedicated shops for eligibility test cases; never change the existing demo shops.
+INSERT INTO shops (
+    id, owner_id, name, slug, description, status, is_on_vacation,
+    created_at, updated_at
+)
+SELECT
+    ('00000005-0000-0000-0004-' || lpad(n::text, 12, '0'))::uuid,
+    ('00000005-0000-0000-0001-' || lpad(n::text, 12, '0'))::uuid,
+    'Gian hàng kiểm thử MLOps ' || n,
+    'mlops-test-shop-' || n,
+    'Gian hàng tổng hợp giả lập dành cho kiểm thử lọc recommendation.',
+    CASE WHEN n IN (1,2) THEN 'inactive' ELSE 'active' END,
+    n IN (3,4),
+    NOW() - INTERVAL '100 days', NOW() - INTERVAL '1 day'
+FROM generate_series(1,4) AS g(n)
 ON CONFLICT (id) DO NOTHING;
 
 -- Store a deterministic product/variant plan for use by later statements.
@@ -86,8 +107,18 @@ SELECT
     ((n - 1) % 8) + 1 AS group_num,
     ((n - 1) / 8) + 1 AS local_num,
     ('00000005-0000-0000-0007-' || lpad(n::text, 12, '0'))::uuid,
-    ('00000003-0000-0000-0004-' || lpad((((((n - 1) % 8)) + 1))::text, 12, '0'))::uuid,
-    ('00000005-0000-0000-0005-' || lpad((((n - 1) % 8 + 1))::text, 12, '0'))::uuid,
+    CASE
+      WHEN n = 99 THEN '00000005-0000-0000-0004-000000000001'::uuid
+      WHEN n BETWEEN 104 AND 105 THEN '00000005-0000-0000-0004-000000000002'::uuid
+      WHEN n BETWEEN 106 AND 107 THEN '00000005-0000-0000-0004-000000000003'::uuid
+      WHEN n = 108 THEN '00000005-0000-0000-0004-000000000004'::uuid
+      ELSE ('00000003-0000-0000-0004-' || lpad((((((n - 1) % 8)) + 1))::text, 12, '0'))::uuid
+    END,
+    CASE
+      WHEN n = 102 THEN '00000005-0000-0000-0005-000000000009'::uuid
+      WHEN n = 103 THEN '00000005-0000-0000-0005-000000000010'::uuid
+      ELSE ('00000005-0000-0000-0005-' || lpad((((n - 1) % 8 + 1))::text, 12, '0'))::uuid
+    END,
     ('00000003-0000-0000-0006-' || lpad((((n - 1) % 10 + 1))::text, 12, '0'))::uuid,
     CASE ((n - 1) % 8) + 1
       WHEN 1 THEN 'Điện thoại thông minh DemoPhone ' || lpad((((n - 1) / 8) + 1)::text, 2, '0')
@@ -112,7 +143,6 @@ SELECT
     CASE
       WHEN n = 97 THEN 'draft'
       WHEN n = 98 THEN 'rejected'
-      WHEN n BETWEEN 99 AND 108 THEN 'approved'
       ELSE 'approved'
     END,
     CASE WHEN n BETWEEN 1 AND 96 THEN 2 ELSE 1 END,
@@ -138,13 +168,15 @@ SELECT
       WHEN 7 THEN json_build_object('chat_lieu', 'vải mesh', 'dem', 'EVA', 'size', (38 + (((n - 1) / 8) % 5))::text, 'loai', 'giày chạy bộ')
       ELSE json_build_object('chat_lieu', 'cotton co giãn', 'size', (38 + (((n - 1) / 8) % 5))::text, 'loai', 'tất chạy bộ')
     END,
-    CASE WHEN n = 100 THEN FALSE ELSE TRUE END,
+    CASE WHEN n IN (100,108) THEN FALSE ELSE TRUE END,
     CASE WHEN n = 101 THEN 0 ELSE 24 + (n % 30) END,
     CASE WHEN n = 101 THEN 0 WHEN n % 9 = 0 THEN 2 ELSE 0 END
 FROM generate_series(1,108) AS g(n);
 
--- All products get their parent product row. Products 97..108 deliberately
--- cover draft, rejected, inactive variant, and no-available-stock situations.
+-- All products get their parent product row. The 12 excluded cases cover:
+-- draft (97), rejected (98), inactive shop (99), inactive variant (100),
+-- zero stock (101), inactive categories (102..103), inactive shops (104..105),
+-- vacation shops (106..107), and no active variants (108).
 INSERT INTO products (
     id, shop_id, category_id, brand_id, name, slug, description, status,
     published_at, created_at, updated_at
@@ -167,7 +199,7 @@ SELECT ('00000005-0000-0000-0009-' || lpad((product_num * 2)::text, 12, '0'))::u
        product_id,
        'MLREC-SKU-' || lpad(product_num::text, 4, '0') || '-B',
        unit_price + 10000,
-       attributes || json_build_object('mau_sac', 'trắng'),
+       (attributes::jsonb || jsonb_build_object('mau_sac', 'trắng'))::json,
        TRUE
 FROM _mlops_seed_products
 WHERE product_num <= 96
@@ -200,7 +232,6 @@ CREATE TEMP TABLE _mlops_seed_orders (
     user_id UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     order_status TEXT NOT NULL,
-    is_mixed BOOLEAN NOT NULL,
     product_a_num INTEGER NOT NULL,
     product_b_num INTEGER NOT NULL,
     product_c_num INTEGER,
@@ -212,10 +243,14 @@ INSERT INTO _mlops_seed_orders
 SELECT
     n,
     ('00000005-0000-0000-0020-' || lpad(n::text, 12, '0'))::uuid,
-    ('00000005-0000-0000-0001-' || lpad((((n - 1) % 80) + 1)::text, 12, '0'))::uuid,
+    ('00000005-0000-0000-0001-' || lpad((CASE
+      WHEN n <= 320 THEN (((n - 1) % 60) + 1)
+      WHEN n <= 340 THEN 61 + ((n - 321) % 10)
+      ELSE 71 + ((n - 341) % 10)
+    END)::text, 12, '0'))::uuid,
     date_trunc('day', NOW()) - INTERVAL '90 days' + (n % 80) * INTERVAL '1 day',
     CASE
-      WHEN n <= 300 THEN 'COMPLETED'
+      WHEN n <= 320 THEN 'COMPLETED'
       WHEN n <= 340 THEN 'COMPLETED'
       WHEN n <= 348 THEN 'CANCELLED'
       WHEN n <= 360 THEN 'PENDING'
@@ -223,12 +258,11 @@ SELECT
       WHEN n <= 392 THEN 'IN_PROGRESS'
       ELSE 'CANCELLED'
     END,
-    n BETWEEN 301 AND 340,
-    (((((n - 1) % 4) * 2) + 1) - 1) * 12 + (((((n - 1) / 4) % 12) + 1)),
-    (((((n - 1) % 4) * 2) + 2) - 1) * 12 + (((((n - 1) / 4) % 12) + 1)),
-    CASE WHEN n % 5 = 0 THEN (((((n - 1) % 4) * 2) + 3) - 1) * 12 + (((((n - 1) / 7) % 12) + 1)) ELSE NULL END,
+    (((((n - 1) / 4) % 12)) * 8) + (((((n - 1) % 4) * 2) + 1)),
+    (((((n - 1) / 4) % 12)) * 8) + (((((n - 1) % 4) * 2) + 2)),
+    CASE WHEN n % 5 = 0 THEN (((((n - 1) / 4) % 12 + 1) % 12) * 8) + (((((n - 1) % 4) * 2) + 1)) ELSE NULL END,
     CASE
-      WHEN n <= 300 THEN 'DELIVERED'
+      WHEN n <= 320 THEN 'DELIVERED'
       WHEN n <= 340 THEN 'DELIVERED'
       WHEN n <= 348 THEN 'CANCELLED'
       WHEN n <= 360 THEN 'PENDING'
@@ -238,7 +272,7 @@ SELECT
       ELSE 'CANCELLED'
     END,
     CASE
-      WHEN n <= 300 THEN 'DELIVERED'
+      WHEN n <= 320 THEN 'DELIVERED'
       WHEN n <= 340 THEN 'CANCELLED'
       WHEN n <= 348 THEN 'CANCELLED'
       WHEN n <= 360 THEN 'PENDING'
@@ -249,7 +283,7 @@ SELECT
     END
 FROM generate_series(1,400) AS g(n);
 
--- Orders: 1..300 complete delivered, 301..340 mixed (one delivered and one
+-- Orders: 1..320 complete delivered, 321..340 mixed (one delivered and one
 -- cancelled shop order), and 341..400 have no delivered shop order.
 INSERT INTO orders (
     id, order_number, user_id, status, total_amount, shipping_address_snapshot,
@@ -259,7 +293,7 @@ INSERT INTO orders (
 SELECT order_id,
        'MLREC-ORD-' || lpad(order_num::text, 6, '0'),
        user_id, order_status,
-       0.00,
+       totals.total_amount,
        json_build_object(
          'recipient_name', 'Khách thử nghiệm MLOps',
          'recipient_phone', '0985000000',
@@ -269,7 +303,21 @@ SELECT order_id,
        ('00000005-0000-0000-0099-' || lpad(order_num::text, 12, '0'))::uuid,
        md5('mlops_recommendation_checkout_' || order_num::text),
        0.00, 'FREE_SHIPPING', created_at, created_at + INTERVAL '2 days'
-FROM _mlops_seed_orders
+FROM _mlops_seed_orders seeded
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(
+        p.unit_price * CASE
+          WHEN line.line_num = 1 AND seeded.order_num % 11 = 0 THEN 2
+          ELSE 1
+        END
+    ), 0)::numeric(18,2) AS total_amount
+    FROM (VALUES
+      (1, seeded.product_a_num),
+      (2, seeded.product_b_num),
+      (3, CASE WHEN seeded.order_num <= 340 THEN seeded.product_c_num ELSE NULL END)
+    ) AS line(line_num, product_num)
+    JOIN _mlops_seed_products p ON p.product_num = line.product_num
+) totals
 ON CONFLICT (id) DO NOTHING;
 
 -- Add one shop-order per purchased shop. All orders pair adjacent shop groups;
@@ -297,8 +345,8 @@ SELECT o.order_num, part.part_num,
 FROM _mlops_seed_orders o
 CROSS JOIN LATERAL (
     VALUES
-      (1, ((o.product_a_num - 1) / 12) + 1),
-      (2, ((o.product_b_num - 1) / 12) + 1)
+      (1, ((o.product_a_num - 1) % 8) + 1),
+      (2, ((o.product_b_num - 1) % 8) + 1)
 ) AS part(part_num, group_num)
 WHERE o.order_num <= 400
 ON CONFLICT (shop_order_id) DO NOTHING;
@@ -309,7 +357,6 @@ INSERT INTO shop_orders (
 SELECT so.shop_order_id, so.order_id, so.shop_id, so.status,
        COALESCE(SUM(
          CASE WHEN so.part_num = 1 THEN p_a.unit_price ELSE p_b.unit_price END
-         + CASE WHEN so.part_num = 1 THEN p_a.unit_price ELSE p_b.unit_price END
        ), 0),
        so.created_at,
        so.created_at + CASE WHEN so.status = 'DELIVERED' THEN INTERVAL '2 days' ELSE INTERVAL '1 day' END
@@ -430,14 +477,14 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO payments (id, order_id, method, amount, status, created_at, updated_at)
 SELECT
     ('00000005-0000-0000-0025-' || lpad(order_num::text, 12, '0'))::uuid,
-    order_id,
+    o.id,
     'COD',
-    total_amount,
+    o.total_amount,
     'PENDING',
     created_at,
     created_at + INTERVAL '1 day'
-FROM _mlops_seed_orders
-JOIN orders USING (order_id)
+FROM _mlops_seed_orders seeded
+JOIN orders o ON o.id = seeded.order_id
 ON CONFLICT (id) DO NOTHING;
 
 -- Summary checks: fail and roll back if the seed's intended shape was not made.
@@ -474,6 +521,18 @@ BEGIN
         RAISE EXCEPTION 'MLOps seed expected 340 checkouts with delivered items, found %', delivered_checkouts;
     END IF;
 
+    IF EXISTS (
+      SELECT 1
+      FROM orders o
+      JOIN shop_orders so ON so.order_id = o.id
+      WHERE o.id BETWEEN '00000005-0000-0000-0020-000000000001'::uuid
+                     AND '00000005-0000-0000-0020-000000000400'::uuid
+      GROUP BY o.id
+      HAVING o.total_amount <> SUM(so.subtotal_amount)
+    ) THEN
+      RAISE EXCEPTION 'MLOps seed has marketplace totals that differ from shop-order subtotals';
+    END IF;
+
     SELECT COUNT(*) INTO delivered_pairs
     FROM (
       SELECT so.order_id
@@ -487,6 +546,19 @@ BEGIN
     ) pairs;
     IF delivered_pairs < 300 THEN
         RAISE EXCEPTION 'MLOps seed expected at least 300 delivered baskets with pairs, found %', delivered_pairs;
+    END IF;
+
+    -- Enforce product/variant ownership so no order line points across products.
+    IF EXISTS (
+      SELECT 1
+      FROM order_items oi
+      JOIN products p ON p.id = oi.product_id
+      JOIN product_variants v ON v.id = oi.variant_id
+      WHERE oi.id BETWEEN '00000005-0000-0000-0022-000000000001'::uuid
+                      AND '00000005-0000-0000-0022-000000000999'::uuid
+        AND p.id <> v.product_id
+    ) THEN
+      RAISE EXCEPTION 'MLOps seed contains an order item whose variant belongs to another product';
     END IF;
 END $$;
 

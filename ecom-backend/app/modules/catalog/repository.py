@@ -1,10 +1,11 @@
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.modules.catalog.models import Category, Product, ProductImage, ProductVariant
+from app.modules.catalog.models import Brand, Category, Product, ProductImage, ProductVariant
 from app.modules.catalog.schemas import PublicProductRead, VariantRead
 from app.modules.inventory.models import Inventory
 from app.modules.orders.models import OrderItem, ShopOrder
@@ -173,6 +174,86 @@ def public_products(
         "total": total,
         "total_pages": (total + page_size - 1) // page_size,
     }
+
+
+def recommendation_products(db: Session, product_ids: list[UUID]) -> dict[UUID, dict[str, Any]]:
+    if not product_ids:
+        return {}
+    unique_ids = list(dict.fromkeys(product_ids))
+    rating_stats = (
+        select(
+            ProductReview.product_id.label("product_id"),
+            func.avg(ProductReview.rating).label("average_rating"),
+            func.count(ProductReview.id).label("review_count"),
+        )
+        .where(ProductReview.status == "visible")
+        .group_by(ProductReview.product_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(
+            Product,
+            Shop.name.label("shop_name"),
+            Brand.name.label("brand_name"),
+            func.coalesce(rating_stats.c.average_rating, 0).label("average_rating"),
+            func.coalesce(rating_stats.c.review_count, 0).label("review_count"),
+        )
+        .join(Shop, Shop.id == Product.shop_id)
+        .join(Category, Category.id == Product.category_id)
+        .outerjoin(Brand, Brand.id == Product.brand_id)
+        .outerjoin(rating_stats, rating_stats.c.product_id == Product.id)
+        .where(
+            Product.id.in_(unique_ids),
+            Product.status == "approved",
+            Category.is_active.is_(True),
+            Shop.status == "active",
+            Shop.is_on_vacation.is_(False),
+        )
+        .order_by(Product.id)
+    ).all()
+    ids = [row.Product.id for row in rows]
+    variants_by_product: dict[UUID, list[VariantRead]] = {product_id: [] for product_id in ids}
+    if ids:
+        for variant, available in db.execute(_public_variant_query(ids)).all():
+            variants_by_product[variant.product_id].append(
+                VariantRead.model_validate(variant).model_copy(update={"available_quantity": available})
+            )
+    thumbnails: dict[UUID, str] = {}
+    if ids:
+        for product_id, url in db.execute(
+            select(ProductImage.product_id, ProductImage.url)
+            .where(ProductImage.product_id.in_(ids))
+            .order_by(ProductImage.sort_order, ProductImage.id)
+        ).all():
+            thumbnails.setdefault(product_id, url)
+
+    result: dict[UUID, dict[str, Any]] = {}
+    for row in rows:
+        product = row.Product
+        variants = variants_by_product[product.id]
+        if not variants:
+            continue
+        in_stock = [variant for variant in variants if variant.available_quantity > 0]
+        selected_variant = in_stock[0] if in_stock else variants[0]
+        result[product.id] = {
+            "id": product.id,
+            "shop_id": product.shop_id,
+            "shop_name": row.shop_name,
+            "name": product.name,
+            "slug": product.slug,
+            "category_id": product.category_id,
+            "brand_id": product.brand_id,
+            "brand_name": row.brand_name,
+            "description": product.description,
+            "min_price": min(variant.price for variant in variants),
+            "average_rating": float(row.average_rating),
+            "review_count": int(row.review_count),
+            "sold_count": 0,
+            "thumbnail_url": thumbnails.get(product.id),
+            "selected_variant": selected_variant,
+            "created_at": product.created_at.isoformat() if product.created_at else None,
+        }
+    return result
 
 
 def public_variants(db: Session, product_id: UUID):
