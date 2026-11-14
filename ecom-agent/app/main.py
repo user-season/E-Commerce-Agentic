@@ -1,0 +1,38 @@
+from contextlib import asynccontextmanager
+
+import httpx
+from fastapi import FastAPI
+from openai import AsyncOpenAI
+
+from app.application.chat_service import ChatService
+from app.core.config import get_settings
+from app.infrastructure.catalog_client import CatalogClient
+from app.infrastructure.conversation_store import ConversationStore
+from app.representation.api.v1.routes import router as v1_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    http_client = httpx.AsyncClient(timeout=settings.BACKEND_TIMEOUT_SECONDS)
+    openai_client = AsyncOpenAI(
+        api_key=settings.OPENAI_API_KEY.get_secret_value(),
+        timeout=settings.OPENAI_TIMEOUT_SECONDS,
+        max_retries=1,
+    )
+    store = ConversationStore(settings.CONVERSATION_DB_PATH)
+    app.state.chat_service = ChatService(
+        settings=settings,
+        openai=openai_client,
+        catalog=CatalogClient(http_client, settings.BACKEND_API_URL),
+        store=store,
+    )
+    try:
+        yield
+    finally:
+        await openai_client.close()
+        await http_client.aclose()
+
+
+app = FastAPI(title="E-Commerce Assistant", version="1.0.0", lifespan=lifespan)
+app.include_router(v1_router, prefix="/api/v1")

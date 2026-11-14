@@ -1,5 +1,45 @@
 # E-Commerce Assistant — Customer & Seller Workflow
 
+> **Implemented scope (2026-11-14):** standalone customer chat API in `ecom-agent`, OpenAI tool calling, backend catalog search, and owner-scoped SQLite conversation history. Seller workflows and UI are not implemented.
+
+## Run the customer chat service
+
+Install from this directory with `pip install -e ".[dev]"`, then configure `.env.agent` (or environment variables):
+
+```dotenv
+OPENAI_API_KEY=your-openai-api-key
+OPENAI_MODEL=gpt-4.1-mini
+BACKEND_API_URL=http://localhost:8000/api/v1
+JWT_SECRET=the-same-secret-used-by-ecom-backend
+CONVERSATION_DB_PATH=./data/conversations.sqlite3
+```
+
+Run with `uvicorn app.main:app --host 0.0.0.0 --port 8001`. The endpoint is `POST /api/v1/chat/messages` and requires `Authorization: Bearer <backend access token>`:
+
+```json
+{"message":"Tìm điện thoại dưới 5 triệu","conversation_id":null}
+```
+
+The response contains `conversation_id`, `answer`, and backend-sourced `products`; pass the returned conversation ID on subsequent messages. Invalid or foreign conversation IDs are rejected. The service validates JWT signature/type/expiry but does not query the backend to detect accounts disabled after token issuance.
+
+Conversations are stored in SQLite at `CONVERSATION_DB_PATH`. Persist that file across restarts; this local store is suitable for a single service instance, not horizontal scaling. A multi-instance deployment needs shared transactional storage. Keep `.env.agent` and the database private; never commit keys or the database.
+
+Run tests with `pytest` and lint with `ruff check app tests` from this directory. OpenAI and backend integrations are not called by the deterministic tests.
+
+---
+
+**Design proposal and future scope:**
+
+**Original status:** design proposal, not a claim that the customer and seller workflows below are implemented.
+
+---
+
+# Design proposal — E-Commerce Assistant — Customer & Seller Workflow
+
+**Status:** The sections below retain the original design proposal and include out-of-scope/future work; they do not describe implemented functionality unless stated above.
+
+---
+
 > **Trạng thái:** Thiết kế đề xuất, không phải xác nhận chức năng đã triển khai.
 > **Mục tiêu:** Chatbot phục vụ khóa luận trong 4 tuần, ưu tiên mua sắm hội thoại cho customer; seller analytics là phạm vi bổ sung có giới hạn.
 > **Giới hạn MVP:** Chỉ đọc dữ liệu và tư vấn, không tự đặt hàng, thanh toán, hủy đơn, sửa sản phẩm hoặc thay đổi giá.

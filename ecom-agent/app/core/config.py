@@ -1,5 +1,6 @@
-"""Environment configuration; secrets are never included in response payloads."""
+"""Environment configuration for the standalone customer assistant."""
 
+from functools import lru_cache
 from pathlib import Path
 
 from pydantic import Field, SecretStr
@@ -9,3 +10,20 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env.agent", extra="ignore")
 
+    OPENAI_API_BASE: str = ""
+    OPENAI_API_KEY: SecretStr = SecretStr("")
+    OPENAI_MODEL: str = ""
+    OPENAI_TIMEOUT_SECONDS: float = Field(default=30, gt=0, le=120)
+    
+    BACKEND_API_URL: str = ""
+    JWT_SECRET: SecretStr = SecretStr("")
+    CONVERSATION_DB_PATH: Path = Path("./data/conversations.sqlite3")
+    BACKEND_TIMEOUT_SECONDS: float = Field(default=10, gt=0, le=60)
+
+    MAX_TOOL_ROUNDS: int = Field(default=2, ge=1, le=4)
+    MAX_HISTORY_MESSAGES: int = Field(default=12, ge=2, le=40)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
