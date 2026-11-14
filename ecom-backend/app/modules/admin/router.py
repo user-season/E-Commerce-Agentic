@@ -27,6 +27,39 @@ def dashboard(db: DB, admin: AdminUser):
     }
 
 
+@router.get("/orders")
+def list_orders(db: DB, admin: AdminUser, page: int = 1, page_size: int = 30):
+    from fastapi import HTTPException
+    from app.modules.users.user_models import User
+
+    if page < 1 or not 1 <= page_size <= 100:
+        raise HTTPException(status_code=422, detail="Invalid pagination")
+    total = db.scalar(select(func.count()).select_from(Order)) or 0
+    rows = db.execute(
+        select(Order, User.email)
+        .join(User, User.id == Order.user_id)
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return {
+        "items": [
+            {
+                "id": str(order.id),
+                "order_number": order.order_number,
+                "customer_email": email,
+                "status": order.status,
+                "total_amount": order.total_amount,
+                "created_at": order.created_at,
+            }
+            for order, email in rows
+        ],
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+    }
+
+
 @router.get("/users")
 def list_users(db: DB, admin: AdminUser, page: int = 1, page_size: int = 30):
     from fastapi import HTTPException

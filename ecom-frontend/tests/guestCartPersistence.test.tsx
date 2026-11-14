@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const seam = vi.hoisted(() => ({ slots: [] as any[], cursor: 0, effects: [] as Array<() => void>,
-  status: 'anonymous', products: [] as any[], getCart: vi.fn(), storage: new Map<string, string>(),
+  status: 'anonymous', account: 'buyer', products: [] as any[], getCart: vi.fn(), listWishlist: vi.fn(), addWishlist: vi.fn(), removeWishlist: vi.fn(), storage: new Map<string, string>(),
 }));
 vi.mock('react', async (original) => ({ ...await original<typeof import('react')>(),
   useState(initial: any) { const i = seam.cursor++; if (!(i in seam.slots)) seam.slots[i] = typeof initial === 'function' ? initial() : initial;
@@ -15,12 +15,12 @@ vi.mock('react', async (original) => ({ ...await original<typeof import('react')
   },
 }));
 vi.mock('../src/app/providers/MarketplaceProvider', () => ({ useMarketplace: () => ({ products: seam.products, setProducts: vi.fn() }) }));
-vi.mock('../src/app/providers/AuthProvider', () => ({ useAuth: () => ({ status: seam.status, user: { id: 'buyer' } }) }));
-vi.mock('../src/lib/api', () => ({ ApiError: class extends Error {}, cartService: { getCart: () => seam.getCart() } }));
+vi.mock('../src/app/providers/AuthProvider', () => ({ useAuth: () => ({ status: seam.status, user: { id: seam.account } }) }));
+vi.mock('../src/lib/api', () => ({ ApiError: class extends Error {}, cartService: { getCart: () => seam.getCart() }, usersService: { listWishlist: () => seam.listWishlist(), addWishlist: (id: string) => seam.addWishlist(id), removeWishlist: (id: string) => seam.removeWishlist(id) } }));
 import { ShopProvider } from '../src/app/providers/ShopProvider';
 const render = () => { seam.cursor = 0; const element = ShopProvider({ children: null }); seam.effects.splice(0).forEach((effect) => effect()); return element.props.value; };
 const remount = () => { seam.slots = []; seam.effects = []; return render(); };
-beforeEach(() => { seam.slots = []; seam.effects = []; seam.status = 'anonymous'; seam.storage = new Map(); seam.getCart.mockReset();
+beforeEach(() => { seam.slots = []; seam.effects = []; seam.status = 'anonymous'; seam.account = 'buyer'; seam.storage = new Map(); seam.getCart.mockReset().mockResolvedValue({ items: [], total: 0 }); seam.listWishlist.mockReset().mockResolvedValue([]); seam.addWishlist.mockReset().mockResolvedValue(undefined); seam.removeWishlist.mockReset().mockResolvedValue(undefined);
   seam.products = [{ id: 'product', name: 'Keyboard', price: 150000, variants: [{ id: 'sku', priceDelta: 0, stock: 10 }] }];
   vi.stubGlobal('localStorage', { getItem: (key: string) => seam.storage.get(key) ?? null, setItem: (key: string, value: string) => seam.storage.set(key, value) });
   vi.stubGlobal('sessionStorage', { getItem: () => null });
@@ -46,7 +46,35 @@ describe('guest cart persistence', () => {
     seam.status = 'anonymous'; expect(remount().cartItems[0].quantity).toBe(2);
   });
   it('keeps the cart usable when browser storage throws', async () => {
-    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } });
+    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => { throw new Error('blocked'); } });
     await render().addItem('product', 1, 'sku'); expect(render().cartItems).toHaveLength(1);
+  });
+  it('loads and changes favorites through the authenticated account API', async () => {
+    seam.status = 'authenticated';
+    seam.listWishlist.mockResolvedValue(['product']);
+    const shop = render();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(render().wishlist).toEqual(['product']);
+    await render().toggleWishlist('product');
+    expect(seam.removeWishlist).toHaveBeenCalledWith('product');
+    expect(render().wishlist).toEqual([]);
+    await render().toggleWishlist('another');
+    expect(seam.addWishlist).toHaveBeenCalledWith('another');
+    expect(render().wishlist).toEqual(['another']);
+    expect(shop.wishlist).toEqual([]);
+  });
+  it('does not expose a previous account wishlist while a new account is loading', async () => {
+    seam.status = 'authenticated';
+    seam.listWishlist.mockResolvedValue(['first']);
+    render();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(render().wishlist).toEqual(['first']);
+    seam.account = 'second';
+    seam.listWishlist.mockResolvedValue(['second']);
+    expect(render().wishlist).toEqual([]);
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(render().wishlist).toEqual(['second']);
+    seam.status = 'anonymous';
+    expect(render().wishlist).toEqual([]);
   });
 });

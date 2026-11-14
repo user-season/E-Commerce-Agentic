@@ -2,7 +2,7 @@
  * Auth service – đăng ký, đăng nhập, lấy thông tin user hiện tại.
  * Tương ứng với backend: POST /auth/register, POST /auth/login, GET /auth/me
  */
-import { apiGet, apiPost } from "../client";
+import { apiGet, apiPost, refreshAccessToken } from "../client";
 import { tokenStore } from "../tokenStore";
 
 // ─── Types khớp với backend schemas ─────────────────────────────────────────
@@ -65,17 +65,22 @@ export async function login(payload: LoginRequest): Promise<UserResponse> {
   }
 }
 
-/**
- * Lấy thông tin user hiện tại (yêu cầu token hợp lệ).
- */
+export async function refresh(): Promise<void> {
+  await refreshAccessToken();
+}
+
+export async function restoreSession(): Promise<UserResponse> {
+  await refresh();
+  return getMe();
+}
+
+/** Lấy thông tin user hiện tại bằng access token trong bộ nhớ. */
 export async function getMe(): Promise<UserResponse> {
   return apiGet<UserResponse>("/auth/me");
 }
 
-/**
- * Đăng xuất – xóa token khỏi bộ nhớ.
- * Backend dùng stateless JWT nên không cần gọi API.
- */
-export function logout(): void {
+/** Thu hồi phiên trên server và xóa access token trong bộ nhớ. */
+export async function logout(): Promise<void> {
   tokenStore.clear();
+  await apiPost<void>("/auth/logout");
 }

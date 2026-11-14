@@ -34,30 +34,57 @@ function buildUrl(
   return fullUrl.toString();
 }
 
+let refreshPromise: Promise<void> | null = null;
+
+export async function refreshAccessToken(): Promise<void> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      const response = await fetch(buildUrl("/auth/refresh"), {
+        method: "POST",
+        credentials: "include",
+      });
+      await throwIfNotOk(response);
+      const payload = (await response.json()) as { access_token: string };
+      tokenStore.set(payload.access_token);
+    })().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
 export async function request<T = unknown>(
   method: string,
   path: string,
   { data, params, headers, ...rest }: RequestOptions = {},
 ): Promise<T> {
-  const token = tokenStore.get();
-  const mergedHeaders: HeadersInit = {
-    ...(data !== undefined ? { "Content-Type": "application/json" } : {}),
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(headers as Record<string, string> | undefined),
+  const url = buildUrl(path, params);
+  const isRefreshRequest = new URL(url).pathname.endsWith("/auth/refresh");
+
+  const send = (token: string | null) => {
+    const mergedHeaders: HeadersInit = {
+      ...(data !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(headers as Record<string, string> | undefined),
+    };
+    return fetch(url, {
+      method,
+      headers: mergedHeaders,
+      credentials: "include",
+      ...(data !== undefined ? { body: JSON.stringify(data) } : {}),
+      ...rest,
+    });
   };
 
-  const response = await fetch(buildUrl(path, params), {
-    method,
-    headers: mergedHeaders,
-    ...(data !== undefined ? { body: JSON.stringify(data) } : {}),
-    ...rest,
-  });
+  const sentToken = tokenStore.get();
+  let response = await send(sentToken);
+  if (response.status === 401 && !isRefreshRequest) {
+    if (tokenStore.get() === sentToken) await refreshAccessToken();
+    response = await send(tokenStore.get());
+  }
 
   await throwIfNotOk(response);
-
-  // 204 No Content
   if (response.status === 204) return undefined as T;
-
   return response.json() as Promise<T>;
 }
 

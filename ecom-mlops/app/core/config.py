@@ -13,5 +13,5 @@ class Settings(BaseSettings):
     model_version: str | None = None
     api_key: SecretStr = Field(min_length=32)
     max_model_age_hours: int = Field(default=168, ge=1)
-    mlflow_tracking_uri: str = Field(default="http://127.0.0.1:5000")
+    # mlflow_tracking_uri: str = Field(default="http://127.0.0.1:5000")
     

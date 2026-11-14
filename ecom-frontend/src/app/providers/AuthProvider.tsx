@@ -42,7 +42,7 @@ export type AuthContextValue = {
     password: string,
     confirm_password: string,
   ) => Promise<UserResponse>;
-  /** Đăng xuất – xóa token trong bộ nhớ */
+  /** Đăng xuất – thu hồi phiên trên server và xóa token trong bộ nhớ */
   logout: () => void;
   /** Lỗi xác thực gần nhất (null nếu không có lỗi) */
   authError: string | null;
@@ -77,19 +77,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [authError, setAuthError] = useState<string | null>(null);
 
-  /** Thử lấy thông tin user từ token khi khởi động app */
+  /** Khôi phục phiên bằng refresh cookie khi khởi động app */
   useEffect(() => {
+    let active = true;
     setStatus("loading");
     authService
-      .getMe()
+      .restoreSession()
       .then((data) => {
+        if (!active) return;
         setUser(mapUser(data));
         setStatus("authenticated");
       })
       .catch(() => {
+        if (!active) return;
         setUser(null);
         setStatus("unauthenticated");
       });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = useCallback(
@@ -140,9 +146,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(() => {
-    authService.logout();
     setUser(null);
     setStatus("unauthenticated");
+    void authService.logout().catch(() => {
+      setAuthError("Không thể thu hồi phiên đăng nhập trên máy chủ");
+    });
   }, []);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);

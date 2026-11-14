@@ -15,6 +15,22 @@ export interface AdminDashboard {
   pending_products: number;
 }
 
+export interface AdminOrderRead {
+  id: string;
+  order_number: string;
+  customer_email: string;
+  status: string;
+  total_amount: number;
+  created_at: string;
+}
+
+export interface AdminOrderPage {
+  items: AdminOrderRead[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
 export interface AdminUserRead {
   id: string;
   email: string;
@@ -202,4 +218,8 @@ export async function moderateProduct(productId: string, decision: "approved" | 
 /** Lấy nhật ký kiểm toán hệ thống */
 export async function listAuditLogs(): Promise<AuditLogRead[]> {
   return apiGet<AuditLogRead[]>("/admin/audit-logs");
+}
+
+export async function listOrders(page = 1, pageSize = 30): Promise<AdminOrderPage> {
+  return apiGet<AdminOrderPage>("/admin/orders", { params: { page, page_size: pageSize } });
 }

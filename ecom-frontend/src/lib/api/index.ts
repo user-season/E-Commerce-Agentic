@@ -12,6 +12,8 @@ export { apiGet } from "./client";
 
 export type {
   AdminDashboard,
+  AdminOrderRead,
+  AdminOrderPage,
   AdminUserRead,
   AdminShopRead,
   ProductModerationItem,

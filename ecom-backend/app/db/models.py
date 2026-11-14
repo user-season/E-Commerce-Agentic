@@ -1,5 +1,6 @@
 """Import all ORM models here for Alembic metadata discovery."""
 from app.modules.access.models import Permission, Role, RolePermission, UserRole
+from app.modules.auth.auth_models import AuthAccount, RefreshSession
 from app.modules.users.user_models import Address, User, Wishlist, FollowedShop
 # from app.modules.auth.models import AuthAccount
 from app.modules.sellers.seller_models import Shop, ShopMember, SellerApplication, ShopConversation, ShopMessage

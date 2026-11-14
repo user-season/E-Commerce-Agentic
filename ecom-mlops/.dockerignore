@@ -1,6 +1,7 @@
 .venv
 .git
 .env
+.env.*
 artifacts
 data
 tests

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { defaultVariant, type Product, type Variant, finalPrice } from '../../data/store';
 import { useMarketplace } from './MarketplaceProvider';
 import { useAuth } from './AuthProvider';
-import { ApiError, cartService } from '../../lib/api';
+import { ApiError, cartService, usersService } from '../../lib/api';
 import type { CartRead as ApiCartRead } from '../../lib/api/services/cartService';
 import { mapCartLine } from '../../features/cart/utils/mapCartLine';
 
@@ -24,7 +24,8 @@ export type DemoOrder = {
 };
 
 const CART_KEY = 'naoh:cart:v1';
-const WISHLIST_KEY = 'naoh:wishlist:v1';
+const LEGACY_WISHLIST_KEY = 'naoh:wishlist:v1';
+const GUEST_WISHLIST_KEY = 'naoh:wishlist:guest:v1';
 const ORDERS_KEY = 'naoh:orders:v1';
 const SELECTION_KEY = 'naoh:checkout-selection:v1';
 
@@ -54,8 +55,8 @@ function loadCart(): CartItem[] {
   return [];
 }
 
-function loadWishlist(): Array<number | string> {
-  const v = getStored(WISHLIST_KEY);
+function loadWishlist(key: string): Array<number | string> {
+  const v = getStored(key);
   return Array.isArray(v) ? v.filter((id): id is string | number => typeof id === 'string' || typeof id === 'number') : [];
 }
 
@@ -125,8 +126,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [selection, setSelection] = useState<{ key: string; keys: string[] | null } | null>(null);
   const selectionKeys = selection?.key === selectionKey ? selection.keys : readSelection(selectionKey);
   const [cartRevision] = useState(0);
-  const [wishlist, setWishlist] = useState<Array<number | string>>(loadWishlist);
+  const [wishlist, setWishlist] = useState<Array<number | string>>(() => loadWishlist(GUEST_WISHLIST_KEY));
+  const [serverWishlist, setServerWishlist] = useState<Array<number | string>>([]);
+  const wishlistMutations = useRef(new Set<string>());
+  const [wishlistAccount, setWishlistAccount] = useState<string | null>(null);
   const [toast, setToast] = useState('');
+  const displayedWishlist = auth.status === 'authenticated'
+    ? wishlistAccount === accountKey ? serverWishlist : []
+    : auth.status === 'unauthenticated' ? wishlist : [];
 
   useEffect(() => {
     if (auth.status !== 'authenticated') {
@@ -152,7 +159,29 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   // cartItems contains only the guest cart; authenticated data lives in serverCart.
   useEffect(() => persist(CART_KEY, cartItems), [cartItems]);
-  useEffect(() => persist(WISHLIST_KEY, wishlist), [wishlist]);
+  useEffect(() => persist(GUEST_WISHLIST_KEY, wishlist), [wishlist]);
+  useEffect(() => {
+    try { localStorage.removeItem(LEGACY_WISHLIST_KEY); } catch { /* storage may be unavailable */ }
+  }, []);
+  useEffect(() => {
+    if (auth.status !== 'authenticated' || !accountKey) {
+      setServerWishlist([]);
+      setWishlistAccount(null);
+      return;
+    }
+    let active = true;
+    setServerWishlist([]);
+    setWishlistAccount(null);
+    usersService.listWishlist().then((ids) => {
+      if (active) {
+        setServerWishlist(ids);
+        setWishlistAccount(accountKey);
+      }
+    }).catch((error: unknown) => {
+      if (active) setToast(error instanceof ApiError ? error.message : 'Không thể tải danh sách yêu thích.');
+    });
+    return () => { active = false; };
+  }, [auth.status, accountKey]);
   useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(''), 3400);
@@ -278,14 +307,35 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setCartItems([]);
   };
 
-  const toggleWishlist = (id: number | string) => {
-    setWishlist(previous => {
-      const strId = String(id);
-      const exists = previous.some(x => String(x) === strId);
-      const next = exists ? previous.filter(x => String(x) !== strId) : [...previous, id];
+  const toggleWishlist = async (id: number | string) => {
+    const strId = String(id);
+    if (!isServerCart) {
+      setWishlist(previous => {
+        const exists = previous.some(x => String(x) === strId);
+        setToast(exists ? 'Đã xóa khỏi danh sách yêu thích' : 'Đã thêm vào danh sách yêu thích');
+        return exists ? previous.filter(x => String(x) !== strId) : [...previous, id];
+      });
+      return;
+    }
+    if (wishlistAccount !== accountKey) return;
+    if (wishlistMutations.current.has(strId)) return;
+    wishlistMutations.current.add(strId);
+    const exists = serverWishlist.some(x => String(x) === strId);
+    try {
+      if (exists) await usersService.removeWishlist(strId);
+      else await usersService.addWishlist(strId);
+      if (currentAccount.current !== accountKey) return;
+      setServerWishlist(previous => exists
+        ? previous.filter(x => String(x) !== strId)
+        : [...previous, strId]);
       setToast(exists ? 'Đã xóa khỏi danh sách yêu thích' : 'Đã thêm vào danh sách yêu thích');
-      return next;
-    });
+    } catch (error) {
+      if (currentAccount.current === accountKey) {
+        setToast(error instanceof ApiError ? error.message : 'Không thể cập nhật danh sách yêu thích.');
+      }
+    } finally {
+      wishlistMutations.current.delete(strId);
+    }
   };
 
   const prepareCheckout = (keys: string[]) => {
@@ -329,7 +379,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     removeItems,
     clearCart,
     refreshCart,
-    wishlist,
+    wishlist: displayedWishlist,
     toggleWishlist,
     toast,
     notify: setToast,

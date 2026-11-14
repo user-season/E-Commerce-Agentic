@@ -6,13 +6,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file="../.env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env.backend", extra="ignore")
 
     APP_NAME: str = "NAOH API"
     APP_ENV: Literal["development", "test", "production"] = "development"
-    DATABASE_URL: str = "postgresql+psycopg://ecommerce_user:change-me@localhost:5432/ecommerce_db"
-    JWT_SECRET: str = "local-only-change-me-before-production-0123456789"
+    DATABASE_URL: str = ""
+    JWT_SECRET: str = " "
     JWT_EXPIRE_MINUTES: int = Field(default=60, ge=1, le=10080)
+    AUTH_COOKIE_SECURE: bool | None = None
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
     MLOPS_BASE_URL: str = "http://localhost:8001"
     MLOPS_API_KEY: SecretStr = Field(default=SecretStr(""))

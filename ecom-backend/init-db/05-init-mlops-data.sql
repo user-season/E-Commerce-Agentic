@@ -481,11 +481,44 @@ SELECT
     'COD',
     o.total_amount,
     'PENDING',
-    created_at,
-    created_at + INTERVAL '1 day'
+    seeded.created_at,
+    seeded.created_at + INTERVAL '1 day'
 FROM _mlops_seed_orders seeded
 JOIN orders o ON o.id = seeded.order_id
 ON CONFLICT (id) DO NOTHING;
+
+-- Add one visible review for each delivered order item in this seed. Reviews
+-- must belong to the same customer and product as the delivered purchase, and
+-- order_item_id is unique, so this remains safe on repeated runs.
+INSERT INTO product_reviews (
+    id, user_id, product_id, order_item_id, rating, comment, status,
+    created_at, updated_at
+)
+SELECT
+    ('00000005-0000-0000-0026-' || substr(oi.id::text, 25, 12))::uuid,
+    o.user_id,
+    oi.product_id,
+    oi.id,
+    CASE WHEN (substr(oi.id::text, 25, 12)::bigint % 7) = 0 THEN 3
+         WHEN (substr(oi.id::text, 25, 12)::bigint % 4) = 0 THEN 4
+         ELSE 5
+    END,
+    CASE
+      WHEN (substr(oi.id::text, 25, 12)::bigint % 7) = 0
+        THEN 'Sản phẩm dùng ổn, chất lượng phù hợp mô tả. Đây là đánh giá dữ liệu demo.'
+      WHEN (substr(oi.id::text, 25, 12)::bigint % 4) = 0
+        THEN 'Sản phẩm đúng nhu cầu, đóng gói cẩn thận. Đây là đánh giá dữ liệu demo.'
+      ELSE 'Hài lòng với sản phẩm, chất lượng và thông tin mô tả. Đây là đánh giá dữ liệu demo.'
+    END,
+    'visible',
+    so.updated_at + INTERVAL '1 day',
+    so.updated_at + INTERVAL '1 day'
+FROM order_items oi
+JOIN shop_orders so ON so.id = oi.shop_order_id
+JOIN orders o ON o.id = so.order_id
+WHERE oi.id::text LIKE '00000005-0000-0000-0022-%'
+  AND so.status = 'DELIVERED'
+ON CONFLICT (order_item_id) DO NOTHING;
 
 -- Summary checks: fail and roll back if the seed's intended shape was not made.
 DO $$
@@ -494,6 +527,8 @@ DECLARE
     seeded_orders INTEGER;
     delivered_checkouts INTEGER;
     delivered_pairs INTEGER;
+    seeded_reviews INTEGER;
+    reviewed_eligible_products INTEGER;
 BEGIN
     SELECT COUNT(*) INTO seeded_products
     FROM products
@@ -549,6 +584,25 @@ BEGIN
     END IF;
 
     -- Enforce product/variant ownership so no order line points across products.
+    SELECT COUNT(*) INTO seeded_reviews
+    FROM product_reviews r
+    JOIN order_items oi ON oi.id = r.order_item_id
+    WHERE oi.id::text LIKE '00000005-0000-0000-0022-%'
+      AND r.status = 'visible';
+    IF seeded_reviews < 300 THEN
+      RAISE EXCEPTION 'MLOps seed expected at least 300 visible reviews, found %', seeded_reviews;
+    END IF;
+
+    SELECT COUNT(DISTINCT r.product_id) INTO reviewed_eligible_products
+    FROM product_reviews r
+    JOIN products p ON p.id = r.product_id
+    WHERE r.status = 'visible'
+      AND r.product_id BETWEEN '00000005-0000-0000-0007-000000000001'::uuid
+                           AND '00000005-0000-0000-0007-000000000096'::uuid;
+    IF reviewed_eligible_products <> 96 THEN
+      RAISE EXCEPTION 'MLOps seed expected visible reviews on all 96 eligible products, found %', reviewed_eligible_products;
+    END IF;
+
     IF EXISTS (
       SELECT 1
       FROM order_items oi

@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta, timezone
+import hashlib
+import secrets
 from uuid import UUID
 
 import jwt
@@ -30,11 +32,20 @@ def create_access_token(user_id: UUID) -> str:
             "sub": str(user_id),
             "iat": now,
             "exp": now + timedelta(minutes=settings.JWT_EXPIRE_MINUTES),
+            "jti": secrets.token_urlsafe(16),
             "type": "access",
         },
         settings.JWT_SECRET,
         algorithm=ALGORITHM,
     )
+
+
+def create_refresh_token() -> str:
+    return secrets.token_urlsafe(48)
+
+
+def hash_refresh_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def decode_access_token(token: str) -> UUID:

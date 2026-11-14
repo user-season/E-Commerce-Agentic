@@ -7,6 +7,7 @@ import { CartDrawer } from '../../components/layout/CartDrawer';
 import { useShop } from '../providers/ShopProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useMarketplace } from '../providers/MarketplaceProvider';
+import { ChatWidget } from '../../components/chat/ChatWidget';
 
 export function StorefrontLayout() {
   const navigate = useNavigate();
@@ -54,6 +55,7 @@ export function StorefrontLayout() {
       <Outlet />
       <Footer />
       <CartDrawer open={open} onClose={() => setOpen(false)} />
+      <ChatWidget key={auth.user?.id ?? "guest"} />
       {shop.toast && (
         <div className="toast" role="status">
           <BadgeCheck size={18} />
