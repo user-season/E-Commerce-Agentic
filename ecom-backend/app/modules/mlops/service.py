@@ -235,6 +235,8 @@ def _training_result(remote_job_id: str, result: dict[str, Any]) -> dict[str, An
         "model_version": result.get("model_version"),
         "artifact_path": result.get("artifact_path"),
         "remote_status": result.get("status"),
+        "evaluation_status": result.get("evaluation_status"),
+        "evaluation": result.get("evaluation"),
     }
 
 

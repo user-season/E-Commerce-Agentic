@@ -34,6 +34,7 @@ def purchase_rows_page(
         select(
             Order.created_at.label("purchased_at"),
             Order.id.label("order_id"),
+            Order.user_id.label("user_id"),
             OrderItem.id.label("line_id"),
             OrderItem.product_id.label("product_id"),
             OrderItem.quantity.label("quantity"),
@@ -54,6 +55,7 @@ def purchase_rows_page(
         {
             "purchased_at": _iso(row.purchased_at),
             "order_id": str(row.order_id),
+            "user_id": str(row.user_id),
             "line_id": row.line_id,
             "product_id": str(row.product_id),
             "quantity": row.quantity,

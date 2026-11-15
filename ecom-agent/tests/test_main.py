@@ -1,0 +1,48 @@
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app import main
+from app.core.config import Settings
+
+
+def test_lifespan_uses_configured_openai_api_base(tmp_path, monkeypatch):
+    settings = Settings(
+        OPENAI_API_BASE="https://gateway.example/v1",
+        OPENAI_API_KEY="test-key",
+        JWT_SECRET="test-secret",
+        CONVERSATION_DB_PATH=tmp_path / "conversations.sqlite3",
+    )
+    openai_client = SimpleNamespace(close=AsyncMock())
+    openai_factory = Mock(return_value=openai_client)
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    monkeypatch.setattr(main, "AsyncOpenAI", openai_factory)
+
+    async def run_lifespan():
+        async with main.lifespan(FastAPI()):
+            pass
+
+    asyncio.run(run_lifespan())
+
+    openai_factory.assert_called_once_with(
+        api_key="test-key",
+        base_url="https://gateway.example/v1",
+        timeout=settings.OPENAI_TIMEOUT_SECONDS,
+        max_retries=1,
+    )
+    openai_client.close.assert_awaited_once()
+
+
+def test_health_does_not_call_external_services(monkeypatch):
+    openai_factory = Mock(side_effect=AssertionError("Health must not call the provider"))
+    monkeypatch.setattr(main, "AsyncOpenAI", openai_factory)
+    client = TestClient(main.app)
+
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+    openai_factory.assert_not_called()

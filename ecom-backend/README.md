@@ -6,12 +6,13 @@ A **working first iteration**, designed for the React NAOH storefront, seller ce
 
 ## Quick start — Windows PowerShell, Git Bash or terminal
 
-1. From the repository root, copy env: `cp ecom-backend/.env.example .env` (PowerShell: `Copy-Item ecom-backend/.env.example .env`). Docker Compose reads this root `.env` for interpolation.
-2. Set `POSTGRES_PASSWORD` and `JWT_SECRET` in the root `.env`.
-3. Start the application stack: `docker compose up -d --build`. Compose starts PostgreSQL and the API.
-4. For existing databases, follow [the migration safety guide](migrations/README.md). **Do not run migrations automatically on startup or stamp a raw-bootstrap database without full schema verification.**
-5. To create the first admin, run `docker compose run --rm api python -m scripts.create_admin`. **Do not promote random public users to admin.**
-6. Open http://127.0.0.1:8000/docs; health: http://127.0.0.1:8000/health.
+1. From the repository root, create `.env` from `.env.example` **only if `.env` does not already exist**. Set `POSTGRES_PASSWORD`, `JWT_SECRET`, and `MLOPS_API_KEY` (a unique random key of at least 32 characters). Compose passes the same MLOps key to backend and MLOps; never put it in a `VITE_` variable.
+2. Create `ecom-mlops/.env.mlops` and `ecom-agent/.env.agent` from their example files if missing. Configure the agent's provider URL, API key, and model. When the provider runs on the Windows host, use `host.docker.internal` instead of `localhost` in its URL.
+3. **Before starting against an existing database**, follow [the migration safety guide](migrations/README.md). Compose now runs `python -m alembic upgrade head` before starting the backend. A database with tables but no verified Alembic history must be backed up and reconciled first; never blindly stamp it or delete its volume.
+4. Run `docker compose up -d --build --wait`. This starts PostgreSQL, MLOps, backend, agent, and the Vite frontend, with health-gated dependencies. Migration failures prevent the backend from starting. Demo SQL is not automatically executed; a new database gets schema only, not demo users/products or a trained model.
+5. Open http://localhost:5173 for the frontend, http://localhost:8000/docs for backend, http://localhost:8001/docs for MLOps, and http://localhost:8002/docs for agent. `API_PORT` changes the published backend port and the frontend browser API URL together. Backend health: `/health`, database readiness: `/ready`; agent health: `/health`.
+6. Check `docker compose ps` and `docker compose logs --tail=100 backend agent frontend` if startup fails. The frontend runs `npm ci` on startup and needs npm registry access. MLOps liveness does not imply an active recommendation model; train and activate a model separately. Agent health does not verify provider credentials or availability.
+7. To create the first admin explicitly, run `docker compose exec backend python -m scripts.create_admin`. **Do not promote random public users to admin.** Keep existing database credentials unchanged unless you intentionally rotate them; changing `.env` does not change passwords in an existing PostgreSQL volume.
 
 ### Run API locally without Docker
 

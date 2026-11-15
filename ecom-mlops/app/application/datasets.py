@@ -19,7 +19,7 @@ class Datasets:
             "source": snapshot["source"],
             "snapshot_at": _utc(snapshot["snapshot_at"]),
             "source_range": {key: _utc(value) for key, value in snapshot["source_range"].items()},
-            "schema_version": 1,
+            "schema_version": 2,
             "purchase_row_count": len(purchases),
             "delivered_order_count": len({row["order_id"] for row in purchases}),
             "distinct_product_count": len({row["product_id"] for row in purchases}),

@@ -37,12 +37,14 @@ def sample_dataset_payload():
         "purchase_rows": [
             {
                 "order_id": "10000000-0000-0000-0000-000000000001",
+                "user_id": "40000000-0000-0000-0000-000000000001",
                 "product_id": "20000000-0000-0000-0000-000000000001",
                 "purchased_at": "2026-11-12T12:00:00Z",
                 "quantity": 2,
             },
             {
                 "order_id": "10000000-0000-0000-0000-000000000001",
+                "user_id": "40000000-0000-0000-0000-000000000001",
                 "product_id": "20000000-0000-0000-0000-000000000002",
                 "purchased_at": "2026-11-12T12:00:00Z",
                 "quantity": 1,
@@ -97,7 +99,7 @@ def test_dataset_submission_persists_snapshot_and_metadata(tmp_path, monkeypatch
             "start": "2026-01-01T00:00:00Z",
             "end": "2026-11-13T00:00:00Z",
         },
-        "schema_version": 1,
+        "schema_version": 2,
         "purchase_row_count": 2,
         "delivered_order_count": 1,
         "distinct_product_count": 2,
@@ -121,6 +123,16 @@ def test_dataset_submission_rejects_missing_catalog_mapping(tmp_path, monkeypatc
 
     assert response.status_code == 422
     assert "catalog row" in str(response.json()["detail"]).lower()
+
+
+def test_dataset_submission_requires_user_id(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARTIFACT_DIR", str(tmp_path))
+    payload = sample_dataset_payload()
+    del payload["purchase_rows"][0]["user_id"]
+
+    response = client.post("/api/v1/datasets", headers=AUTH, json=payload)
+
+    assert response.status_code == 422
 
 
 def test_dataset_submission_rejects_unexpected_personal_data_field(tmp_path, monkeypatch):
@@ -208,6 +220,11 @@ def test_training_submission_persists_completed_job_and_artifacts(tmp_path, monk
     assert completed["artifact_path"]
     assert (tmp_path / completed["artifact_path"]).is_file()
     assert completed["dataset_id"] == dataset_id
+    assert completed["evaluation_status"] == "not_evaluated"
+    assert completed["evaluation"]["train_order_count"] == 1
+    assert completed["evaluation"]["test_order_count"] == 0
+    assert completed["evaluation"]["split_boundary_at"] is None
+    assert completed["evaluation"]["catalog_snapshot_at"] == "2026-11-13T00:00:00Z"
 
 
 def test_training_submission_persists_failure_status(tmp_path, monkeypatch):

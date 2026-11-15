@@ -24,6 +24,7 @@ class MLOpsJobRead(BaseModel):
     status: Literal["queued", "running", "succeeded", "failed"]
     stage: str
     dataset_id: str
+    lookback_days: int | None = None
     result: dict[str, Any] | None
     error: str | None
     events: list[dict[str, Any]]
@@ -39,6 +40,7 @@ class MLOpsJobRead(BaseModel):
             status=job.status,
             stage=job.stage,
             dataset_id=job.dataset_id,
+            lookback_days=getattr(job, "lookback_days", None),
             result=job.result,
             error=job.error,
             events=job.events or [],

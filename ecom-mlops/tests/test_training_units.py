@@ -49,7 +49,8 @@ class MemoryStores:
 
 def test_training_use_case_runs_with_fake_adapters_and_no_http():
     stores = MemoryStores({"purchase_rows": [], "catalog_rows": []})
-    use_case = TrainingJobs(stores, stores, lambda dataset, dataset_id: ({}, "rec-test"))
+    evaluation = {"evaluation_status": "evaluated", "metrics": {"recall_at_10": 0.5}}
+    use_case = TrainingJobs(stores, stores, lambda dataset, dataset_id: ({**evaluation}, "rec-test"))
     tasks = []
     job = use_case.submit(uuid4(), lambda *task: tasks.append(task))
     assert job["status"] == "queued"
@@ -58,6 +59,8 @@ def test_training_use_case_runs_with_fake_adapters_and_no_http():
     completed = use_case.get(job_id)
     assert completed["status"] == "succeeded"
     assert completed["artifact_path"] == "models/rec-test.json"
+    assert completed["evaluation_status"] == "evaluated"
+    assert completed["evaluation"] == {"metrics": {"recall_at_10": 0.5}}
     assert job["status"] == "queued"  # Execution must not mutate the submission response.
 
 

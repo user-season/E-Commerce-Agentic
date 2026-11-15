@@ -30,6 +30,7 @@ class PurchaseRow(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     order_id: UUID
+    user_id: UUID
     product_id: UUID
     purchased_at: AwareDatetime
     quantity: int = Field(gt=0, le=100_000)

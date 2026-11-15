@@ -13,6 +13,15 @@ from app.application.ports import (
 from app.domain.errors import DatasetNotFound, StorageUnavailable, TrainingJobNotFound
 
 
+def _evaluation_details(artifact: Document) -> Document | None:
+    fields = (
+        "metrics", "split_boundary_at", "train_order_count", "test_order_count",
+        "evaluated_interactions", "evaluated_users", "unevaluable_interactions",
+        "catalog_snapshot_at", "k",
+    )
+    return {field: artifact[field] for field in fields if field in artifact} or None
+
+
 class TrainingJobs:
     def __init__(self, datasets: DatasetRepository, jobs: TrainingRepository, trainer: Trainer):
         self.datasets = datasets
@@ -31,6 +40,8 @@ class TrainingJobs:
             "completed_at": None,
             "model_version": None,
             "artifact_path": None,
+            "evaluation_status": None,
+            "evaluation": None,
             "error": None,
         }
         try:
@@ -58,7 +69,10 @@ class TrainingJobs:
             artifact_path = self.jobs.save_artifact(model_version, artifact)
             completed = {
                 **job, "status": "succeeded", "model_version": model_version,
-                "artifact_path": artifact_path, "error": None,
+                "artifact_path": artifact_path,
+                "evaluation_status": artifact.get("evaluation_status", "not_evaluated"),
+                "evaluation": _evaluation_details(artifact),
+                "error": None,
             }
         except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             completed = {**job, "status": "failed", "error": f"Training failed: {exc}"}

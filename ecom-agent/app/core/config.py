@@ -11,12 +11,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env.agent", extra="ignore")
 
     OPENAI_API_BASE: str = ""
-    OPENAI_API_KEY: SecretStr = SecretStr("")
+    OPENAI_API_KEY: SecretStr = Field(default=SecretStr(""))
     OPENAI_MODEL: str = ""
     OPENAI_TIMEOUT_SECONDS: float = Field(default=30, gt=0, le=120)
     
     BACKEND_API_URL: str = ""
-    JWT_SECRET: SecretStr = SecretStr("")
+    JWT_SECRET: SecretStr = Field(default=SecretStr(""))
     CONVERSATION_DB_PATH: Path = Path("./data/conversations.sqlite3")
     BACKEND_TIMEOUT_SECONDS: float = Field(default=10, gt=0, le=60)
 

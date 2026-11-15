@@ -4,17 +4,38 @@
 
 ## Run the customer chat service
 
+### Recommended: Docker Compose
+
+From the repository root, copy the agent environment template and set an OpenAI-compatible endpoint, model, and key. `JWT_SECRET` is read from the root `.env` shared with the commerce API; do not copy it into the agent env file.
+
+```bash
+cp ecom-agent/.env.agent.example ecom-agent/.env.agent
+```
+
+Set at least `OPENAI_API_BASE`, `OPENAI_API_KEY`, and `OPENAI_MODEL` in `ecom-agent/.env.agent`. When the LLM gateway runs on the host, use `http://host.docker.internal:<port>/v1` for `OPENAI_API_BASE`; `localhost` inside the agent container refers to the container itself. Set the same strong `JWT_SECRET` in the root `.env` that the commerce API uses.
+
+Start the stack from the repository root:
+
+```bash
+docker compose up --build
+```
+
+The commerce API is available on `http://localhost:8000`, the agent on `http://localhost:8002`, and the frontend should run separately with `npm run dev` from `ecom-frontend`. Vite already proxies `/agent` to port 8002. Compose does not apply database migrations; initialize or migrate the database using the backend's documented procedure before use.
+
+### Run the agent directly
+
 Install from this directory with `pip install -e ".[dev]"`, then configure `.env.agent` (or environment variables):
 
 ```dotenv
+OPENAI_API_BASE=http://localhost:20128/v1
 OPENAI_API_KEY=your-openai-api-key
-OPENAI_MODEL=gpt-4.1-mini
+OPENAI_MODEL=your-model-name
 BACKEND_API_URL=http://localhost:8000/api/v1
 JWT_SECRET=the-same-secret-used-by-ecom-backend
 CONVERSATION_DB_PATH=./data/conversations.sqlite3
 ```
 
-Run with `uvicorn app.main:app --host 0.0.0.0 --port 8001`. The endpoint is `POST /api/v1/chat/messages` and requires `Authorization: Bearer <backend access token>`:
+Run with `uvicorn app.main:app --host 0.0.0.0 --port 8002`. The endpoint is `POST /api/v1/chat/messages` and requires `Authorization: Bearer <backend access token>`:
 
 ```json
 {"message":"Tìm điện thoại dưới 5 triệu","conversation_id":null}
@@ -25,6 +46,8 @@ The response contains `conversation_id`, `answer`, and backend-sourced `products
 Conversations are stored in SQLite at `CONVERSATION_DB_PATH`. Persist that file across restarts; this local store is suitable for a single service instance, not horizontal scaling. A multi-instance deployment needs shared transactional storage. Keep `.env.agent` and the database private; never commit keys or the database.
 
 Run tests with `pytest` and lint with `ruff check app tests` from this directory. OpenAI and backend integrations are not called by the deterministic tests.
+
+For Compose, create `ecom-agent/.env.agent` from `.env.agent.example`; keep secrets out of Compose files and version control. The root `.env` supplies the shared backend/agent `JWT_SECRET` and database settings.
 
 ---
 

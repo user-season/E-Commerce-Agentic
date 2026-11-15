@@ -43,6 +43,15 @@ class MemoryModelsRepository:
         self.deployment = document
 
 
+def test_legacy_artifact_defaults_to_not_evaluated_in_summary_and_active_deployment():
+    repository = MemoryModelsRepository({"rec-unit": valid_artifact()})
+    models = Models(repository)
+
+    assert models.get("rec-unit")["evaluation_status"] == "not_evaluated"
+    models.activate("rec-unit")
+    assert models.active()["evaluation_status"] == "not_evaluated"
+
+
 def test_registry_omits_corrupt_artifact_but_rejects_direct_read():
     repository = MemoryModelsRepository({"rec-unit": valid_artifact(), "rec-bad": {"model_version": "rec-bad"}})
     models = Models(repository)

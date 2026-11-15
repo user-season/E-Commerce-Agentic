@@ -78,8 +78,6 @@ export interface AuditLogRead {
 
 export interface TrainingJobCreate {
   dataset_id: string;
-  max_features: number;
-  k: number;
 }
 
 export interface TrainingJobEvent {
@@ -90,16 +88,13 @@ export interface TrainingJobEvent {
 }
 
 export interface TrainingJobRead {
-  id: string;
+  job_id: string;
   status: "queued" | "running" | "succeeded" | "failed";
   stage: string;
   dataset_id: string;
-  max_features: number;
-  k: number;
   result: Record<string, unknown> | null;
   error: string | null;
   events: TrainingJobEvent[];
-  requested_by: string;
   created_at: string;
   started_at: string | null;
   heartbeat_at: string | null;
@@ -111,8 +106,7 @@ export interface DatasetExtractionCreate {
 }
 
 export interface DatasetExtractionRead {
-  id: string;
-  requested_by: string;
+  job_id: string;
   dataset_id: string;
   lookback_days: number;
   status: "queued" | "running" | "succeeded" | "failed";

@@ -20,8 +20,6 @@ export default function AdminMLOpsPage() {
   const [extracting, setExtracting] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [datasetId, setDatasetId] = useState("");
-  const [maxFeatures, setMaxFeatures] = useState(30000);
-  const [k, setK] = useState(10);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +41,7 @@ export default function AdminMLOpsPage() {
       const [rows] = await Promise.all([adminService.listTrainingJobs(), refreshExtractions()]);
       setJobs(rows);
       setError(null);
-      setSelectedId((current) => current ?? rows[0]?.id ?? null);
+      setSelectedId((current) => current ?? rows[0]?.job_id ?? null);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -63,7 +61,7 @@ export default function AdminMLOpsPage() {
     return () => window.clearInterval(timer);
   }, [hasActiveJob, hasActiveExtraction, refreshJobs]);
 
-  const selectedJob = jobs.find((job) => job.id === selectedId) ?? null;
+  const selectedJob = jobs.find((job) => job.job_id === selectedId) ?? null;
 
   async function submitExtraction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -72,7 +70,7 @@ export default function AdminMLOpsPage() {
     setExtracting(true);
     try {
       const created = await adminService.createDatasetExtraction({ lookback_days: lookbackDays });
-      setExtractions((current) => [created, ...current.filter((job) => job.id !== created.id)]);
+      setExtractions((current) => [created, ...current.filter((job) => job.job_id !== created.job_id)]);
       setNotice(`Đã xếp hàng trích xuất dataset ${created.dataset_id}.`);
       void refreshJobs();
     } catch (cause) {
@@ -87,13 +85,13 @@ export default function AdminMLOpsPage() {
     setError(null);
     setNotice(null);
     setSubmitting(true);
-    const payload: TrainingJobCreate = { dataset_id: datasetId.trim(), max_features: maxFeatures, k };
+    const payload: TrainingJobCreate = { dataset_id: datasetId.trim() };
     try {
       const created = await adminService.createTrainingJob(payload);
-      setJobs((current) => [created, ...current.filter((job) => job.id !== created.id)]);
-      setSelectedId(created.id);
+      setJobs((current) => [created, ...current.filter((job) => job.job_id !== created.job_id)]);
+      setSelectedId(created.job_id);
       setDatasetId("");
-      setNotice(`Đã tạo lượt huấn luyện ${created.id}.`);
+      setNotice(`Đã tạo lượt huấn luyện ${created.job_id}.`);
       void refreshJobs();
     } catch (cause) {
       setError(errorMessage(cause));
@@ -106,7 +104,7 @@ export default function AdminMLOpsPage() {
     if (!selectedId) return;
     try {
       const updated = await adminService.getTrainingJob(selectedId);
-      setJobs((current) => [updated, ...current.filter((job) => job.id !== updated.id)]
+      setJobs((current) => [updated, ...current.filter((job) => job.job_id !== updated.job_id)]
         .sort((left, right) => right.created_at.localeCompare(left.created_at)));
       setError(null);
     } catch (cause) {
@@ -148,7 +146,7 @@ export default function AdminMLOpsPage() {
             <table className="workspace-table">
               <thead><tr><th>Dataset ID</th><th>Trạng thái</th><th>Giai đoạn</th><th>Khoảng ngày</th><th>Tạo lúc</th><th>Snapshot</th><th>Số bản ghi</th><th></th></tr></thead>
               <tbody>{extractions.map((job) => (
-                <tr key={job.id}>
+                <tr key={job.job_id}>
                   <td><code>{job.dataset_id}</code></td>
                   <td><Pill status={job.status} /></td>
                   <td>{job.stage}</td>
@@ -158,14 +156,14 @@ export default function AdminMLOpsPage() {
                   <td><small>{typeof job.result?.product_count === "number" ? `${job.result.product_count} SP · ${job.result.interaction_count ?? 0} tương tác` : "—"}</small></td>
                   <td>{job.status === "succeeded" && <>
                     <button type="button" onClick={() => setDatasetId(job.dataset_id)}>Dùng huấn luyện</button>
-                    <button type="button" onClick={() => void adminService.downloadDatasetExtraction(job.id).catch((cause) => setError(errorMessage(cause)))}>Tải JSON</button>
+                    <button type="button" onClick={() => void adminService.downloadDatasetExtraction(job.job_id).catch((cause) => setError(errorMessage(cause)))}>Tải JSON</button>
                   </>}</td>
                 </tr>
               ))}</tbody>
             </table>
           </div>
         )}
-        {extractions.filter((job) => job.error).map((job) => <div className="workspace-note" role="alert" key={job.id}>{job.dataset_id}: {job.error}</div>)}
+        {extractions.filter((job) => job.error).map((job) => <div className="workspace-note" role="alert" key={job.job_id}>{job.dataset_id}: {job.error}</div>)}
       </section>
 
       <section className="workspace-card">
@@ -185,14 +183,6 @@ export default function AdminMLOpsPage() {
               placeholder="snapshot-001"
             />
           </Field>
-          <div className="form-two">
-            <Field label="Giới hạn đặc trưng (100–1.000.000)">
-              <input type="number" min={100} max={1000000} required value={maxFeatures} onChange={(event) => setMaxFeatures(Number(event.target.value))} />
-            </Field>
-            <Field label="Top-K (1–100)">
-              <input type="number" min={1} max={100} required value={k} onChange={(event) => setK(Number(event.target.value))} />
-            </Field>
-          </div>
           <button className="btn" type="submit" disabled={submitting || !datasetId.trim()}>
             {submitting ? "Đang gửi yêu cầu…" : "Bắt đầu huấn luyện"}
           </button>
@@ -211,8 +201,8 @@ export default function AdminMLOpsPage() {
             <table className="workspace-table">
               <thead><tr><th>Job ID</th><th>Dataset</th><th>Trạng thái</th><th>Giai đoạn</th><th>Tạo lúc</th></tr></thead>
               <tbody>{jobs.map((job) => (
-                <tr key={job.id}>
-                  <td><button type="button" onClick={() => setSelectedId(job.id)} aria-pressed={selectedId === job.id}>{job.id.slice(0, 12)}…</button></td>
+                <tr key={job.job_id}>
+                  <td><button type="button" onClick={() => setSelectedId(job.job_id)} aria-pressed={selectedId === job.job_id}>{job.job_id.slice(0, 12)}…</button></td>
                   <td>{job.dataset_id}</td>
                   <td><Pill status={job.status} /></td>
                   <td>{job.stage}</td>
@@ -230,10 +220,10 @@ export default function AdminMLOpsPage() {
             <h3>Chi tiết job</h3>
             <button type="button" onClick={() => void refreshSelected()}>Tải trạng thái</button>
           </div>
-          <div className="workspace-row"><span>ID</span><code>{selectedJob.id}</code></div>
+          <div className="workspace-row"><span>ID</span><code>{selectedJob.job_id}</code></div>
           <div className="workspace-row"><span>Trạng thái</span><Pill status={selectedJob.status} /></div>
           <div className="workspace-row"><span>Giai đoạn hiện tại</span><strong>{selectedJob.stage}</strong></div>
-          <div className="workspace-row"><span>Dataset / cấu hình</span><span>{selectedJob.dataset_id} · max_features {selectedJob.max_features} · k {selectedJob.k}</span></div>
+          <div className="workspace-row"><span>Dataset</span><span>{selectedJob.dataset_id}</span></div>
           <div className="workspace-row"><span>Bắt đầu / kết thúc</span><span>{dateLabel(selectedJob.started_at)} / {dateLabel(selectedJob.finished_at)}</span></div>
           {ACTIVE_STATUSES.has(selectedJob.status) && <p role="status">Pipeline đang chạy. Tiến độ hiện được báo theo giai đoạn; API chưa cung cấp phần trăm hoàn thành.</p>}
           {TERMINAL_STATUSES.has(selectedJob.status) && selectedJob.result && (

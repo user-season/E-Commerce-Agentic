@@ -139,9 +139,10 @@ def test_dataset_export_contains_delivered_rows_only_and_no_customer_identity(db
     assert len(document["purchase_rows"]) == 1
     purchase = document["purchase_rows"][0]
     assert purchase["order_id"] == str(delivered["order"].id)
+    assert purchase["user_id"] == str(delivered["buyer"].id)
     assert purchase["product_id"] == str(delivered["product"].id)
     assert purchase["quantity"] == 2
-    assert "user_id" not in purchase and "email" not in str(document).lower()
+    assert "email" not in str(document).lower()
     catalog = next(
         row for row in document["catalog_rows"]
         if row["product_id"] == str(delivered["product"].id)
@@ -191,6 +192,8 @@ def test_training_job_polls_remote_status_and_persists_terminal_result(db, monke
         return httpx.Response(200, json={
             "job_id": remote_job_id, "status": "succeeded", "model_version": "rec-demo",
             "artifact_path": "models/rec-demo.json",
+            "evaluation_status": "evaluated",
+            "evaluation": {"metrics": {"recall_at_10": 0.4}},
         })
 
     install_mlops_transport(monkeypatch, handler)
@@ -209,6 +212,8 @@ def test_training_job_polls_remote_status_and_persists_terminal_result(db, monke
     assert job.status == "succeeded"
     assert job.result["model_version"] == "rec-demo"
     assert job.result["remote_job_id"] == remote_job_id
+    assert job.result["evaluation_status"] == "evaluated"
+    assert job.result["evaluation"] == {"metrics": {"recall_at_10": 0.4}}
     assert calls == ["/api/v1/training-jobs", f"/api/v1/training-jobs/{remote_job_id}"]
 
 

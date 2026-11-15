@@ -17,6 +17,7 @@ async def lifespan(app: FastAPI):
     http_client = httpx.AsyncClient(timeout=settings.BACKEND_TIMEOUT_SECONDS)
     openai_client = AsyncOpenAI(
         api_key=settings.OPENAI_API_KEY.get_secret_value(),
+        base_url=settings.OPENAI_API_BASE or None,
         timeout=settings.OPENAI_TIMEOUT_SECONDS,
         max_retries=1,
     )
@@ -36,3 +37,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="E-Commerce Assistant", version="1.0.0", lifespan=lifespan)
 app.include_router(v1_router, prefix="/api/v1")
+
+
+@app.get("/health", tags=["System"])
+def health() -> dict[str, str]:
+    return {"status": "ok"}
