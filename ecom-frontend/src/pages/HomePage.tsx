@@ -6,6 +6,7 @@ import { FlashSaleSection } from "../features/home/components/FlashSaleSection";
 import { FeaturedSection } from "../features/home/components/FeaturedSection";
 import { EditorialSection } from "../features/home/components/EditorialSection";
 import { NewsletterSection } from "../features/home/components/NewsletterSection";
+import { RecommendedSection } from "../features/home/components/RecommendedSection";
 export default function HomePage() {
   const { platformNotice } = useMarketplace();
   return (
@@ -18,6 +19,7 @@ export default function HomePage() {
       <CategoriesSection />
       <FlashSaleSection />
       <FeaturedSection />
+      <RecommendedSection />
       <EditorialSection />
       <NewsletterSection />
     </main>

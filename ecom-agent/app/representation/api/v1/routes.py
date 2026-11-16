@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from openai import APIConnectionError, APIStatusError, APITimeoutError
 
-from app.application.chat_service import ChatService, ConversationNotFound
+from app.application.chat_service import AssistantUnavailable, ChatService, ConversationNotFound
 from app.core.config import Settings, get_settings
 from app.domain.chat import ChatRequest, ChatResponse
 from app.infrastructure.catalog_client import CatalogUnavailable
@@ -49,5 +49,5 @@ async def send_message(
         raise HTTPException(status_code=502, detail="Assistant returned an invalid tool request") from None
     except CatalogUnavailable:
         raise HTTPException(status_code=503, detail="Product catalog is temporarily unavailable") from None
-    except (APIConnectionError, APIStatusError, APITimeoutError):
+    except (AssistantUnavailable, APIConnectionError, APIStatusError, APITimeoutError):
         raise HTTPException(status_code=503, detail="Assistant is temporarily unavailable") from None

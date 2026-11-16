@@ -1,7 +1,9 @@
 import json
 from uuid import UUID, uuid4
 
-from openai import AsyncOpenAI
+import httpx
+from openai import APIError, AsyncOpenAI
+from openai.types.responses import Response
 
 from app.core.config import Settings
 from app.domain.chat import ChatResponse, ProductCard, SearchProductsArgs
@@ -38,6 +40,10 @@ class ConversationNotFound(RuntimeError):
     pass
 
 
+class AssistantUnavailable(RuntimeError):
+    pass
+
+
 class ChatService:
     def __init__(self, settings: Settings, openai: AsyncOpenAI, catalog: CatalogClient,
                  store: ConversationStore):
@@ -45,6 +51,17 @@ class ChatService:
         self.openai = openai
         self.catalog = catalog
         self.store = store
+
+    async def _completed_response(self, **kwargs) -> Response:
+        # Consume upstream SSE directly to avoid gateway non-stream aggregation placeholders.
+        try:
+            async with self.openai.responses.stream(**kwargs) as stream:
+                response = await stream.get_final_response()
+        except (APIError, httpx.HTTPError, RuntimeError) as exc:
+            raise AssistantUnavailable("The assistant response did not complete") from exc
+        if response.status != "completed":
+            raise AssistantUnavailable("The assistant response did not complete")
+        return response
 
     async def send(self, owner_id: UUID, message: str, conversation_id: UUID | None) -> ChatResponse:
         is_new = conversation_id is None
@@ -59,14 +76,15 @@ class ChatService:
             raise RuntimeError("Conversation ID collision")
 
         products: list[ProductCard] = []
+        input_items = (
+            [{"role": turn.role, "content": turn.content} for turn in history]
+            + [{"role": "user", "content": message}]
+        )
         try:
-            response = await self.openai.responses.create(
+            response = await self._completed_response(
                 model=self.settings.OPENAI_MODEL,
                 instructions=SYSTEM_PROMPT,
-                input=(
-                    [{"role": turn.role, "content": turn.content} for turn in history]
-                    + [{"role": "user", "content": message}]
-                ),
+                input=input_items,
                 tools=[SEARCH_TOOL],
                 tool_choice="auto",
             )
@@ -92,18 +110,22 @@ class ChatService:
                         "call_id": call.call_id,
                         "output": json.dumps([product.model_dump(mode="json") for product in products]),
                     })
-                response = await self.openai.responses.create(
+                input_items.extend(
+                    item.model_dump(mode="json", exclude_none=True, exclude={"parsed_arguments"})
+                    for item in response.output
+                )
+                input_items.extend(outputs)
+                response = await self._completed_response(
                     model=self.settings.OPENAI_MODEL,
                     instructions=SYSTEM_PROMPT,
-                    previous_response_id=response.id,
-                    input=outputs,
+                    input=input_items,
                     tools=[SEARCH_TOOL],
                     tool_choice="auto",
                 )
 
             answer = response.output_text.strip()
             if not answer:
-                raise RuntimeError("The assistant returned no answer")
+                raise AssistantUnavailable("The assistant returned no answer")
             self.store.save_turn(conversation_id, owner_id, message, answer)
             return ChatResponse(conversation_id=conversation_id, answer=answer, products=products)
         except Exception:

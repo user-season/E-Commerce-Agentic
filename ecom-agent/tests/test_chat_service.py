@@ -1,27 +1,34 @@
+import asyncio
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from uuid import uuid4
-
-import asyncio
 
 from app.application.chat_service import ChatService
 from app.core.config import Settings
 from app.domain.chat import ProductCard
+from openai.types.responses import ResponseFunctionToolCall
 
 
 class FakeResponses:
     def __init__(self):
         self.calls = 0
 
-    async def create(self, **kwargs):
+    @asynccontextmanager
+    async def stream(self, **kwargs):
+        yield SimpleNamespace(get_final_response=self.final_response)
+
+    async def final_response(self):
         self.calls += 1
         if self.calls == 1:
-            return SimpleNamespace(id="resp-1", output=[SimpleNamespace(
+            return SimpleNamespace(id="resp-1", output=[ResponseFunctionToolCall(
                 type="function_call", name="search_products", call_id="call-1",
                 arguments='{"search":"phone","category_id":null,"min_price":null,'
                           '"max_price":null,"min_rating":null,"min_sold":null,'
                           '"sort":"newest","page":1,"page_size":8}',
-            )], output_text="")
-        return SimpleNamespace(id="resp-2", output=[], output_text="Tìm thấy một sản phẩm phù hợp.")
+            )], output_text="", status="completed")
+        return SimpleNamespace(
+            id="resp-2", output=[], output_text="Tìm thấy một sản phẩm phù hợp.", status="completed",
+        )
 
 
 class FakeStore:

@@ -33,5 +33,7 @@ export * as cartService from "./services/cartService";
 export * as ordersService from "./services/ordersService";
 export * as usersService from "./services/usersService";
 export * as reviewsService from "./services/reviewsService";
+export * as recommendationService from "./services/recommendationService";
+export type { CustomerRecommendations, RecommendationItem } from "./services/recommendationService";
 export * as adminService from "./services/adminService";
 export * as sellerService from "./services/sellerService";

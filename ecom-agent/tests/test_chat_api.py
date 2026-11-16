@@ -1,15 +1,15 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
-from uuid import uuid4
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import jwt
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
+from app.application.chat_service import AssistantUnavailable
 from app.core.config import Settings, get_settings
 from app.domain.chat import ChatResponse
 from app.representation.api.v1.routes import router
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 def _make_app(service):
@@ -66,3 +66,21 @@ def test_chat_endpoint_passes_authenticated_request_to_service():
         "conversation_id": str(conversation_id), "answer": "Xin chào!", "products": []
     }
     service.send.assert_awaited_once_with(user_id, "Xin chào", conversation_id)
+
+
+def test_chat_endpoint_maps_unfinished_response_to_service_unavailable():
+    service = SimpleNamespace(send=AsyncMock(side_effect=AssistantUnavailable("private upstream")))
+    app, secret = _make_app(service)
+    token = jwt.encode({
+        "sub": str(uuid4()), "exp": datetime.now(UTC) + timedelta(minutes=5),
+        "type": "access",
+    }, secret, algorithm="HS256")
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.post(
+            "/api/v1/chat/messages", json={"message": "Xin chào"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Assistant is temporarily unavailable"}
