@@ -7,13 +7,14 @@ const seam = vi.hoisted(() => ({
   auth: { user: null, isAuthenticated: false },
   navigate: vi.fn(),
   location: { pathname: "/", search: "" },
+  messages: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("react", async (importOriginal) => ({
   ...await importOriginal<typeof import("react")>(),
   useState: (initial: unknown) => {
     const index = seam.stateIndex++;
-    const value = index === 0 ? seam.isOpen : initial;
+    const value = index === 0 ? seam.isOpen : index === 2 ? seam.messages : initial;
     return [typeof value === "function" ? value() : value, vi.fn()];
   },
   useEffect: vi.fn(),
@@ -48,6 +49,37 @@ describe("ChatWidget accessibility", () => {
     const openMarkup = renderWidget();
     expect(openMarkup).toContain('<section id="chat-panel"');
     expect(openMarkup).toContain('aria-controls="chat-panel"');
+  });
+
+  it("renders applied filters, clarification, and comparisons accessibly", () => {
+    seam.auth = { user: { id: "customer-1" }, isAuthenticated: true };
+    seam.isOpen = true;
+    seam.messages = [{
+      id: 1,
+      role: "assistant",
+      content: "Đây là hai lựa chọn.",
+      products: [],
+      appliedFilters: { brand: "Sony", max_price: "25000000", in_stock: true },
+      clarification: "Bạn cần màu nào?",
+      comparison: [
+        { name: "Tai nghe A", price: 950000 },
+        { name: "Tai nghe B", price: 1100000 },
+      ],
+    }];
+
+    const markup = renderWidget();
+
+    expect(markup).toContain('aria-label="Điều kiện tìm kiếm"');
+    expect(markup).toContain("Thương hiệu");
+    expect(markup).toContain("Sony");
+    expect(markup).toContain("Giá tối đa");
+    expect(markup).toContain("Còn hàng");
+    expect(markup).toContain('role="note"');
+    expect(markup).toContain("Bạn cần màu nào?");
+    expect(markup).toContain('aria-label="So sánh sản phẩm"');
+    expect(markup).toContain("Tai nghe A");
+    expect(markup).toContain("Tai nghe B");
+    expect(markup).toContain("950.000₫");
   });
 
   it("renders a login action for guests and does not expose the composer", () => {

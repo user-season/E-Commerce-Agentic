@@ -13,9 +13,54 @@ type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   products?: ChatProduct[];
+  appliedFilters?: Record<string, unknown>;
+  clarification?: string | null;
+  comparison?: Array<Record<string, unknown>>;
 };
 
 const MAX_MESSAGE_LENGTH = 4000;
+const filterLabels: Record<string, string> = {
+  search: "Từ khóa",
+  category_id: "Danh mục",
+  min_price: "Giá từ",
+  max_price: "Giá tối đa",
+  min_rating: "Đánh giá tối thiểu",
+  min_sold: "Lượt bán tối thiểu",
+  brand: "Thương hiệu",
+  sort: "Sắp xếp",
+  page: "Trang",
+  page_size: "Số sản phẩm mỗi trang",
+  name: "Sản phẩm",
+  price: "Giá",
+  average_rating: "Đánh giá trung bình",
+  review_count: "Số lượt đánh giá",
+  sold_count: "Đã bán",
+  selected_variant: "Phiên bản",
+  attributes: "Thuộc tính",
+  in_stock: "Tình trạng hàng",
+  available_quantity: "Số lượng còn lại",
+  sku: "Mã SKU",
+};
+
+function displayValue(key: string, value: unknown): string {
+  if (value == null) return "—";
+  if (typeof value === "boolean") {
+    return key === "in_stock" ? (value ? "Còn hàng" : "Hết hàng") : value ? "Có" : "Không";
+  }
+  if (typeof value === "number" && /price/i.test(key)) {
+    return `${value.toLocaleString("vi-VN")}₫`;
+  }
+  if (value && typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function displayLabel(key: string): string {
+  return filterLabels[key] ?? key.replaceAll("_", " ");
+}
+
+function productHeading(product: Record<string, unknown>, index: number): string {
+  return typeof product.name === "string" ? product.name : `Sản phẩm ${index + 1}`;
+}
 
 export function ChatWidget() {
   const auth = useAuth();
@@ -84,6 +129,9 @@ export function ChatWidget() {
           role: "assistant",
           content: response.answer,
           products: response.products,
+          appliedFilters: response.applied_filters,
+          clarification: response.clarification,
+          comparison: response.comparison,
         },
       ]);
     } catch (cause) {
@@ -142,6 +190,46 @@ export function ChatWidget() {
                 {messages.map((message) => (
                   <article className={`chat-message chat-message-${message.role}`} key={message.id}>
                     <p>{message.content}</p>
+                    {message.appliedFilters && Object.keys(message.appliedFilters).length > 0 && (
+                      <section className="chat-filters" aria-label="Điều kiện tìm kiếm">
+                        <h4 className="sr-only">Điều kiện tìm kiếm</h4>
+                        <dl>
+                          {Object.entries(message.appliedFilters).map(([key, value]) => (
+                            <div key={key}>
+                              <dt>{displayLabel(key)}</dt>
+                              <dd>{displayValue(key, value)}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </section>
+                    )}
+                    {message.clarification && (
+                      <p className="chat-clarification" role="note">
+                        <strong>Cần làm rõ:</strong> {message.clarification}
+                      </p>
+                    )}
+                    {message.comparison && message.comparison.length > 0 && (
+                      <section className="chat-comparison" aria-label="So sánh sản phẩm">
+                        <h4 className="sr-only">So sánh sản phẩm</h4>
+                        {message.comparison.map((product, index) => (
+                          <article className="chat-comparison-item" key={
+                            typeof product.id === "string" ? product.id : `${productHeading(product, index)}-${index}`
+                          }>
+                            <h5>{productHeading(product, index)}</h5>
+                            <dl>
+                              {Object.entries(product)
+                                .filter(([key]) => key !== "id" && key !== "slug" && key !== "thumbnail_url")
+                                .map(([key, value]) => (
+                                  <div key={key}>
+                                    <dt>{displayLabel(key)}</dt>
+                                    <dd>{displayValue(key, value)}</dd>
+                                  </div>
+                                ))}
+                            </dl>
+                          </article>
+                        ))}
+                      </section>
+                    )}
                     {message.products && message.products.length > 0 && (
                       <div className="chat-products" aria-label="Sản phẩm được gợi ý">
                         {message.products.map((product) => (

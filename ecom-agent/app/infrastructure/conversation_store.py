@@ -1,8 +1,11 @@
+import json
 import sqlite3
 from pathlib import Path
 from uuid import UUID
 
-from app.domain.chat import StoredMessage
+from pydantic import ValidationError
+
+from app.domain.chat import ConversationState, StoredMessage
 
 
 class ConversationStore:
@@ -14,6 +17,7 @@ class ConversationStore:
                 CREATE TABLE IF NOT EXISTS conversations (
                     id TEXT PRIMARY KEY,
                     owner_id TEXT NOT NULL,
+                    state TEXT NOT NULL DEFAULT '{}',
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
@@ -26,6 +30,9 @@ class ConversationStore:
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(conversations)")}
+            if "state" not in columns:
+                connection.execute("ALTER TABLE conversations ADD COLUMN state TEXT NOT NULL DEFAULT '{}' ")
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS ix_messages_conversation ON messages(conversation_id, id)"
             )
@@ -67,7 +74,24 @@ class ConversationStore:
                 (str(conversation_id), str(owner_id), str(conversation_id)),
             )
 
-    def save_turn(self, conversation_id: UUID, owner_id: UUID, user_message: str, answer: str) -> None:
+    def load_state(self, conversation_id: UUID, owner_id: UUID) -> ConversationState | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT state FROM conversations WHERE id = ? AND owner_id = ?",
+                (str(conversation_id), str(owner_id)),
+            ).fetchone()
+        if row is None:
+            return None
+        try:
+            return ConversationState.model_validate_json(row["state"])
+        except (ValidationError, ValueError, TypeError):
+            return ConversationState()
+
+    def save_turn(
+        self, conversation_id: UUID, owner_id: UUID, user_message: str, answer: str,
+        state: ConversationState | None = None,
+    ) -> None:
+        state_json = json.dumps((state or ConversationState()).model_dump(mode="json"))
         with self._connect() as connection:
             owner = connection.execute(
                 "SELECT 1 FROM conversations WHERE id = ? AND owner_id = ?",
@@ -78,4 +102,8 @@ class ConversationStore:
             connection.executemany(
                 "INSERT INTO messages(conversation_id, role, content) VALUES (?, ?, ?)",
                 [(str(conversation_id), "user", user_message), (str(conversation_id), "assistant", answer)],
+            )
+            connection.execute(
+                "UPDATE conversations SET state = ? WHERE id = ? AND owner_id = ?",
+                (state_json, str(conversation_id), str(owner_id)),
             )

@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import httpx
@@ -16,9 +17,10 @@ class CatalogClient:
 
     async def search(self, args: SearchProductsArgs) -> list[ProductCard]:
         try:
-            response = await self.client.get(
-                f"{self.base_url}/products", params=args.backend_params()
-            )
+            params = args.backend_params()
+            if "attributes" in params:
+                params["attributes"] = json.dumps(params["attributes"], ensure_ascii=False)
+            response = await self.client.get(f"{self.base_url}/products", params=params)
             response.raise_for_status()
             payload: dict[str, Any] = response.json()
             return [ProductCard.model_validate(item) for item in payload.get("items", [])]

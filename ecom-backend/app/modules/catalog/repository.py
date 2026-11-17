@@ -29,15 +29,39 @@ def _public_product_conditions(category_id: UUID | None, search: str | None):
     return conditions
 
 
-def _public_variant_query(product_ids: list[UUID] | None = None):
+def _public_variant_query(
+    product_ids: list[UUID] | None = None,
+    brand: str | None = None,
+    attributes: dict[str, str] | None = None,
+    min_price: Decimal | None = None,
+    max_price: Decimal | None = None,
+    in_stock: bool | None = None,
+):
+    available_quantity = func.coalesce(Inventory.quantity_on_hand - Inventory.quantity_reserved, 0)
     query = (
-        select(ProductVariant, func.coalesce(Inventory.quantity_on_hand - Inventory.quantity_reserved, 0))
+        select(ProductVariant, available_quantity)
         .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
         .where(ProductVariant.is_active.is_(True))
         .order_by(ProductVariant.price.asc(), ProductVariant.sku.asc(), ProductVariant.id.asc())
     )
     if product_ids is not None:
         query = query.where(ProductVariant.product_id.in_(product_ids))
+    if brand is not None:
+        query = query.join(Product, Product.id == ProductVariant.product_id).outerjoin(
+            Brand, Brand.id == Product.brand_id
+        ).where(func.lower(func.trim(Brand.name)) == brand.strip().lower())
+    for key, value in (attributes or {}).items():
+        query = query.where(
+            func.lower(func.trim(ProductVariant.attributes[key].as_string())) == value.strip().lower()
+        )
+    if min_price is not None:
+        query = query.where(ProductVariant.price >= min_price)
+    if max_price is not None:
+        query = query.where(ProductVariant.price <= max_price)
+    if in_stock is True:
+        query = query.where(available_quantity > 0)
+    elif in_stock is False:
+        query = query.where(available_quantity <= 0)
     return query
 
 
@@ -45,8 +69,28 @@ def public_products(
     db: Session, category_id: UUID | None, search: str | None, page: int, page_size: int,
     sort: str = "newest", min_price: Decimal | None = None, max_price: Decimal | None = None,
     min_rating: Decimal | None = None, min_sold: int | None = None,
+    brand: str | None = None, attributes: dict[str, str] | None = None,
+    in_stock: bool | None = None,
 ):
     conditions = _public_product_conditions(category_id, search)
+    variant_filtering = brand is not None or bool(attributes) or in_stock is not None
+    if brand is not None:
+        conditions.append(func.lower(func.trim(Brand.name)) == brand.strip().lower())
+    if attributes:
+        conditions.extend(
+            func.lower(func.trim(ProductVariant.attributes[key].as_string())) == value.strip().lower()
+            for key, value in attributes.items()
+        )
+    available_quantity = func.coalesce(Inventory.quantity_on_hand - Inventory.quantity_reserved, 0)
+    if in_stock is True:
+        conditions.append(available_quantity > 0)
+    elif in_stock is False:
+        conditions.append(available_quantity <= 0)
+    if variant_filtering:
+        if min_price is not None:
+            conditions.append(ProductVariant.price >= min_price)
+        if max_price is not None:
+            conditions.append(ProductVariant.price <= max_price)
     rating_stats = (
         select(
             ProductReview.product_id.label("product_id"),
@@ -83,6 +127,7 @@ def public_products(
         .join(Shop, Shop.id == Product.shop_id)
         .join(ProductVariant, ProductVariant.product_id == Product.id)
         .join(Category, Category.id == Product.category_id)
+        .outerjoin(Brand, Brand.id == Product.brand_id)
         .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
         .outerjoin(rating_stats, rating_stats.c.product_id == Product.id)
         .outerjoin(sales_stats, sales_stats.c.product_id == Product.id)
@@ -133,7 +178,12 @@ def public_products(
     ids = [product.id for product, _, _, _, _ in products]
     variants_by_product: dict[UUID, list[VariantRead]] = {product_id: [] for product_id in ids}
     if ids:
-        for variant, available in db.execute(_public_variant_query(ids)).all():
+        variant_query = _public_variant_query(ids)
+        if variant_filtering:
+            variant_query = _public_variant_query(
+                ids, brand, attributes, min_price, max_price, in_stock
+            )
+        for variant, available in db.execute(variant_query).all():
             variants_by_product[variant.product_id].append(
                 VariantRead.model_validate(variant).model_copy(update={"available_quantity": available})
             )

@@ -8,7 +8,7 @@ from app.application.chat_service import ChatService
 from app.core.config import get_settings
 from app.infrastructure.catalog_client import CatalogClient
 from app.infrastructure.conversation_store import ConversationStore
-from app.representation.api.v1.routes import router as v1_router
+from app.representation.api.v1.v1_routes import router as v1_router
 
 
 @asynccontextmanager

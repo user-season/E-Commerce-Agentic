@@ -9,6 +9,7 @@ from app.application.chat_service import AssistantUnavailable, ChatService, Conv
 from app.core.config import Settings, get_settings
 from app.domain.chat import ChatRequest, ChatResponse
 from app.infrastructure.catalog_client import CatalogUnavailable
+from app.representation.api.v1.enpoints import route_messages
 
 router = APIRouter()
 bearer = HTTPBearer(auto_error=False)
@@ -34,20 +35,4 @@ def authenticated_user(
         raise HTTPException(status_code=401, detail="Invalid or expired token") from None
 
 
-@router.post("/chat/messages", response_model=ChatResponse)
-async def send_message(
-    payload: ChatRequest,
-    request: Request,
-    user_id: UUID = Depends(authenticated_user),
-) -> ChatResponse:
-    service: ChatService = request.app.state.chat_service
-    try:
-        return await service.send(user_id, payload.message, payload.conversation_id)
-    except ConversationNotFound:
-        raise HTTPException(status_code=404, detail="Conversation not found") from None
-    except ValueError:
-        raise HTTPException(status_code=502, detail="Assistant returned an invalid tool request") from None
-    except CatalogUnavailable:
-        raise HTTPException(status_code=503, detail="Product catalog is temporarily unavailable") from None
-    except (AssistantUnavailable, APIConnectionError, APIStatusError, APITimeoutError):
-        raise HTTPException(status_code=503, detail="Assistant is temporarily unavailable") from None
+router.include_router(route_messages.router, prefix="", tags=["Chat"])

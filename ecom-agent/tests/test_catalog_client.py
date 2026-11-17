@@ -1,5 +1,7 @@
-import httpx
 import asyncio
+import json
+
+import httpx
 
 from app.domain.chat import SearchProductsArgs
 from app.infrastructure.catalog_client import CatalogClient
@@ -13,6 +15,7 @@ async def _assert_catalog_client_response():
     async def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/api/v1/products"
         assert request.url.params["search"] == "phone"
+        assert json.loads(request.url.params["attributes"]) == {"color": "đen", "size": "M"}
         return httpx.Response(200, json={"items": [{
             "id": "8dc95357-5e32-4bcc-9f00-bc7cad8fbdbf",
             "name": "Phone X", "slug": "phone-x",
@@ -25,7 +28,9 @@ async def _assert_catalog_client_response():
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     catalog = CatalogClient(client, "http://backend/api/v1")
-    products = await catalog.search(SearchProductsArgs(search="phone"))
+    products = await catalog.search(SearchProductsArgs(
+        search="phone", attributes={"color": "đen", "size": "M"},
+    ))
     assert products[0].name == "Phone X"
     assert products[0].min_price == 1500000
     await client.aclose()

@@ -7,7 +7,7 @@ import jwt
 from app.application.chat_service import AssistantUnavailable
 from app.core.config import Settings, get_settings
 from app.domain.chat import ChatResponse
-from app.representation.api.v1.routes import router
+from app.representation.api.v1.v1_routes import router
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -63,7 +63,8 @@ def test_chat_endpoint_passes_authenticated_request_to_service():
 
     assert response.status_code == 200
     assert response.json() == {
-        "conversation_id": str(conversation_id), "answer": "Xin chào!", "products": []
+        "conversation_id": str(conversation_id), "answer": "Xin chào!", "products": [],
+        "applied_filters": {}, "clarification": None, "comparison": [],
     }
     service.send.assert_awaited_once_with(user_id, "Xin chào", conversation_id)
 

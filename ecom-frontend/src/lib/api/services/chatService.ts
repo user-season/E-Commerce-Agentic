@@ -17,6 +17,9 @@ export interface ChatResponse {
   conversation_id: string;
   answer: string;
   products: ChatProduct[];
+  applied_filters?: Record<string, unknown>;
+  clarification?: string | null;
+  comparison?: Array<Record<string, unknown>>;
 }
 
 export async function sendMessage(

@@ -4,7 +4,8 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from app.modules.catalog.models import Category, Product, ProductVariant
+from app.modules.catalog.models import Brand, Category, Product, ProductVariant
+from app.modules.inventory.models import Inventory
 from app.modules.orders.models import Order, OrderItem, ShopOrder
 from app.modules.reviews.models import ProductReview
 from app.modules.sellers.seller_models import Shop
@@ -92,7 +93,7 @@ def sales_and_reviews(db, product_catalog):
     items = [
         OrderItem(shop_order_id=delivered[0].id, product_id=products[0].id, variant_id=variants_by_sku["OLD-A"].id, product_name=products[0].name, sku_snapshot="OLD-A", attributes_snapshot={}, unit_price=Decimal("30.00"), quantity=3, total_amount=Decimal("90.00")),
         OrderItem(shop_order_id=delivered[1].id, product_id=products[0].id, variant_id=variants_by_sku["OLD-A"].id, product_name=products[0].name, sku_snapshot="OLD-A", attributes_snapshot={}, unit_price=Decimal("30.00"), quantity=2, total_amount=Decimal("60.00")),
-        OrderItem(shop_order_id=delivered[0].id, product_id=products[1].id, variant_id=variants_by_sku["TIE-A"].id, product_name=products[1].name, sku_snapshot="TIE-A", attributes_snapshot={}, unit_price=Decimal("20.00"), quantity=1, total_amount=Decimal("20.00")),
+        OrderItem(shop_order_id=delivered[0].id, product_id=products[2].id, variant_id=variants_by_sku["TIE-B"].id, product_name=products[2].name, sku_snapshot="TIE-B", attributes_snapshot={}, unit_price=Decimal("20.00"), quantity=1, total_amount=Decimal("20.00")),
         OrderItem(shop_order_id=cancelled.id, product_id=products[0].id, variant_id=variants_by_sku["OLD-A"].id, product_name=products[0].name, sku_snapshot="OLD-A", attributes_snapshot={}, unit_price=Decimal("30.00"), quantity=99, total_amount=Decimal("2970.00")),
     ]
     db.add_all(items)
@@ -101,7 +102,7 @@ def sales_and_reviews(db, product_catalog):
         ProductReview(user_id=seller.id, product_id=products[0].id, order_item_id=items[0].id, rating=5, status="visible"),
         ProductReview(user_id=seller.id, product_id=products[0].id, order_item_id=items[1].id, rating=3, status="visible"),
         ProductReview(user_id=seller.id, product_id=products[0].id, order_item_id=items[3].id, rating=1, status="hidden"),
-        ProductReview(user_id=seller.id, product_id=products[1].id, order_item_id=items[2].id, rating=5, status="visible"),
+        ProductReview(user_id=seller.id, product_id=products[2].id, order_item_id=items[2].id, rating=5, status="visible"),
     ])
     db.commit()
     return products
@@ -213,8 +214,8 @@ def test_products_combine_rating_and_sold_filters_before_pagination(client, sale
     response = client.get("/api/v1/products", params={"min_rating": 3, "min_sold": 1, "page_size": 1})
 
     assert response.status_code == 200, response.text
-    assert product_slugs(response) == ["old-product"]
-    assert response.json()["total"] == 1
+    assert product_slugs(response) == ["tie-product-b"]
+    assert response.json()["total"] == 2
 
 
 def test_products_reject_invalid_rating_and_sold_filters(client, product_catalog):
@@ -227,5 +228,49 @@ def test_products_reject_invalid_rating_and_sold_filters(client, product_catalog
 
 def test_products_reject_unsupported_sort_value(client, product_catalog):
     response = client.get("/api/v1/products", params={"sort": "rating"})
+
+    assert response.status_code == 422
+
+
+def test_product_search_applies_brand_attributes_price_and_stock_to_same_variant(client, db, product_catalog):
+    products, shop, _ = product_catalog
+    brand = Brand(id=uuid4(), name="Acme", slug="acme")
+    products[0].brand_id = brand.id
+    qualifying = ProductVariant(
+        product_id=products[0].id, sku="MATCHING-BLUE-M", price=Decimal("30.00"),
+        attributes={"color": "blue", "size": "M"}, is_active=True,
+    )
+    wrong_color = ProductVariant(
+        product_id=products[0].id, sku="WRONG-COLOR", price=Decimal("20.00"),
+        attributes={"color": "red", "size": "M"}, is_active=True,
+    )
+    wrong_brand_product = Product(
+        id=uuid4(), shop_id=shop.id, category_id=products[0].category_id,
+        name="Different Brand", slug="different-brand", status="approved",
+    )
+    wrong_brand_variant = ProductVariant(
+        product_id=wrong_brand_product.id, sku="OTHER-MATCH", price=Decimal("30.00"),
+        attributes={"color": "blue", "size": "M"}, is_active=True,
+    )
+    db.add_all([brand, qualifying, wrong_color, wrong_brand_product, wrong_brand_variant])
+    db.flush()
+    db.add(Inventory(variant_id=qualifying.id, quantity_on_hand=5, quantity_reserved=3))
+    db.add(Inventory(variant_id=wrong_color.id, quantity_on_hand=5, quantity_reserved=0))
+    db.add(Inventory(variant_id=wrong_brand_variant.id, quantity_on_hand=5, quantity_reserved=0))
+    db.commit()
+
+    response = client.get("/api/v1/products", params={
+        "brand": "Acme", "attributes": '{"color":"blue","size":"M"}',
+        "min_price": 25, "max_price": 35, "in_stock": "true",
+    })
+
+    assert response.status_code == 200, response.text
+    assert [item["slug"] for item in response.json()["items"]] == ["old-product"]
+    assert response.json()["items"][0]["selected_variant"]["sku"] == "MATCHING-BLUE-M"
+    assert response.json()["items"][0]["selected_variant"]["available_quantity"] == 2
+
+
+def test_product_search_rejects_malformed_variant_attributes(client, product_catalog):
+    response = client.get("/api/v1/products", params={"attributes": "not-json"})
 
     assert response.status_code == 422

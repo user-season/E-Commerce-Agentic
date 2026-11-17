@@ -20,6 +20,9 @@ const response = {
       selected_variant: {},
     },
   ],
+  applied_filters: { brand: "Sony", max_price: 25000000 },
+  clarification: "Bạn cần màu nào?",
+  comparison: [{ name: "Tai nghe", price: 950000 }],
 };
 
 function jsonResponse(body: unknown, status = 200) {

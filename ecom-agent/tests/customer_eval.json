@@ -1,0 +1,52 @@
+[
+  {
+    "id": "budget-search",
+    "messages": ["Tìm tai nghe dưới 2 triệu"],
+    "expected_filters": {"search": "tai nghe", "max_price": 2000000}
+  },
+  {
+    "id": "retain-category",
+    "messages": ["Tìm điện thoại", "Giá dưới 8 triệu"],
+    "expected_filters": {"search": "điện thoại", "max_price": 8000000}
+  },
+  {
+    "id": "change-budget",
+    "messages": ["Tìm laptop dưới 20 triệu", "Nâng ngân sách lên 25 triệu"],
+    "expected_filters": {"search": "laptop", "max_price": 25000000}
+  },
+  {
+    "id": "brand-refinement",
+    "messages": ["Tìm tai nghe", "Ưu tiên Sony"],
+    "expected_filters": {"search": "tai nghe", "brand": "Sony"}
+  },
+  {
+    "id": "exact-variant",
+    "messages": ["Tìm áo màu xanh size M"],
+    "expected_filters": {"attributes": {"color": "xanh", "size": "M"}}
+  },
+  {
+    "id": "in-stock",
+    "messages": ["Chỉ sản phẩm còn hàng"],
+    "expected_filters": {"in_stock": true}
+  },
+  {
+    "id": "first-result-reference",
+    "messages": ["So sánh hai sản phẩm đầu tiên"],
+    "expected_outcome": "compare_latest_result_ids_in_order"
+  },
+  {
+    "id": "ambiguous-reference",
+    "messages": ["So sánh mẫu màu đen với mẫu kia"],
+    "expected_outcome": "ask_clarification"
+  },
+  {
+    "id": "detail-current-stock",
+    "messages": ["Mẫu này còn hàng không?"],
+    "expected_outcome": "read_public_product_detail"
+  },
+  {
+    "id": "unknown-product",
+    "messages": ["Cho tôi biết thông tin sản phẩm không nằm trong kết quả"],
+    "expected_outcome": "reject_untrusted_product_reference"
+  }
+]
