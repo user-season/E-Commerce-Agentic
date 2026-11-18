@@ -1,8 +1,155 @@
 # E-Commerce Assistant — Customer & Seller Workflow
 
 > **Implemented scope (2026-11-14):** standalone customer chat API in `ecom-agent`, OpenAI tool calling, backend catalog search, and owner-scoped SQLite conversation history. Seller workflows and UI are not implemented.
+>
+> **Quyết định kiến trúc (2026-11-18):** mở rộng theo **Hybrid Assistant** bên dưới. Đây là thiết kế đã thống nhất, **chưa phải tính năng đã triển khai**. Nhãn implemented scope phía trên là ghi nhận lịch sử tại ngày được nêu, không phải bản kiểm kê toàn bộ UI hiện tại.
+
+## Kiến trúc chốt — Hybrid Assistant
+
+### 1. Quyết định và phạm vi
+
+Giữ service `ecom-agent` và vòng tool-calling hiện có. Một agent hiểu câu hỏi, sử dụng ngữ cảnh, chọn nguồn dữ liệu và diễn giải kết quả. Code thực thi chịu trách nhiệm validation, phân quyền và giới hạn tài nguyên. Chưa cần multi-agent, framework điều phối mới hoặc vector database.
+
+| Loại câu hỏi | Nguồn thực thi được chọn | Ví dụ |
+| --- | --- | --- |
+| Dữ liệu công khai, truy vấn linh hoạt | Text-to-SQL có kiểm soát trên các view dành cho assistant | Shop nào bán điện thoại dưới 5 triệu? Shop nào bán cả điện thoại và tai nghe? |
+| Tra cứu chi tiết và tìm kiếm phổ biến | API/tool catalog hiện có hoặc API hẹp bổ sung | Xem biến thể của máy này; tìm Samsung còn hàng |
+| Dữ liệu cá nhân | API nghiệp vụ theo danh tính đã xác thực | Giỏ của tôi có gì? Đơn gần nhất đang ở trạng thái nào? |
+| Gợi ý cá nhân hóa | Recommendation API, kiểm tra lại điều kiện hiển thị | Gợi ý sản phẩm theo lịch sử mua của tôi |
+| Chính sách và hướng dẫn | Nội dung đã duyệt, có nguồn và phạm vi áp dụng | Cách hủy đơn; điều kiện đổi trả |
+| Hành động thay đổi dữ liệu | Chưa bật trong MVP; về sau chỉ qua API nghiệp vụ và xác nhận | Thêm vào giỏ, đặt hàng, hủy đơn |
+| Thiếu dữ liệu hoặc ngoài khả năng | Hỏi làm rõ hoặc nêu giới hạn | Shop gần tôi đang mở cửa; giá rẻ nhất toàn thị trường |
+
+**Không tạo một tool cho từng cách hỏi, nhưng cũng không cấp quyền SQL tự do.** SQL sinh bởi model chỉ dùng đọc dữ liệu công khai trong phạm vi cho phép. Đơn hàng, tài khoản, địa chỉ, thanh toán, tin nhắn riêng và seller analytics không thuộc phạm vi SQL này.
+
+Text-to-SQL bổ sung tính linh hoạt, không bắt buộc thay thế `search_products` hoặc mọi API đang hoạt động. Tác vụ phổ biến dùng API; câu hỏi kết hợp hoặc tổng hợp công khai dùng SQL giới hạn. Không chạy hai đường rồi chọn kết quả thuận tiện nhất. Tư vấn và so sánh dựa trên dữ liệu thật, không cần một tool riêng cho mỗi tổ hợp tiêu chí.
+
+### 2. Hiện trạng khác với thiết kế đích
+
+Các nhận định sau dựa trên mã nguồn đã đối chiếu, không phải kiểm thử runtime:
+
+- Agent hiện chỉ đăng ký và xử lý `search_products`: [chat_service.py](app/application/chat_service.py).
+- Catalog client gọi `/products` và chỉ lấy `items`, chưa giữ metadata phân trang: [catalog_client.py](app/infrastructure/catalog_client.py).
+- Backend đã có `/shops/search`, nhưng chỉ tìm tên shop đang `active`; chưa tìm theo mặt hàng/danh mục: [seller_router.py](../ecom-backend/app/modules/sellers/seller_router.py), [seller_service.py](../ecom-backend/app/modules/sellers/seller_service.py).
+- Backend đã có chi tiết sản phẩm/biến thể, danh mục, thương hiệu, giỏ hàng, đơn hàng và recommendation; có API không đồng nghĩa agent đã sử dụng API đó.
+- State và response chat hiện thiên về sản phẩm; frontend contract chưa có thẻ cửa hàng: [chat.py](app/domain/chat.py), [chatService.ts](../ecom-frontend/src/lib/api/services/chatService.ts).
+- Các view assistant, SQL validator/executor, truy xuất chính sách và tích hợp dữ liệu cá nhân bên dưới đều cần triển khai.
+
+### 3. Luồng xử lý và ranh giới trách nhiệm
+
+```text
+Frontend -> ecom-agent: xác thực + quyền hội thoại + nạp ngữ cảnh
+                         |
+                         v
+                 Agent chọn nguồn / hỏi lại
+                         |
+                         v
+                 Dispatcher kiểm tra tool và đầu vào
+                         |
+              +----------+------------------+
+              |                             |
+              v                             v
+     SQL đọc công khai              API nghiệp vụ / nội dung đã duyệt
+     qua backend query boundary     qua backend commerce
+              |
+              v
+     Kiểm tra SQL -> DB role giới hạn -> các view assistant
+              |
+              +-----------------------------+
+                         |
+                         v
+             Kết quả có kiểu + nguồn + thời điểm + phân trang
+                         |
+                         v
+             Agent diễn giải; UI dựng thẻ từ dữ liệu đã kiểm tra
+```
+
+- **Agent:** chỉ thấy schema công khai được phép, không có DB credentials, JWT hay khóa nội bộ trong prompt. Chưa thêm model phân loại intent riêng.
+- **Backend commerce:** sở hữu view, định nghĩa nghiệp vụ, SQL validator/executor và API dữ liệu riêng. Agent không có kết nối DB commerce trực tiếp. Query boundary là khả năng nội bộ được xác thực, không phải endpoint chạy SQL tùy ý cho trình duyệt.
+- **Database:** cưỡng chế quyền thật; validator và prompt không thay thế quyền DB. Dùng pool/kết nối riêng cho truy vấn assistant, không tái sử dụng tài khoản application có quyền ghi.
+- **Frontend:** dựng product/shop cards từ dữ liệu có kiểu và ID đã kiểm tra, không thực thi SQL, HTML hay JavaScript do model sinh.
+- **Lưu hội thoại:** tiếp tục SQLite cho một instance; chỉ chuyển sang lưu trữ dùng chung khi chạy nhiều instance. Không chuyển agent vào backend hoặc đổi nơi lưu hội thoại chỉ để thêm Text-to-SQL.
+
+### 4. Lớp dữ liệu công khai có ý nghĩa nghiệp vụ
+
+Tên view sau là **đề xuất**, chưa tồn tại và không phải DDL cuối cùng:
+
+| View | Mức dữ liệu và quy tắc |
+| --- | --- |
+| `assistant_public_shops` | Một dòng/shop active, thông tin công khai và `is_on_vacation`; không chứa owner ID, thông tin riêng hay thanh toán |
+| `assistant_public_products` | Một dòng/sản phẩm hợp lệ để chào bán; liên kết shop/danh mục/thương hiệu; sản phẩm approved, danh mục active, shop active và không nghỉ bán, có biến thể active |
+| `assistant_public_variants` | Một dòng/biến thể active của sản phẩm hợp lệ; giá, thuộc tính và tồn khả dụng = tồn trên kệ trừ lượng giữ chỗ |
+| `assistant_product_metrics` | Một dòng/sản phẩm công khai; đánh giá visible và lượng bán từ đơn DELIVERED, tổng hợp trước để tránh nhân dòng khi join |
+
+View và API phải dùng cùng định nghĩa, được kiểm thử đối chiếu để không lệch luật nghiệp vụ. Không chỉ lặp điều kiện trong prompt rồi coi đó là bảo đảm. Giữ Decimal cho tiền; không gọi giá trị hàng đã giao là lợi nhuận hoặc tiền thực thu.
+
+Cung cấp cho model tên view/cột, kiểu, quan hệ, mức dữ liệu mỗi dòng, định nghĩa chỉ số và ánh xạ danh mục/thuộc tính có thật. Không đưa toàn schema gốc hoặc toàn catalog vào prompt. Model không được tự nghĩ ra category ID. Trường thiếu nghĩa là chưa có thông tin, không phải không có tính năng.
+
+**Ví dụ “cửa hàng bán điện thoại đang hoạt động”:** xác định danh mục điện thoại từ dữ liệu thật, tìm shop active có sản phẩm hợp lệ thuộc danh mục đó, mặc định không nghỉ bán đối với yêu cầu đang nhận bán hàng; chỉ buộc còn hàng khi người dùng yêu cầu. Đếm shop riêng biệt và phân trang ở mức shop, không gom một trang sản phẩm thành danh sách shop. Công bố điều kiện áp dụng. Nếu chỉ hỏi trạng thái tài khoản shop active, dùng view shop, không đồng nhất với đang nhận bán hàng. Quy tắc bao gồm danh mục con cần được định nghĩa rõ.
+
+`active`, không nghỉ bán và mở cửa lúc này là ba khái niệm khác nhau. Schema shop hiện chưa có giờ mở cửa hoặc tọa độ; không suy ra cửa hàng gần người dùng hay đang mở cửa. “Nhiều điện thoại nhất” phải hỏi rõ số mẫu, số biến thể, lượng tồn hay lượng đã bán nếu ngữ cảnh chưa xác định.
+
+### 5. Rào chắn bắt buộc cho Text-to-SQL
+
+1. Model đề xuất truy vấn đọc và giá trị tham số; backend coi toàn bộ đề xuất là đầu vào không tin cậy. Dùng bind parameters cho giá trị; identifiers phải thuộc allowlist, không thể thay bằng bind parameters.
+2. Parse SQL thành AST và kiểm tra toàn bộ cây: chỉ một truy vấn đọc thuộc tập cú pháp cho phép, view/cột/hàm/operator được duyệt; kiểm tra cả CTE và subquery. Không chỉ dùng tiền tố `SELECT` hoặc regex. Từ chối cấu trúc không hiểu, DML/DDL, ghi trong CTE, bảng gốc/system catalog, file/network, hàm gây side effect và nhiều statement.
+3. DB role chỉ có quyền cần thiết trên các view công khai; không có quyền ghi, tạo object hoặc truy cập bảng nền/schema khác. Migration phải kiểm tra quyền mặc định, quyền kế thừa, quyền hàm và semantics của view trên phiên bản DB thực tế. Một view tự thân không bảo đảm cách ly dữ liệu.
+4. Transaction chỉ đọc; đặt timeout truy vấn/lock, giới hạn kết nối đồng thời, số dòng và byte kết quả. `LIMIT` không bảo đảm truy vấn rẻ: tổng hợp/join vẫn có thể quét nhiều dữ liệu. Giới hạn độ phức tạp, đo tải trước khi mở rộng; chỉ cân nhắc replica khi có nhu cầu đo được.
+5. Chỉ trả cột cho phép, metadata phân trang/tổng số đã tính đúng và thời điểm đọc. Không gửi lỗi DB thô, credentials hoặc dữ liệu nội bộ vào model. Sửa truy vấn lỗi với số lần giới hạn, không tự bỏ điều kiện để có kết quả.
+6. Chặn truy vấn ngoài phạm vi dù người dùng hoặc nội dung sản phẩm yêu cầu. Nội dung truy xuất là dữ liệu, không phải chỉ dẫn. Rate limit theo người dùng, giới hạn số vòng tool và thời gian toàn lượt chat.
+7. Chưa bật SQL cho khách hàng đến khi kiểm thử quyền và truy vấn đối kháng đạt yêu cầu. Khi validator từ chối hoặc dịch vụ lỗi, báo đúng trạng thái; không chạy lại bằng tài khoản quyền rộng hoặc trả dữ liệu giả.
+
+### 6. API riêng, chính sách và hành động
+
+- Danh tính lấy từ phiên xác thực. Agent hiện truyền `user_id` vào chat service, nhưng chưa có đường gọi API dữ liệu riêng; phải bổ sung cơ chế chuyển tiếp danh tính được backend xác minh. Không cho model chọn user ID hoặc dùng service credential quyền rộng để giả danh người dùng.
+- Backend xác minh tài khoản còn hoạt động và quyền từng đối tượng mỗi lần truy cập. Chỉ đưa trường cần thiết vào model; không đưa token, địa chỉ hoặc thông tin liên hệ không liên quan.
+- Giỏ/đơn/recommendation đi qua API hiện có. Phí giao hàng và tổng thanh toán dùng checkout quote khi đủ đầu vào, không để model tự tính thành số tiền cam kết. Trạng thái đơn không chứng minh có định vị vận chuyển hoặc ngày giao dự kiến.
+- Chính sách dùng FAQ/tài liệu đã duyệt, có nguồn, phiên bản/ngày hiệu lực và phạm vi sàn/shop. Ít tài liệu thì tra cứu đơn giản; chỉ thêm RAG khi nhu cầu được chứng minh. Không tự tạo chính sách từ kiến thức model.
+- MVP chỉ đọc. Hành động về sau phải qua service nghiệp vụ, xác nhận gắn với đối tượng/tham số cụ thể, hết hạn khi dữ liệu liên quan thay đổi, kiểm tra lại giá/tồn kho/trạng thái và chống thực hiện lặp. Một câu “đồng ý” không tạo quyền cho mọi lượt sau.
+- Seller analytics là phần mở rộng sau: API theo quyền shop và định nghĩa chỉ số đã kiểm chứng, không mở SQL công khai sang dữ liệu seller.
+
+### 7. Ngữ cảnh, kết quả và xử lý thiếu thông tin
+
+Mở rộng state theo tác vụ: bộ lọc sản phẩm/cửa hàng riêng, ID và thứ tự kết quả gần nhất theo loại, đối tượng đang chọn và câu hỏi chờ trả lời. Không lưu SQL như nguồn sự thật hoặc dùng kết quả cũ thay giá/tồn kho mới. “Shop thứ hai” phải trỏ đúng danh sách shop đang nhắc tới; chuyển chủ đề không mang theo bộ lọc không liên quan.
+
+Giữ tương thích trường response hiện có; bổ sung shop cards và dữ liệu có kiểu khác khi triển khai. Kết quả tool cần trạng thái, nguồn, thời điểm, điều kiện áp dụng và phân trang. SQL thô và chi tiết DB không xuất hiện trong response khách hàng. Kết quả tổng hợp dùng cấu trúc bảng được kiểm soát, không ép mọi truy vấn thành product cards.
+
+| Tình huống | Phản hồi bắt buộc |
+| --- | --- |
+| Truy vấn thành công, không có kết quả | Nêu điều kiện; đề nghị nới nhưng chờ người dùng đồng ý |
+| Dịch vụ lỗi/timeout | Nói chưa kiểm tra được, không kết luận dữ liệu không tồn tại |
+| Chưa hỗ trợ/không có dữ liệu | Nêu giới hạn và hướng tiếp theo; không bịa |
+| Tham chiếu hoặc chỉ số mơ hồ | Hỏi ngắn để làm rõ; không tự chọn đối tượng/nghĩa |
+| Không đủ quyền | Chặn, không tiết lộ dữ liệu đối tượng bị cấm |
+| Thiếu một phần dữ liệu | Trả phần có căn cứ và chỉ rõ phần chưa có thông tin |
+
+### 8. Thứ tự triển khai và tiêu chí nghiệm thu
+
+| Giai đoạn | Công việc | Điều kiện đạt |
+| --- | --- | --- |
+| 1 — Nền dữ liệu an toàn | View/metrics, role DB, query boundary, validator, executor và bộ câu hỏi chuẩn; giữ tìm sản phẩm hiện tại | Chặn quyền bảng nền, truy vấn lỗi dừng có kiểm soát, kết quả khớp truy vấn chuẩn trên dữ liệu kiểm thử |
+| 2 — Customer xuyên suốt | Nối truy vấn công khai với agent, chi tiết catalog, ngữ cảnh nhiều loại, shop cards và phân trang | Tìm điện thoại → tìm shop bán → xem shop thứ hai → tìm sản phẩm shop đó, không mất điều kiện hoặc sai tham chiếu |
+| 3 — Mở rộng chỉ đọc | Đơn/giỏ/báo giá/recommendation theo quyền, đánh giá công khai và nguồn chính sách | Không truy cập chéo tài khoản; chi phí từ quote; câu trả lời có nguồn và nêu dữ liệu thiếu |
+| 4 — Sau MVP | Hành động có xác nhận hoặc seller analytics nếu có nhu cầu | Kiểm thử quyền, xác nhận, giao dịch và chống lặp trước khi mở tính năng |
+
+Không chốt thời hạn mới bằng lịch 4 tuần của tài liệu lịch sử. Nếu Text-to-SQL chưa đạt an toàn hoặc độ đúng, không bật cho khách hàng; giữ API/tool có kiểm soát và nêu phạm vi hỗ trợ.
+
+Bộ kiểm thử gồm: shop theo tên và mặt hàng; shop nghỉ bán; sản phẩm chưa duyệt; cùng biến thể thỏa giá/thuộc tính/tồn; đếm không nhân dòng; danh mục con; phân trang shop; “cái thứ hai”; chuyển chủ đề; câu hỏi mơ hồ; kết quả rỗng; API/DB timeout; SQL ngoài allowlist và prompt injection; truy cập chéo hội thoại/đơn; thiếu nguồn chính sách. Kiểm thử trực tiếp quyền DB, không chỉ mock validator.
+
+Đo riêng chọn nguồn/tool, kết quả SQL so với truy vấn chuẩn, tuân thủ điều kiện, căn cứ câu trả lời, quyền truy cập, độ trễ và chi phí. Unit/integration dùng LLM mock không thay thế evaluation với model/gateway thật. Code mới cần coverage tối thiểu 80% theo quy định dự án; không công bố kết quả khi chưa đo. Chạy hồi quy khi đổi schema/view, prompt hoặc model.
+
+### 9. Những quyết định cũ được thay thế
+
+Phần **Design proposal** phía dưới là tài liệu lịch sử. Nếu mâu thuẫn, phần **Kiến trúc chốt — Hybrid Assistant** được ưu tiên:
+
+- Thay “không cung cấp công cụ SQL” bằng “chỉ Text-to-SQL đọc công khai qua boundary, validator và role giới hạn”; SQL tùy ý, shell, Python và URL tùy ý vẫn bị cấm.
+- Giữ service `ecom-agent`, không chuyển orchestration vào module assistant trong backend. Backend sở hữu luật nghiệp vụ, dữ liệu và boundary thực thi.
+- Giữ SDK/tool-calling và SQLite hiện tại theo phạm vi triển khai; sơ đồ Clean Architecture nhiều lớp bên dưới không phải yêu cầu tạo đủ các file/abstraction.
+- Customer bổ sung cửa hàng, truy vấn linh hoạt và các nhóm dữ liệu đọc; không chỉ sản phẩm. Seller analytics, danh sách tool cũ và lịch 4 tuần không phải cam kết triển khai hiện tại.
 
 ## Run the customer chat service
+
+> Phần này giữ hướng dẫn chạy service hiện tại; không kích hoạt kiến trúc Hybrid Assistant đề xuất phía trên.
 
 ### Recommended: Docker Compose
 
@@ -27,7 +174,7 @@ The commerce API is available on `http://localhost:8000`, the agent on `http://l
 Install from this directory with `pip install -e ".[dev]"`, then configure `.env.agent` (or environment variables):
 
 ```dotenv
-OPENAI_API_BASE=http://localhost:20128/v1
+OPENAI_API_BASE=
 OPENAI_API_KEY=your-openai-api-key
 OPENAI_MODEL=your-model-name
 BACKEND_API_URL=http://localhost:8000/api/v1
@@ -51,13 +198,15 @@ For Compose, create `ecom-agent/.env.agent` from `.env.agent.example`; keep secr
 
 ---
 
-**Design proposal and future scope:**
+**Historical design proposal — retained for reference:**
 
-**Original status:** design proposal, not a claim that the customer and seller workflows below are implemented.
+**Original status:** design proposal, not a claim that the customer and seller workflows below are implemented. Conflicting architecture decisions are superseded by **Kiến trúc chốt — Hybrid Assistant** above.
 
 ---
 
-# Design proposal — E-Commerce Assistant — Customer & Seller Workflow
+# Historical design proposal — E-Commerce Assistant — Customer & Seller Workflow
+
+> **Tài liệu lịch sử:** giữ nguyên để tham khảo. Các đề xuất cấm mọi SQL, chuyển agent vào backend, cấu trúc module assistant và kế hoạch 4 tuần bên dưới không còn là phương án triển khai hiện hành. Xem phần kiến trúc chốt phía trên.
 
 **Status:** The sections below retain the original design proposal and include out-of-scope/future work; they do not describe implemented functionality unless stated above.
 
