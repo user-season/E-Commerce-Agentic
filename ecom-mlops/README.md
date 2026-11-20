@@ -215,7 +215,7 @@ Customer request
     -> storefront renders eligible products and explanation
 ```
 
-Keep customer identity and order history inside the backend when feasible. The recommender needs only the purchased product IDs for this request; it does not need customer PII. The serving API must validate the input, cap K and history length, return a stable response schema, and avoid exposing internal counts or another customer's data. If the recommender is unavailable, the backend can use a clearly labeled delivered-sales fallback.
+Keep customer identity and order history inside the backend when feasible. The recommender needs only the purchased product IDs for this request; it does not need customer PII. The serving API must validate the input, cap K and history length, return a stable response schema, and avoid exposing internal counts or another customer's data. The backend uses a clearly labeled delivered-sales popularity fallback when the customer has no delivered purchase history, the MLOps service is unavailable, or no eligible MLOps candidates remain after live catalog and stock filtering.
 
 Suggested conceptual request:
 
@@ -245,7 +245,7 @@ Recommendation serving accepts up to 100 seed IDs and 500 exclusion IDs. With an
 
 Dataset snapshot ingestion is implemented as a controlled backend/admin upload: the commerce backend creates a consistent export of delivered purchase rows and eligible catalog metadata, then submits that export to MLOps. MLOps does not connect to the production database. Training jobs are authenticated batch jobs: `POST /api/v1/training-jobs` validates a stored dataset, persists a queued job, and schedules work; `GET /api/v1/training-jobs/{job_id}` returns its persisted status. Jobs compute directed co-purchase neighbors and TF-IDF content similarity, then save a dataset-linked JSON model artifact under `ARTIFACT_DIR/models/`. This file-backed job queue runs within the API process and is intended for the MVP; it is not a durable distributed worker queue, and training does not promote a model automatically.
 
-Model artifacts use `artifact_schema_version: 1`. The authenticated registry endpoints list valid artifact summaries and retrieve a model's metadata; they label evaluation as `not_evaluated` because offline quality evaluation is not implemented. `PUT /api/v1/deployments/active` validates an artifact before atomically selecting it in `ARTIFACT_DIR/deployments/active.json`; a bad activation leaves the previous version selected. Activating an earlier version is the MVP rollback operation. `GET /api/v1/deployments/active` returns the current selection, and readiness is `200` only when that active artifact remains readable and valid. With no active model, recommendation returns `503 model_unavailable`. No popularity fallback is provided; empty/unknown seeds currently produce an empty result. This file-backed deployment registry is suitable for a single-process demo, not a multi-instance deployment.
+Model artifacts use `artifact_schema_version: 1`. The authenticated registry endpoints list valid artifact summaries and retrieve a model's metadata; they label evaluation as `not_evaluated` because offline quality evaluation is not implemented. `PUT /api/v1/deployments/active` validates an artifact before atomically selecting it in `ARTIFACT_DIR/deployments/active.json`; a bad activation leaves the previous version selected. Activating an earlier version is the MVP rollback operation. `GET /api/v1/deployments/active` returns the current selection, and readiness is `200` only when that active artifact remains readable and valid. With no active model, the MLOps recommendation endpoint returns `503 model_unavailable`; the backend converts this unavailable-service response to its delivered-sales popularity fallback. Empty or unknown seeds produce no personalized MLOps candidates, so the backend uses the same fallback path. This file-backed deployment registry is suitable for a single-process demo, not a multi-instance deployment.
 
 ### Dataset snapshot API
 
@@ -290,7 +290,7 @@ Required upload shape:
 
 All timestamps must include a timezone; purchase quantities must be positive; catalog product IDs must be unique; each purchase product ID must be present in the catalog snapshot; purchase times must fall within `source_range` and not be after `snapshot_at`. The current API caps uploads at 500,000 purchase rows and 200,000 catalog rows. Metadata records schema version, source/range/snapshot timestamps, row counts, delivered order count, distinct purchase products, catalog product count, and creation time. Only send delivered purchase rows and catalog-approved products according to the source export process; MLOps currently validates structure and mappings but does not independently verify commerce database statuses. Do not include customer names, email, phone, address, or payment data.
 
-Dataset upload/lookup, training job submission/status, artifact registry reads, active-model selection/rollback, readiness checks, and recommendation serving are implemented for the file-backed single-process MVP. Offline recommendation evaluation, quality-gated promotion, popularity fallback, production-grade durable workers, multi-instance shared storage, and monitoring remain unimplemented.
+Dataset upload/lookup, training job submission/status, artifact registry reads, active-model selection/rollback, readiness checks, recommendation serving, and the backend delivered-sales popularity fallback are implemented for the file-backed single-process MVP. Offline recommendation evaluation, quality-gated promotion, production-grade durable workers, multi-instance shared storage, and monitoring remain unimplemented.
 
 ## 6. Offline evaluation and acceptance criteria
 
@@ -365,7 +365,7 @@ Recommendation scores and model artifacts are derived data, not canonical commer
 
 ### Phase 2 — Baseline recommenders
 
-- Implement delivered-sales popularity for cold-start fallback.
+- Implemented delivered-sales popularity for cold-start fallback in the backend.
 - Implement co-purchase support/confidence/lift and top-N neighbors.
 - Implement normalized TF-IDF product similarity.
 - Add deterministic candidate merge, already-purchased exclusion, reasons, and live backend eligibility filtering.
@@ -386,7 +386,7 @@ Recommendation scores and model artifacts are derived data, not canonical commer
 - Add an authenticated backend-to-MLOps recommendation request using purchased product UUIDs.
 - Have the backend re-fetch/filter current product details and stock; never trust stale catalog eligibility in a model artifact.
 - Add a storefront section that distinguishes “Frequently bought together” from “Similar to products you purchased.”
-- Provide a safe fallback if the service times out or returns no eligible candidates.
+- Implemented a backend-safe fallback if the service is unavailable or returns no eligible candidates.
 
 **Exit condition:** a signed-in customer can receive recommendations from delivered purchase history and unavailable/already-purchased products are excluded.
 
@@ -565,3 +565,14 @@ Persist model version, source dataset ID, feature parameters, item-ID mapping wh
 Completion means HTTP handlers contain only transport concerns, inner layers run without a FastAPI app, ML calculations can be tested without storage, file adapters can be tested in temporary directories, and existing public behavior remains intact. Features such as durable queues, model registry, evaluation gates, and recommendation serving remain separate implementation tasks, not implied outcomes of moving files.
 
 FastAPI routing/dependency composition reference: [Bigger Applications — Multiple Files](https://fastapi.tiangolo.com/tutorial/bigger-applications/). The layer boundaries above are a project design choice, not a directory layout mandated by FastAPI.
+
+
+
+## Note
+
+1. Thêm popularity fallback.
+2. MinIO + Postgres metadata
+    Dataset và artifact nằm trong MinIO/S3.
+    Metadata/job/model registry nằm trong PostgreSQL.
+    Training chạy bằng worker riêng.
+3. 

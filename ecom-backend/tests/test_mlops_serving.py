@@ -113,27 +113,57 @@ def test_customer_recommendation_uses_delivered_history_hydrates_and_filters(cli
     assert str(seed_id) in captured["exclude_product_ids"]
 
 
-def test_customer_recommendation_empty_history_skips_mloops(client, monkeypatch):
+def test_customer_recommendation_empty_history_uses_popularity_fallback(client, db, monkeypatch):
     _, customer = register(client, "mlops-cold-start@example.com")
+    popular = make_catalog_order(db, status="DELIVERED")
+    db.commit()
     install_mlops_transport(monkeypatch, lambda request: (_ for _ in ()).throw(AssertionError("unexpected call")))
 
     response = client.get("/api/v1/recommendations/customer/me", headers=customer)
 
     assert response.status_code == 200
-    assert response.json() == {"model_version": None, "strategy": "no_purchase_history", "items": []}
+    body = response.json()
+    assert body["model_version"] is None
+    assert body["strategy"] == "popularity_fallback"
+    assert [item["product_id"] for item in body["items"]] == [str(popular["product"].id)]
+    assert body["items"][0]["reasons"] == ["popular"]
 
 
-def test_customer_recommendation_mloops_outage_returns_safe_error(client, db, monkeypatch):
+def test_customer_recommendation_mloops_outage_uses_popularity_fallback(client, db, monkeypatch):
     customer_id, customer = register(client, "mlops-outage@example.com")
-    order = make_catalog_order(db, status="DELIVERED")
-    order["order"].user_id = UUID(customer_id)
+    purchased = make_catalog_order(db, status="DELIVERED")
+    purchased["order"].user_id = UUID(customer_id)
+    popular = make_catalog_order(db, status="DELIVERED")
     db.commit()
     install_mlops_transport(monkeypatch, lambda request: httpx.Response(503, json={"detail": "unavailable"}))
 
     response = client.get("/api/v1/recommendations/customer/me", headers=customer)
 
-    assert response.status_code == 503
-    assert response.json()["detail"]["code"] == "recommendation_unavailable"
+    assert response.status_code == 200
+    body = response.json()
+    assert body["model_version"] is None
+    assert body["strategy"] == "popularity_fallback"
+    assert [item["product_id"] for item in body["items"]] == [str(popular["product"].id)]
+    assert str(purchased["product"].id) not in [item["product_id"] for item in body["items"]]
+
+
+def test_customer_recommendation_empty_mlops_result_uses_popularity_fallback(client, db, monkeypatch):
+    customer_id, customer = register(client, "mlops-empty-result@example.com")
+    purchased = make_catalog_order(db, status="DELIVERED")
+    purchased["order"].user_id = UUID(customer_id)
+    popular = make_catalog_order(db, status="DELIVERED")
+    db.commit()
+    install_mlops_transport(monkeypatch, lambda request: httpx.Response(200, json={
+        "model_version": "rec-v1", "strategy": "hybrid", "items": [],
+    }))
+
+    response = client.get("/api/v1/recommendations/customer/me?limit=5", headers=customer)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["model_version"] is None
+    assert body["strategy"] == "popularity_fallback"
+    assert [item["product_id"] for item in body["items"]] == [str(popular["product"].id)]
 
 
 def test_customer_recommendation_requires_authentication(client):

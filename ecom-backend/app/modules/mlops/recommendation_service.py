@@ -11,10 +11,6 @@ from app.modules.mlops.client import MlopsClient, MlopsError
 from app.modules.orders.models import Order, OrderItem, ShopOrder
 
 
-class RecommendationUnavailable(RuntimeError):
-    """The MLOps serving request could not be completed."""
-
-
 def delivered_product_history(db: Session, user_id: UUID) -> list[str]:
     rows = db.scalars(
         select(OrderItem.product_id)
@@ -35,14 +31,14 @@ def recommend_for_user(
     gateway: MlopsClient | None = None,
 ) -> dict[str, Any]:
     seed_ids = delivered_product_history(db, user_id)
-    if not seed_ids:
-        return {"model_version": None, "strategy": "no_purchase_history", "items": []}
-
     exclusions = list(dict.fromkeys(seed_ids + [str(product_id) for product_id in exclude_product_ids]))
+    if not seed_ids:
+        return _popularity_fallback(db, exclusions, limit)
+
     try:
         result = (gateway or MlopsClient()).recommend(seed_ids, exclusions, min(limit * 3, 100))
-    except MlopsError as exc:
-        raise RecommendationUnavailable from exc
+    except MlopsError:
+        return _popularity_fallback(db, exclusions, limit)
 
     candidate_ids = []
     seen = set(exclusions)
@@ -70,11 +66,36 @@ def recommend_for_user(
         })
         if len(output) >= limit:
             break
+    if not output:
+        return _popularity_fallback(db, exclusions, limit)
     return {
         "model_version": result.get("model_version"),
         "strategy": result.get("strategy", "hybrid"),
         "items": output,
     }
+
+
+def _popularity_fallback(db: Session, exclusions: list[str], limit: int) -> dict[str, Any]:
+    excluded_ids = [_parse_uuid(product_id) for product_id in exclusions]
+    excluded_ids = [product_id for product_id in excluded_ids if product_id is not None]
+    popular_ids = catalog_repository.popular_product_ids(
+        db, exclude_product_ids=excluded_ids, limit=min(limit * 3, 100),
+    )
+    hydrated = catalog_repository.recommendation_products(db, popular_ids)
+    output = []
+    for index, product_id in enumerate(popular_ids):
+        product = hydrated.get(product_id)
+        if product is None or not _has_current_stock(product):
+            continue
+        output.append({
+            "product_id": product_id,
+            "score": 1.0 / (index + 1),
+            "reasons": ["popular"],
+            "product": _serialize_product(product),
+        })
+        if len(output) >= limit:
+            break
+    return {"model_version": None, "strategy": "popularity_fallback", "items": output}
 
 
 def _parse_uuid(value: Any) -> UUID | None:

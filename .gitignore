@@ -78,3 +78,5 @@ bin/
 *.test
 coverage.out
 # Rust
+
+*.license

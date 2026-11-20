@@ -10,7 +10,7 @@ from app.api.deps import DB, AdminUser, CurrentUser
 from app.core.config import get_settings
 from app.modules.mlops.client import MlopsClient, MlopsError
 from app.modules.mlops.models import DatasetExtractionJob, TrainingJob
-from app.modules.mlops.recommendation_service import RecommendationUnavailable, recommend_for_user
+from app.modules.mlops.recommendation_service import recommend_for_user
 from app.modules.mlops.repository import (
     extraction_jobs_for_user,
     get_extraction_job,
@@ -194,8 +194,6 @@ def get_my_recommendations(
             limit=limit,
         )
         return RecommendationResponse.model_validate(result)
-    except RecommendationUnavailable as exc:
-        raise HTTPException(status_code=503, detail={"code": "recommendation_unavailable"}) from exc
     except ValidationError as exc:
         raise HTTPException(status_code=502, detail={"code": "recommendation_invalid_response"}) from exc
 

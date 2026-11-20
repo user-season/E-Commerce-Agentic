@@ -306,6 +306,50 @@ def recommendation_products(db: Session, product_ids: list[UUID]) -> dict[UUID, 
     return result
 
 
+def popular_product_ids(
+    db: Session, *, exclude_product_ids: list[UUID], limit: int,
+) -> list[UUID]:
+    sold_stats = (
+        select(
+            OrderItem.product_id.label("product_id"),
+            func.sum(OrderItem.quantity).label("sold_count"),
+        )
+        .join(ShopOrder, ShopOrder.id == OrderItem.shop_order_id)
+        .where(ShopOrder.status == "DELIVERED")
+        .group_by(OrderItem.product_id)
+        .subquery()
+    )
+    available_quantity = func.coalesce(Inventory.quantity_on_hand - Inventory.quantity_reserved, 0)
+    has_available_variant = (
+        select(ProductVariant.id)
+        .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
+        .where(
+            ProductVariant.product_id == Product.id,
+            ProductVariant.is_active.is_(True),
+            available_quantity > 0,
+        )
+        .exists()
+    )
+    query = (
+        select(Product.id)
+        .join(sold_stats, sold_stats.c.product_id == Product.id)
+        .join(Category, Category.id == Product.category_id)
+        .join(Shop, Shop.id == Product.shop_id)
+        .where(
+            Product.status == "approved",
+            Category.is_active.is_(True),
+            Shop.status == "active",
+            Shop.is_on_vacation.is_(False),
+            has_available_variant,
+        )
+        .order_by(sold_stats.c.sold_count.desc(), Product.id.asc())
+        .limit(limit)
+    )
+    if exclude_product_ids:
+        query = query.where(Product.id.not_in(exclude_product_ids))
+    return list(db.scalars(query).all())
+
+
 def public_variants(db: Session, product_id: UUID):
     return [
         VariantRead.model_validate(variant).model_copy(update={"available_quantity": available})

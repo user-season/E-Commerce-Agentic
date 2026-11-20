@@ -24,6 +24,29 @@ services:
     volumes:
       - ecommerce_data:/var/lib/postgresql/data
 
+  minio:
+    image: quay.io/minio/aistor/minio:latest
+    restart: unless-stopped
+    command: >
+      server /data
+      --license /minio.license
+      --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+    ports:  
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+      - ./infra/minio/minio.license:/minio.license:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   mlops:
     build:
       context: ./ecom-mlops
@@ -33,6 +56,9 @@ services:
     environment:
       ARTIFACT_DIR: /app/artifacts
       API_KEY: ${MLOPS_API_KEY:?Set MLOPS_API_KEY in .env}
+    depends_on:
+      minio:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8001:8001"
     volumes:
@@ -128,4 +154,5 @@ services:
 volumes:
   ecommerce_data:
   mlops_artifacts:
+  minio_data:
   agent_conversations:
