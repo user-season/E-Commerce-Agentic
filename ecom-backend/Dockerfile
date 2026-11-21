@@ -9,8 +9,8 @@ COPY ecom-backend/app /srv/ecom-backend/app
 COPY ecom-backend/alembic /srv/ecom-backend/alembic
 COPY ecom-backend/scripts /srv/ecom-backend/scripts
 COPY ecom-backend/alembic.ini /srv/ecom-backend/alembic.ini
-COPY ecom-mlops /srv/ecom-mlops
-WORKDIR /srv/ecom-mlops
+COPY ecom-recommendation /srv/ecom-recommendation
+WORKDIR /srv/ecom-recommendation
 RUN pip install --no-cache-dir .
 WORKDIR /srv/ecom-backend
 RUN pip install --no-cache-dir . \

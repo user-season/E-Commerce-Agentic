@@ -120,7 +120,7 @@ export interface DatasetExtractionRead {
   finished_at: string | null;
 }
 
-const datasetExtractionsPath = "/admin/mlops/dataset-extractions";
+const datasetExtractionsPath = "/admin/recommendation/dataset-extractions";
 
 export function createDatasetExtraction(payload: DatasetExtractionCreate): Promise<DatasetExtractionRead> {
   return apiPost<DatasetExtractionRead>(datasetExtractionsPath, payload);
@@ -150,7 +150,7 @@ export async function downloadDatasetExtraction(jobId: string): Promise<void> {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const trainingJobsPath = "/admin/mlops/training-jobs";
+const trainingJobsPath = "/admin/recommendation/training-jobs";
 
 export function createTrainingJob(payload: TrainingJobCreate): Promise<TrainingJobRead> {
   return apiPost<TrainingJobRead>(trainingJobsPath, payload);

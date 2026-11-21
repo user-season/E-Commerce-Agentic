@@ -12,4 +12,4 @@ from app.modules.payments.models import Payment
 from app.modules.shipping.models import Shipment
 from app.modules.reviews.models import ProductReview
 from app.modules.admin.models import AuditLog
-from app.modules.mlops.models import DatasetExtractionJob, TrainingJob
+from app.modules.recommendation.models import DatasetExtractionJob, TrainingJob

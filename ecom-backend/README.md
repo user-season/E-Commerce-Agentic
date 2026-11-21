@@ -6,12 +6,12 @@ A **working first iteration**, designed for the React NAOH storefront, seller ce
 
 ## Quick start — Windows PowerShell, Git Bash or terminal
 
-1. From the repository root, create `.env` from `.env.example` **only if `.env` does not already exist**. Set `POSTGRES_PASSWORD`, `JWT_SECRET`, and `MLOPS_API_KEY` (a unique random key of at least 32 characters). Compose passes the same MLOps key to backend and MLOps; never put it in a `VITE_` variable.
-2. Create `ecom-mlops/.env.mlops` and `ecom-agent/.env.agent` from their example files if missing. Configure the agent's provider URL, API key, and model. When the provider runs on the Windows host, use `host.docker.internal` instead of `localhost` in its URL.
+1. From the repository root, create `.env` from `.env.example` **only if `.env` does not already exist**. Set `POSTGRES_PASSWORD`, `JWT_SECRET`, `RECOMMENDATION_API_KEY` (a unique random key of at least 32 characters), and the MinIO credentials. Compose passes the same Recommendation key to backend and service; never put it in a `VITE_` variable. The backend continues to accept legacy environment variable aliases for existing deployments; Compose prefers the `RECOMMENDATION_*` variables.
+2. Create `ecom-recommendation/.env.recommendation` and `ecom-agent/.env.agent` from their example files if missing. Configure the agent's provider URL, API key, and model. When the provider runs on the Windows host, use `host.docker.internal` instead of `localhost` in its URL.
 3. **Before starting against an existing database**, follow [the migration safety guide](migrations/README.md). Compose now runs `python -m alembic upgrade head` before starting the backend. A database with tables but no verified Alembic history must be backed up and reconciled first; never blindly stamp it or delete its volume.
-4. Run `docker compose up -d --build --wait`. This starts PostgreSQL, MLOps, backend, agent, and the Vite frontend, with health-gated dependencies. Migration failures prevent the backend from starting. Demo SQL is not automatically executed; a new database gets schema only, not demo users/products or a trained model.
-5. Open http://localhost:5173 for the frontend, http://localhost:8000/docs for backend, http://localhost:8001/docs for MLOps, and http://localhost:8002/docs for agent. `API_PORT` changes the published backend port and the frontend browser API URL together. Backend health: `/health`, database readiness: `/ready`; agent health: `/health`.
-6. Check `docker compose ps` and `docker compose logs --tail=100 backend agent frontend` if startup fails. The frontend runs `npm ci` on startup and needs npm registry access. MLOps liveness does not imply an active recommendation model; train and activate a model separately. Agent health does not verify provider credentials or availability.
+4. Run `docker compose up -d --build --wait`. This starts PostgreSQL, Recommendation, backend, agent, and the Vite frontend, with health-gated dependencies. Migration failures prevent the backend from starting. Demo SQL is not automatically executed; a new database gets schema only, not demo users/products or a trained model.
+5. Open http://localhost:5173 for the frontend, http://localhost:8000/docs for backend, http://localhost:8001/docs for Recommendation, and http://localhost:8002/docs for agent. `API_PORT` changes the published backend port and the frontend browser API URL together. Backend health: `/health`, database readiness: `/ready`; agent health: `/health`.
+6. Check `docker compose ps` and `docker compose logs --tail=100 backend agent frontend` if startup fails. The frontend runs `npm ci` on startup and needs npm registry access. Recommendation liveness does not imply an active recommendation model; train and activate a model separately. Agent health does not verify provider credentials or availability.
 7. To create the first admin explicitly, run `docker compose exec backend python -m scripts.create_admin`. **Do not promote random public users to admin.** Keep existing database credentials unchanged unless you intentionally rotate them; changing `.env` does not change passwords in an existing PostgreSQL volume.
 
 ### Run API locally without Docker
@@ -34,15 +34,15 @@ Authentication contract: registration accepts `email`, `full_name`, and `passwor
 | Customer | `/cart`, `/cart/items`, `POST /checkout` | Registered-user cart; COD only |
 | Customer | `GET /orders`, `/orders/{id}`, `POST /orders/shop-orders/{id}/cancel`, `/received` | Own order access and lifecycle |
 | Customer | `GET /reviews/product/{id}`, `POST /reviews` | Verified delivered-item rating |
-| Customer | `GET /recommendations/customer/me?limit=10&exclude_product_ids=<uuid>` | Uses only the authenticated customer's delivered product history; returns public, currently eligible in-stock product details and ranking reasons. Empty history returns an empty list; MLOps outage returns 503. |
+| Customer | `GET /recommendations/customer/me?limit=10&exclude_product_ids=<uuid>` | Uses only the authenticated customer's delivered product history; returns public, currently eligible in-stock product details and ranking reasons. Empty history uses the delivered-sales popularity fallback; Recommendation outage or no eligible model results also fall back to popularity. |
 | Seller | `POST /seller-applications`, `GET /seller-applications/me` | Submit seller application |
 | Seller | `/seller/shops`, `/seller/products`, `/seller/inventory/{variant_id}` | Manage own shop, SKUs and stock |
 | Seller | `GET /seller/shops/{id}/orders`, `POST /seller/shop-orders/{id}/advance` | Shop-scoped order fulfillment |
 | Admin | `/admin/seller-applications`, `/admin/products/pending`, `/admin/products/{id}/moderate` | Approve shops/products |
 | Admin | `/admin/categories`, `/admin/brands`, `/admin/dashboard`, `/admin/users/{id}/status`, `/admin/shops/{id}/status`, `/admin/audit-logs` | Platform operations |
-| Admin | `POST/GET /admin/mlops/dataset-extractions`, `GET /admin/mlops/dataset-extractions/{job_id}` | Export delivered-order/catalog snapshot to MLOps and inspect extraction jobs |
-| Admin | `POST/GET /admin/mlops/training-jobs`, `GET /admin/mlops/training-jobs/{job_id}` | Submit/inspect remote training jobs; status refreshes from MLOps on GET |
-| Admin | `GET /admin/mlops/models`, `GET /admin/mlops/models/{version}`, `GET/PUT /admin/mlops/deployments/active` | Read registry and activate/rollback a model version |
+| Admin | `POST/GET /admin/recommendation/dataset-extractions`, `GET /admin/recommendation/dataset-extractions/{job_id}` | Export delivered-order/catalog snapshot to Recommendation and inspect extraction jobs |
+| Admin | `POST/GET /admin/recommendation/training-jobs`, `GET /admin/recommendation/training-jobs/{job_id}` | Submit/inspect remote training jobs; status refreshes from Recommendation on GET |
+| Admin | `GET /admin/recommendation/models`, `GET /admin/recommendation/models/{version}`, `GET/PUT /admin/recommendation/deployments/active` | Read registry and activate/rollback a model version |
 
 **Typical happy path:** register a Seller and Customer; first Admin logs in and creates a category; Seller submits an application; Admin approves it; Seller creates a product and a SKU; Seller submits for moderation; Admin approves; Customer saves address, adds SKU to cart, checks out with COD; Seller advances PENDING→CONFIRMED→PROCESSING→SHIPPED; Customer marks received; Customer reviews.
 
@@ -69,7 +69,7 @@ Tests use SQLite in-memory (built-in driver) for quick API behavior checks. Befo
 
 - Google OAuth, phone OTP, verified email delivery, forgot/reset password, refresh/revocation tokens, 2FA; login attempt rate limiting.
 - Full multi-role shop staff RBAC, shop reports, KYC document upload, bank account verification, seller violation/appeal flows.
-- Media upload/S3/MinIO APIs, category attribute dictionaries, SEO media pipelines, flash sales, vouchers, loyalty points, price sorting/filtering and search history. Recommendation serving is an MLOps-backed MVP; offline quality evaluation, popularity fallback, durable distributed workers, shared multi-instance model storage and monitoring remain future work.
+- Media upload/S3/MinIO APIs, category attribute dictionaries, SEO media pipelines, flash sales, vouchers, loyalty points, price sorting/filtering and search history. Recommendation serving is an MVP; offline quality evaluation, shared multi-instance model storage and monitoring remain future work.
 - Guest persisted cart, user account deletion and data export, payment providers (MoMo/VNPay/bank), trusted webhook signature checks, shipping provider API, shipping charges, taxes, invoices, COD collection reconciliation.
 - Returns/refunds/complaint resolution, images for reviews, live chat, real push/email notification, advanced content moderation, report/analytics, audit log emission from every sensitive operation (currently records seller approvals, product moderation, account/shop status changes).
 - Production observability, infrastructure hardening, deadlock retry/serialization strategy, idempotent checkout key, transactional outbox, integration/load/security test suites.

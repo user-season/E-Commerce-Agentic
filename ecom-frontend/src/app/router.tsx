@@ -83,7 +83,7 @@ import {
   AdminSystemPage,
   AdminAuditPage,
 } from "../pages/admin/AdminOperationsPages";
-import AdminMLOpsPage from "../pages/admin/AdminMLOpsPage";
+import AdminRecommendationPage from "../pages/admin/AdminRecommendationPage";
 const customerLayout = (
   <RequireCustomerAuth>
     <WorkspaceLayout
@@ -135,7 +135,7 @@ export const router = createBrowserRouter([
       { path: "orders", Component: AdminOrdersPage },
       { path: "reviews", Component: AdminReviewReportsPage },
       { path: "system", Component: AdminSystemPage },
-      { path: "mlops", Component: AdminMLOpsPage },
+      { path: "recommendation", Component: AdminRecommendationPage },
       { path: "audit", Component: AdminAuditPage },
     ],
   },

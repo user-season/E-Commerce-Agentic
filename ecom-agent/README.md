@@ -252,7 +252,7 @@ Các nhận định dưới đây dựa trên mã nguồn đã đọc, không ph
 | Tìm kiếm          | Có tìm theo tên, lọc giá, đánh giá, lượng bán và sắp xếp; xem [repository.py](../ecom-backend/app/modules/catalog/repository.py). Chưa chứng minh đáp ứng tốt tìm kiếm theo mục đích sử dụng. |
 | Seller overview   | Hiện hiển thị gian hàng và trạng thái, chưa phải dashboard doanh số; xem [SellerOverviewPage.tsx](../ecom-frontend/src/pages/seller/SellerOverviewPage.tsx).                                  |
 | Tiền và đơn hàng  | Backend mô tả đơn đa shop, snapshot order items, Decimal và giới hạn đối soát COD; xem [README backend](../ecom-backend/README.md). Cần đối chiếu schema/code trước khi triển khai analytics. |
-| Recommender MLOps | Là phần tích hợp riêng cần xác minh contract và độ sẵn sàng, không phải điều kiện để chatbot tìm sản phẩm hoạt động.                                                                          |
+| Recommendation service | Là phần tích hợp riêng; không phải điều kiện để chatbot tìm sản phẩm hoạt động.                                                                                                              |
 | Chatbot           | Bộ điều phối, công cụ, lưu trạng thái, giao diện chat và analytics bên dưới đều là đề xuất cần triển khai và kiểm thử.                                                                        |
 
 ## 3. Kiến trúc và framework

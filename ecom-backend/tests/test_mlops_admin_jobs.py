@@ -6,8 +6,8 @@ from pydantic import SecretStr
 
 from app.core.config import get_settings
 from app.modules.access.models import Role, UserRole
-from app.modules.mlops import router as mlops_router
-from app.modules.mlops.models import DatasetExtractionJob
+from app.modules.recommendation import router as recommendation_router
+from app.modules.recommendation.models import DatasetExtractionJob
 
 
 def register_admin(client, db, email: str) -> dict[str, str]:
@@ -34,11 +34,11 @@ def register_admin(client, db, email: str) -> dict[str, str]:
 
 def test_create_training_job_accepts_dataset_only_and_returns_job_id(client, db, monkeypatch):
     admin = register_admin(client, db, "mlops-training-admin@example.com")
-    monkeypatch.setattr(get_settings(), "MLOPS_API_KEY", SecretStr("m" * 32))
-    monkeypatch.setattr(mlops_router, "run_training_job", lambda job_id: None)
+    monkeypatch.setattr(get_settings(), "RECOMMENDATION_API_KEY", SecretStr("m" * 32))
+    monkeypatch.setattr(recommendation_router, "run_training_job", lambda job_id: None)
     dataset_id = str(uuid4())
     response = client.post(
-        "/api/v1/admin/mlops/training-jobs",
+        "/api/v1/admin/recommendation/training-jobs",
         headers=admin,
         json={"dataset_id": dataset_id},
     )
@@ -62,7 +62,7 @@ def test_dataset_extraction_response_includes_lookback_days(client, db):
     db.add(job)
     db.commit()
 
-    response = client.get("/api/v1/admin/mlops/dataset-extractions", headers=admin)
+    response = client.get("/api/v1/admin/recommendation/dataset-extractions", headers=admin)
 
     assert response.status_code == 200, response.text
     assert response.json()[0]["job_id"] == str(job.id)

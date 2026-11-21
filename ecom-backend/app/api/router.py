@@ -5,8 +5,8 @@ from app.modules.auth.auth_router import router as auth_router
 from app.modules.carts.router import router as carts_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.inventory.router import router as inventory_router
-from app.modules.mlops.router import customer_router as recommendations_router
-from app.modules.mlops.router import router as mlops_router
+from app.modules.recommendation.router import customer_router as recommendations_router
+from app.modules.recommendation.router import router as recommendation_admin_router
 from app.modules.orders.router import router as orders_router
 from app.modules.reviews.router import router as reviews_router
 from app.modules.sellers.seller_router import router as sellers_router
@@ -23,7 +23,7 @@ for router in (
     orders_router,
     reviews_router,
     admin_router,
-    mlops_router,
+    recommendation_admin_router,
     recommendations_router,
 ):
     api_router.include_router(router)

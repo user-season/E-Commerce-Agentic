@@ -6,7 +6,7 @@ import httpx
 
 from app.modules.access.models import Role, UserRole
 
-from .test_mlops_integration import install_mlops_transport, make_catalog_order
+from .test_mlops_integration import install_recommendation_transport, make_catalog_order
 
 
 def register(client, email):
@@ -54,13 +54,13 @@ def test_admin_model_registry_and_activation_proxy(client, db, monkeypatch):
             return httpx.Response(200, json=active)
         return httpx.Response(200, json={**active, "evaluation_status": "not_evaluated"})
 
-    install_mlops_transport(monkeypatch, handler)
-    listed = client.get("/api/v1/admin/mlops/models", headers=admin)
-    fetched = client.get("/api/v1/admin/mlops/models/rec-v1", headers=admin)
+    install_recommendation_transport(monkeypatch, handler)
+    listed = client.get("/api/v1/admin/recommendation/models", headers=admin)
+    fetched = client.get("/api/v1/admin/recommendation/models/rec-v1", headers=admin)
     activated = client.put(
-        "/api/v1/admin/mlops/deployments/active", headers=admin, json={"model_version": "rec-v1"}
+        "/api/v1/admin/recommendation/deployments/active", headers=admin, json={"model_version": "rec-v1"}
     )
-    active_read = client.get("/api/v1/admin/mlops/deployments/active", headers=admin)
+    active_read = client.get("/api/v1/admin/recommendation/deployments/active", headers=admin)
 
     assert listed.status_code == fetched.status_code == activated.status_code == active_read.status_code == 200
     assert listed.json()[0]["model_version"] == "rec-v1"
@@ -72,11 +72,11 @@ def test_admin_model_operations_require_admin_and_map_remote_not_found(client, d
     admin_id, admin_headers = register(client, "mlops-admin2@example.com")
     grant_admin(db, admin_id)
 
-    assert client.get("/api/v1/admin/mlops/models", headers=user_headers).status_code == 403
-    install_mlops_transport(monkeypatch, lambda request: httpx.Response(404, json={
+    assert client.get("/api/v1/admin/recommendation/models", headers=user_headers).status_code == 403
+    install_recommendation_transport(monkeypatch, lambda request: httpx.Response(404, json={
         "detail": {"code": "model_not_found", "model_version": "rec-missing"},
     }))
-    assert client.get("/api/v1/admin/mlops/models/rec-missing", headers=admin_headers).status_code == 404
+    assert client.get("/api/v1/admin/recommendation/models/rec-missing", headers=admin_headers).status_code == 404
 
 
 def test_customer_recommendation_uses_delivered_history_hydrates_and_filters(client, db, monkeypatch):
@@ -101,7 +101,7 @@ def test_customer_recommendation_uses_delivered_history_hydrates_and_filters(cli
             ],
         })
 
-    install_mlops_transport(monkeypatch, handler)
+    install_recommendation_transport(monkeypatch, handler)
     response = client.get("/api/v1/recommendations/customer/me?limit=5", headers=customer)
 
     assert response.status_code == 200, response.text
@@ -117,7 +117,7 @@ def test_customer_recommendation_empty_history_uses_popularity_fallback(client, 
     _, customer = register(client, "mlops-cold-start@example.com")
     popular = make_catalog_order(db, status="DELIVERED")
     db.commit()
-    install_mlops_transport(monkeypatch, lambda request: (_ for _ in ()).throw(AssertionError("unexpected call")))
+    install_recommendation_transport(monkeypatch, lambda request: (_ for _ in ()).throw(AssertionError("unexpected call")))
 
     response = client.get("/api/v1/recommendations/customer/me", headers=customer)
 
@@ -135,7 +135,7 @@ def test_customer_recommendation_mloops_outage_uses_popularity_fallback(client, 
     purchased["order"].user_id = UUID(customer_id)
     popular = make_catalog_order(db, status="DELIVERED")
     db.commit()
-    install_mlops_transport(monkeypatch, lambda request: httpx.Response(503, json={"detail": "unavailable"}))
+    install_recommendation_transport(monkeypatch, lambda request: httpx.Response(503, json={"detail": "unavailable"}))
 
     response = client.get("/api/v1/recommendations/customer/me", headers=customer)
 
@@ -153,7 +153,7 @@ def test_customer_recommendation_empty_mlops_result_uses_popularity_fallback(cli
     purchased["order"].user_id = UUID(customer_id)
     popular = make_catalog_order(db, status="DELIVERED")
     db.commit()
-    install_mlops_transport(monkeypatch, lambda request: httpx.Response(200, json={
+    install_recommendation_transport(monkeypatch, lambda request: httpx.Response(200, json={
         "model_version": "rec-v1", "strategy": "hybrid", "items": [],
     }))
 

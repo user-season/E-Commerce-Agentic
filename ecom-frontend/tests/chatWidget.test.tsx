@@ -51,7 +51,7 @@ describe("ChatWidget accessibility", () => {
     expect(openMarkup).toContain('aria-controls="chat-panel"');
   });
 
-  it("renders applied filters, clarification, and comparisons accessibly", () => {
+  it("hides applied filters while preserving clarification and comparisons", () => {
     seam.auth = { user: { id: "customer-1" }, isAuthenticated: true };
     seam.isOpen = true;
     seam.messages = [{
@@ -69,11 +69,9 @@ describe("ChatWidget accessibility", () => {
 
     const markup = renderWidget();
 
-    expect(markup).toContain('aria-label="Điều kiện tìm kiếm"');
-    expect(markup).toContain("Thương hiệu");
-    expect(markup).toContain("Sony");
-    expect(markup).toContain("Giá tối đa");
-    expect(markup).toContain("Còn hàng");
+    expect(markup).not.toContain('aria-label="Điều kiện tìm kiếm"');
+    expect(markup).not.toContain("Sony");
+    expect(markup).not.toContain("Giá tối đa");
     expect(markup).toContain('role="note"');
     expect(markup).toContain("Bạn cần màu nào?");
     expect(markup).toContain('aria-label="So sánh sản phẩm"');

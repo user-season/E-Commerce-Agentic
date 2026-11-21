@@ -107,9 +107,9 @@ export default function AdminOverviewPage() {
             <span><strong>Duyệt gian hàng</strong><small>Xem hồ sơ đăng ký cần xử lý</small></span>
             <ArrowRight size={17} />
           </Link>
-          <Link className="admin-command-card" to="/admin/mlops">
+          <Link className="admin-command-card" to="/admin/recommendation">
             <span className="admin-command-icon"><Cpu size={19} /></span>
-            <span><strong>MLOps</strong><small>Dataset, huấn luyện và trạng thái mô hình</small></span>
+            <span><strong>Recommendation</strong><small>Dataset, huấn luyện và trạng thái mô hình</small></span>
             <ArrowRight size={17} />
           </Link>
         </div>

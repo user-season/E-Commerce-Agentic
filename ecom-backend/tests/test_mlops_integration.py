@@ -10,10 +10,10 @@ from pydantic import SecretStr
 from app.core.config import get_settings
 from app.modules.catalog.models import Brand, Category, Product, ProductVariant
 from app.modules.inventory.models import Inventory
-from app.modules.mlops import client as mlops_client_module
-from app.modules.mlops.client import MlopsClient, MlopsError
-from app.modules.mlops.models import DatasetExtractionJob, TrainingJob
-from app.modules.mlops.service import (
+from app.modules.recommendation import client as recommendation_client_module
+from app.modules.recommendation.client import RecommendationClient, RecommendationServiceError
+from app.modules.recommendation.models import DatasetExtractionJob, TrainingJob
+from app.modules.recommendation.service import (
     extract_dataset,
     refresh_training_job,
     run_extraction_job,
@@ -67,16 +67,16 @@ def make_catalog_order(db, *, status="DELIVERED", days_ago=1, description="Produ
     return {"order": order, "shop": shop, "product": product, "variant": variant, "buyer": buyer}
 
 
-def install_mlops_transport(monkeypatch, handler):
+def install_recommendation_transport(monkeypatch, handler):
     original_client = httpx.Client
     settings = get_settings()
-    monkeypatch.setattr(settings, "MLOPS_BASE_URL", "http://mlops.test")
-    monkeypatch.setattr(settings, "MLOPS_API_KEY", SecretStr("m" * 32))
+    monkeypatch.setattr(settings, "RECOMMENDATION_BASE_URL", "http://recommendation.test")
+    monkeypatch.setattr(settings, "RECOMMENDATION_API_KEY", SecretStr("m" * 32))
     def mocked_client(**kwargs):
         kwargs.pop("transport", None)
         return original_client(transport=httpx.MockTransport(handler), **kwargs)
 
-    monkeypatch.setattr(mlops_client_module.httpx, "Client", mocked_client)
+    monkeypatch.setattr(recommendation_client_module.httpx, "Client", mocked_client)
 
 
 def use_request_db_for_background(monkeypatch, db):
@@ -87,7 +87,7 @@ def use_request_db_for_background(monkeypatch, db):
         def __exit__(self, *args):
             return False
 
-    monkeypatch.setattr("app.modules.mlops.service.SessionLocal", SessionContext)
+    monkeypatch.setattr("app.modules.recommendation.service.SessionLocal", SessionContext)
 
 
 def test_mlops_client_uses_api_key_json_and_remote_contract(monkeypatch):
@@ -101,8 +101,8 @@ def test_mlops_client_uses_api_key_json_and_remote_contract(monkeypatch):
             return httpx.Response(202, json={"job_id": str(uuid4()), "status": "queued"})
         return httpx.Response(200, json={"job_id": request.url.path.rsplit("/", 1)[-1], "status": "succeeded"})
 
-    install_mlops_transport(monkeypatch, handler)
-    gateway = MlopsClient()
+    install_recommendation_transport(monkeypatch, handler)
+    gateway = RecommendationClient()
     dataset = gateway.create_dataset({"source": "backend_export"})
     submitted = gateway.create_training_job(dataset["dataset_id"])
     fetched = gateway.get_training_job(submitted["job_id"])
@@ -122,10 +122,10 @@ def test_mlops_client_translates_timeout_without_retry(monkeypatch):
         calls += 1
         raise httpx.ReadTimeout("slow response", request=request)
 
-    install_mlops_transport(monkeypatch, handler)
+    install_recommendation_transport(monkeypatch, handler)
 
-    with pytest.raises(MlopsError, match="unavailable"):
-        MlopsClient().create_training_job(str(uuid4()))
+    with pytest.raises(RecommendationServiceError, match="unavailable"):
+        RecommendationClient().create_training_job(str(uuid4()))
     assert calls == 1
 
 
@@ -161,7 +161,7 @@ def test_extraction_job_stores_remote_dataset_and_result(db, monkeypatch):
     use_request_db_for_background(monkeypatch, db)
     make_catalog_order(db)
     remote_id = str(uuid4())
-    install_mlops_transport(monkeypatch, lambda request: httpx.Response(
+    install_recommendation_transport(monkeypatch, lambda request: httpx.Response(
         201, json={"dataset_id": remote_id, "status": "ready", "metadata": {"purchase_row_count": 1}},
     ))
     job = DatasetExtractionJob(
@@ -196,7 +196,7 @@ def test_training_job_polls_remote_status_and_persists_terminal_result(db, monke
             "evaluation": {"metrics": {"recall_at_10": 0.4}},
         })
 
-    install_mlops_transport(monkeypatch, handler)
+    install_recommendation_transport(monkeypatch, handler)
     job = TrainingJob(
         requested_by=uuid4(), dataset_id=str(uuid4()), max_features=1, k=10,
         status="queued", stage="queued", events=[],
@@ -219,7 +219,7 @@ def test_training_job_polls_remote_status_and_persists_terminal_result(db, monke
 
 def test_training_job_does_not_mark_timeout_as_success(db, monkeypatch):
     use_request_db_for_background(monkeypatch, db)
-    install_mlops_transport(monkeypatch, lambda request: (_ for _ in ()).throw(
+    install_recommendation_transport(monkeypatch, lambda request: (_ for _ in ()).throw(
         httpx.ConnectTimeout("unavailable", request=request)
     ))
     job = TrainingJob(
@@ -233,5 +233,5 @@ def test_training_job_does_not_mark_timeout_as_success(db, monkeypatch):
     db.refresh(job)
 
     assert job.status == "failed"
-    assert "MLOps unavailable" in job.error
+    assert "Recommendation unavailable" in job.error
     assert job.finished_at is not None

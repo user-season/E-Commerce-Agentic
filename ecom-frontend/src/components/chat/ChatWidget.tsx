@@ -190,19 +190,6 @@ export function ChatWidget() {
                 {messages.map((message) => (
                   <article className={`chat-message chat-message-${message.role}`} key={message.id}>
                     <p>{message.content}</p>
-                    {message.appliedFilters && Object.keys(message.appliedFilters).length > 0 && (
-                      <section className="chat-filters" aria-label="Điều kiện tìm kiếm">
-                        <h4 className="sr-only">Điều kiện tìm kiếm</h4>
-                        <dl>
-                          {Object.entries(message.appliedFilters).map(([key, value]) => (
-                            <div key={key}>
-                              <dt>{displayLabel(key)}</dt>
-                              <dd>{displayValue(key, value)}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </section>
-                    )}
                     {message.clarification && (
                       <p className="chat-clarification" role="note">
                         <strong>Cần làm rõ:</strong> {message.clarification}
