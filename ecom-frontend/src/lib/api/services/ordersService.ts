@@ -66,6 +66,14 @@ export interface OrderSummary extends OrderRead {
   items: OrderItemSummary[];
 }
 
+export interface OrderPage {
+  items: OrderSummary[];
+  page: number;
+  page_size: number;
+  total: number;
+  total_pages: number;
+}
+
 export interface ShopOrderRead {
   id: string;
   order_id: string;
@@ -118,9 +126,14 @@ export async function checkout(payload: CheckoutRequest): Promise<OrderRead> {
 /**
  * Lấy danh sách đơn hàng của user.
  */
-export async function listOrders(): Promise<OrderSummary[]> {
-  const orders = await apiGet<Array<Omit<OrderSummary, 'total_amount'> & { total_amount: MoneyInput }>>("/orders");
-  return orders.map((order) => ({ ...order, total_amount: normalizeMoney(order.total_amount) }));
+export async function listOrders(page = 1, pageSize = 20): Promise<OrderPage> {
+  const result = await apiGet<Omit<OrderPage, 'items'> & {
+    items: Array<Omit<OrderSummary, 'total_amount'> & { total_amount: MoneyInput }>;
+  }>("/orders", { params: { page, page_size: pageSize } });
+  return {
+    ...result,
+    items: result.items.map((order) => ({ ...order, total_amount: normalizeMoney(order.total_amount) })),
+  };
 }
 
 /**

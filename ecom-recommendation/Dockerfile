@@ -13,7 +13,6 @@ RUN pip install --no-cache-dir . \
     && chown app:app /app/artifacts
 
 COPY app ./app
-COPY worker.py ./worker.py
 
 USER app
 

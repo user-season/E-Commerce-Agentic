@@ -3,7 +3,7 @@ import { createTrainingJob } from '../src/lib/api/services/adminService';
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('admin MLOps training API contract', () => {
+describe('admin training API contract', () => {
   it('sends only dataset_id and reads the backend job_id response', async () => {
     const body = {
       job_id: 'job-123',

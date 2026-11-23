@@ -5,11 +5,25 @@ from itertools import combinations
 
 from app.application.ports import Document
 
+DEFAULT_MAX_NEIGHBORS = 100
+DEFAULT_MAX_BASKET_SIZE = 100
 
-def compute_co_purchase(purchases: list[Document]) -> tuple[int, Document]:
+
+def compute_co_purchase(
+    purchases: list[Document], *, max_neighbors: int = DEFAULT_MAX_NEIGHBORS,
+    max_basket_size: int = DEFAULT_MAX_BASKET_SIZE,
+) -> tuple[int, Document]:
+    if max_neighbors < 0:
+        raise ValueError("max_neighbors must be non-negative")
+    if max_basket_size < 1:
+        raise ValueError("max_basket_size must be positive")
+
     baskets: dict[str, set[str]] = defaultdict(set)
     for row in purchases:
-        baskets[str(row["order_id"])].add(str(row["product_id"]))
+        basket = baskets[str(row["order_id"])]
+        basket.add(str(row["product_id"]))
+        if len(basket) > max_basket_size:
+            raise ValueError("basket exceeds maximum size")
     item_counts: Counter[str] = Counter()
     pair_counts: Counter[tuple[str, str]] = Counter()
     for basket in baskets.values():
@@ -26,6 +40,6 @@ def compute_co_purchase(purchases: list[Document]) -> tuple[int, Document]:
                 "lift": count * order_count / (item_counts[source] * item_counts[candidate]),
             })
     return order_count, {
-        source: sorted(rows, key=lambda row: (-float(row["lift"]), str(row["product_id"])))
+        source: sorted(rows, key=lambda row: (-float(row["lift"]), str(row["product_id"])))[:max_neighbors]
         for source, rows in neighbors.items()
     }

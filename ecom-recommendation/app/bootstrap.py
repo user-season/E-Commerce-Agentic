@@ -7,8 +7,11 @@ from app.core.config import Settings
 from app.infrastructure import trainer
 from app.infrastructure.dataset_store import DatasetStore
 from app.infrastructure.metadata_db import MetadataDatabase
-from app.infrastructure.metadata_stores import DatasetMetadataStore, TrainingMetadataStore
-from app.infrastructure.object_store import LocalObjectStore, MinioObjectStore
+from app.infrastructure.metadata_stores import (
+    DatasetMetadataStore,
+    TrainingMetadataStore,
+)
+from app.infrastructure.object_store import MinioObjectStore
 from app.infrastructure.training_store import TrainingStore
 
 
@@ -37,7 +40,8 @@ def build_datasets() -> Datasets:
 
 def build_training_jobs() -> TrainingJobs:
     datasets, training = _stores()
-    return TrainingJobs(datasets, training, trainer.build_recommendation_artifact)
+    loader = Datasets(datasets).get
+    return TrainingJobs(datasets, training, trainer.build_recommendation_artifact, dataset_loader=loader)
 
 
 def build_models() -> Models:

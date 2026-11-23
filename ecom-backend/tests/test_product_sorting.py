@@ -274,3 +274,75 @@ def test_product_search_rejects_malformed_variant_attributes(client, product_cat
     response = client.get("/api/v1/products", params={"attributes": "not-json"})
 
     assert response.status_code == 422
+
+
+def test_public_product_detail_returns_visible_rating_and_sales_aggregates(client, sales_and_reviews):
+    product_id = sales_and_reviews[0].id
+
+    response = client.get(f"/api/v1/products/{product_id}")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["average_rating"] == 4
+    assert response.json()["review_count"] == 2
+    assert response.json()["sold_count"] == 5
+
+
+def test_public_product_detail_returns_zero_rating_without_visible_reviews(client, product_catalog):
+    product_id = product_catalog[0][1].id
+
+    response = client.get(f"/api/v1/products/{product_id}")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["average_rating"] == 0
+    assert response.json()["review_count"] == 0
+
+
+def test_public_product_search_can_be_scoped_to_shop(client, product_catalog):
+    products, shop, _ = product_catalog
+
+    response = client.get("/api/v1/products", params={"shop_id": str(shop.id)})
+
+    assert response.status_code == 200, response.text
+    assert len(response.json()["items"]) == len(products)
+    assert all(item["shop_id"] == str(shop.id) for item in response.json()["items"])
+
+
+def test_public_review_summary_is_paginated_and_hides_reviewer_identity(client, sales_and_reviews):
+    product_id = sales_and_reviews[0].id
+
+    response = client.get(
+        f"/api/v1/reviews/product/{product_id}/summary",
+        params={"page": 1, "page_size": 1},
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["average_rating"] == 4
+    assert data["review_count"] == 2
+    assert data["total"] == 2 and data["total_pages"] == 2
+    assert len(data["items"]) == 1
+    assert set(data["items"][0]) == {"rating", "comment", "created_at"}
+
+
+def test_public_review_summary_hides_reviews_for_non_public_product(
+    client, db, sales_and_reviews, product_catalog,
+):
+    product = sales_and_reviews[0]
+    _, shop, _ = product_catalog
+    shop.is_on_vacation = True
+    db.commit()
+
+    response = client.get(f"/api/v1/reviews/product/{product.id}/summary")
+
+    assert response.status_code == 404
+
+
+def test_public_review_summary_returns_no_reviews_as_zero(client, product_catalog):
+    product_id = product_catalog[0][0].id
+
+    response = client.get(f"/api/v1/reviews/product/{product_id}/summary")
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["average_rating"] == 0
+    assert data["review_count"] == 0 and data["items"] == []

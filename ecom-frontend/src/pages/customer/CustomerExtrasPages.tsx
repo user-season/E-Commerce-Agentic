@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { useShop } from "../../app/providers/ShopProvider";
 import { useMarketplace } from "../../app/providers/MarketplaceProvider";
 import { useAuth } from "../../app/providers/AuthProvider";
-import { vnd } from "../../data/store";
+import { vnd, type Product } from "../../data/store";
 import { ProductCard } from "../../components/product/ProductCard";
 import {
   PageHeading,
@@ -18,9 +18,38 @@ import { MessageHistoryButton } from "../../features/marketplace/components/Mess
 export function WishlistPage() {
   const m = useMarketplace();
   const s = useShop();
-  const loved = m.publicProducts.filter((p) =>
-    s.wishlist.some((id) => String(id) === String(p.id)),
-  );
+  const [loadedProducts, setLoadedProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const savedIds = s.wishlist.map(String);
+  const missingIds = savedIds.filter((id) => !m.publicProducts.some((product) => String(product.id) === id && !product.summaryOnly));
+
+  useEffect(() => {
+    let active = true;
+    if (!missingIds.length) {
+      setLoadedProducts([]);
+      setLoading(false);
+      setError(null);
+      return () => { active = false; };
+    }
+    setLoading(true);
+    setError(null);
+    m.ensureProducts(missingIds).then((products) => {
+      if (active) setLoadedProducts(products);
+    }).catch(() => {
+      if (active) setError("Không thể tải sản phẩm yêu thích. Vui lòng thử lại.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [m.ensureProducts, JSON.stringify(missingIds), retry]);
+
+  const allProducts = [...m.publicProducts, ...loadedProducts];
+  const loved = savedIds.flatMap((id) => {
+    const product = allProducts.find((item) => String(item.id) === id && !item.summaryOnly);
+    return product ? [product] : [];
+  });
 
   return (
     <>
@@ -28,7 +57,14 @@ export function WishlistPage() {
         title="Sản phẩm yêu thích"
         description="Danh sách sản phẩm bạn đã lưu để xem lại sau."
       />
-      {loved.length ? (
+      {loading ? (
+        <p role="status">Đang tải sản phẩm yêu thích...</p>
+      ) : error ? (
+        <div role="alert">
+          <p>{error}</p>
+          <button type="button" onClick={() => setRetry((value) => value + 1)}>Thử lại</button>
+        </div>
+      ) : loved.length ? (
         <div className="product-grid workspace-product-grid">
           {loved.map((p) => (
             <ProductCard product={p} key={p.id} />

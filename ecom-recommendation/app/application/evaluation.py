@@ -116,7 +116,7 @@ def _mean(values: list[float]) -> float:
 
 
 def _parse_time(value: str | datetime) -> datetime:
-    parsed = value if isinstance(value, datetime) else datetime.fromisoformat(value.replace("Z", "+00:00"))
+    parsed = value if isinstance(value, datetime) else datetime.fromisoformat(value)
     if parsed.tzinfo is None:
         raise ValueError("Evaluation timestamps must include a timezone")
     return parsed.astimezone(UTC)

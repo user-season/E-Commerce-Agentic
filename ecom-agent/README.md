@@ -687,3 +687,8 @@ Các điểm này không cản chuẩn bị dữ liệu/bộ kiểm thử nhưng
 - [LangGraph — Workflows and agents](https://docs.langchain.com/oss/python/langgraph/workflows-agents)
 - [LangGraph — Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)
 - [Anthropic Python SDK — Tool use](https://github.com/anthropics/anthropic-sdk-python/blob/main/tools.md)
+
+
+
+
+- khi hỏi về những sản phẩm điện thoại của hãng samsung hay hãng nào đó thì chưa thể xử lý được

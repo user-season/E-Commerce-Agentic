@@ -29,6 +29,8 @@ const SELLER_STATUS_LABELS: Record<string, string> = {
 export function SellerOrdersPage() {
   const [shops, setShops] = useState<ShopRead[]>([]);
   const [orders, setOrders] = useState<ShopOrderRead[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,37 +41,44 @@ export function SellerOrdersPage() {
 
   useEffect(() => {
     let cancelled = false;
+    sellerService.getMyShops().then((data) => {
+      if (!cancelled) {
+        setShops(data);
+        if (!data.length) setLoading(false);
+      }
+    }).catch((cause: unknown) => {
+      if (!cancelled) {
+        setError(cause instanceof ApiError ? cause.message : "Không thể tải gian hàng.");
+        setLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!activeShop) return;
+    let cancelled = false;
     setLoading(true);
     setError(null);
-    sellerService
-      .getMyShops()
-      .then(async (data) => {
-        if (cancelled) return;
-        setShops(data);
-        if (!data.length) {
-          setOrders([]);
+    sellerService.getShopOrders(activeShop.id, page).then((result) => {
+      if (!cancelled) {
+        if (result.total_pages > 0 && page > result.total_pages) {
+          setPage(result.total_pages);
           return;
         }
-        const result = await sellerService.getShopOrders(data[0].id);
-        if (!cancelled) setOrders(result);
-      })
-      .catch((cause: unknown) => {
-        if (!cancelled) {
-          setError(
-            cause instanceof ApiError
-              ? cause.message
-              : "Không thể tải đơn hàng gian hàng.",
-          );
-          setOrders([]);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshKey]);
+        setOrders(result.items);
+        setTotalPages(result.total_pages);
+      }
+    }).catch((cause: unknown) => {
+      if (!cancelled) {
+        setError(cause instanceof ApiError ? cause.message : "Không thể tải đơn hàng gian hàng.");
+        setOrders([]);
+      }
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [activeShop?.id, page, refreshKey]);
 
   const updateOrder = async (partId: string, action: "advance" | "cancel") => {
     setWorkingId(partId);
@@ -217,6 +226,11 @@ export function SellerOrdersPage() {
               </div>
             </article>
           ))}
+          {totalPages > 1 && <nav aria-label="Phân trang đơn hàng gian hàng" className="workspace-row">
+            <button type="button" disabled={page <= 1 || loading} onClick={() => setPage(page - 1)}>Trước</button>
+            <span>{page}/{totalPages}</span>
+            <button type="button" disabled={page >= totalPages || loading} onClick={() => setPage(page + 1)}>Tiếp</button>
+          </nav>}
         </div>
       )}
     </>
@@ -227,6 +241,9 @@ export function SellerReturnsPage() {
   const m = useMarketplace();
   const [shops, setShops] = useState<ShopRead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [productsLoading, setProductsLoading] = useState(false);
+  const [productsError, setProductsError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     sellerService
@@ -236,11 +253,30 @@ export function SellerReturnsPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const productIds = [...new Set(m.returns.map((ticket) => ticket.productId))];
+  const missingIds = productIds.filter((id) => !m.products.some((product) => String(product.id) === String(id) && !product.summaryOnly));
+  useEffect(() => {
+    let active = true;
+    if (!missingIds.length) {
+      setProductsLoading(false);
+      setProductsError(null);
+      return () => { active = false; };
+    }
+    setProductsLoading(true);
+    setProductsError(null);
+    m.ensureProducts(missingIds).catch(() => {
+      if (active) setProductsError("Không thể tải thông tin sản phẩm đổi trả. Vui lòng thử lại.");
+    }).finally(() => {
+      if (active) setProductsLoading(false);
+    });
+    return () => { active = false; };
+  }, [m.ensureProducts, JSON.stringify(missingIds), retry]);
+
   const activeShop = shops[0];
   const returns = activeShop
     ? m.returns.filter((r) =>
         m.products.some(
-          (p) => p.id === r.productId && p.sellerId === activeShop.id,
+          (p) => String(p.id) === String(r.productId) && p.sellerId === activeShop.id,
         ),
       )
     : [];
@@ -260,6 +296,10 @@ export function SellerReturnsPage() {
         <div className="workspace-card">
           <p>Bạn chưa có gian hàng nào để quản lý đổi trả.</p>
         </div>
+      ) : productsLoading ? (
+        <div className="workspace-card"><p role="status">Đang tải thông tin sản phẩm đổi trả...</p></div>
+      ) : productsError ? (
+        <div className="workspace-card" role="alert"><p>{productsError}</p><button type="button" onClick={() => setRetry((value) => value + 1)}>Thử lại</button></div>
       ) : returns.length === 0 ? (
         <div className="workspace-card">
           <p>Chưa có yêu cầu đổi trả nào từ khách hàng.</p>
@@ -475,6 +515,9 @@ export function SellerReviewsPage() {
   const m = useMarketplace();
   const [shops, setShops] = useState<ShopRead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [productsLoading, setProductsLoading] = useState(false);
+  const [productsError, setProductsError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
   const [replies, setReplies] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -485,11 +528,38 @@ export function SellerReviewsPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const productIds = [...new Set(m.reviews.map((review) => review.productId))];
+  const missingIds = productIds.filter((id) =>
+    !m.products.some(
+      (product) => String(product.id) === String(id) && !product.summaryOnly,
+    ),
+  );
+  useEffect(() => {
+    let active = true;
+    if (!missingIds.length) {
+      setProductsLoading(false);
+      setProductsError(null);
+      return () => { active = false; };
+    }
+    setProductsLoading(true);
+    setProductsError(null);
+    m.ensureProducts(missingIds).catch(() => {
+      if (active) {
+        setProductsError(
+          "Không thể tải thông tin sản phẩm đánh giá. Vui lòng thử lại.",
+        );
+      }
+    }).finally(() => {
+      if (active) setProductsLoading(false);
+    });
+    return () => { active = false; };
+  }, [m.ensureProducts, JSON.stringify(missingIds), retry]);
+
   const activeShop = shops[0];
   const ownReviews = activeShop
     ? m.reviews.filter((r) =>
         m.products.some(
-          (p) => p.id === r.productId && p.sellerId === activeShop.id,
+          (p) => String(p.id) === String(r.productId) && p.sellerId === activeShop.id,
         ),
       )
     : [];
@@ -509,6 +579,10 @@ export function SellerReviewsPage() {
         <div className="workspace-card">
           <p>Bạn chưa có gian hàng nào.</p>
         </div>
+      ) : productsLoading ? (
+        <div className="workspace-card"><p role="status">Đang tải thông tin sản phẩm đánh giá...</p></div>
+      ) : productsError ? (
+        <div className="workspace-card" role="alert"><p>{productsError}</p><button type="button" onClick={() => setRetry((value) => value + 1)}>Thử lại</button></div>
       ) : ownReviews.length === 0 ? (
         <div className="workspace-card">
           <p>Chưa có đánh giá nào cho sản phẩm thuộc gian hàng của bạn.</p>
@@ -519,7 +593,7 @@ export function SellerReviewsPage() {
             <div className="workspace-card" key={r.id}>
               <div className="workspace-row">
                 <b>
-                  {m.products.find((p) => p.id === r.productId)?.name ||
+                  {m.products.find((p) => String(p.id) === String(r.productId))?.name ||
                     "Sản phẩm"}
                 </b>
                 <Pill status={r.status} />

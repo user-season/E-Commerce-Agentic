@@ -81,6 +81,7 @@ export interface ListProductsParams {
   max_price?: number;
   min_rating?: number;
   min_sold?: number;
+  shop_id?: string;
 }
 
 // ─── Service functions ───────────────────────────────────────────────────────

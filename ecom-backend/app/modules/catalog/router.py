@@ -61,6 +61,7 @@ def list_products(
     brand: str | None = Query(default=None, min_length=1, max_length=100),
     attributes: str | None = Query(default=None, max_length=2048),
     in_stock: bool | None = None,
+    shop_id: UUID | None = None,
 ):
     if min_price is not None and max_price is not None and min_price > max_price:
         raise HTTPException(status_code=422, detail="min_price must be less than or equal to max_price")
@@ -80,7 +81,7 @@ def list_products(
         raise HTTPException(status_code=422, detail="attributes must contain bounded string keys and values")
     return repository.public_products(
         db, category_id, search, page, page_size, sort, min_price, max_price,
-        min_rating, min_sold, brand, variant_attributes, in_stock,
+        min_rating, min_sold, brand, variant_attributes, in_stock, shop_id,
     )
 
 @router.get("/products/{product_id}", response_model=schemas.PublicProductDetail)
@@ -100,6 +101,7 @@ def detail(product_id: UUID, db: DB):
     selected_variant = next((variant for variant in variants if variant.available_quantity > 0), variants[0])
     images = db.scalars(select(ProductImage).where(ProductImage.product_id == product.id)
                         .order_by(ProductImage.sort_order, ProductImage.id)).all()
+    average_rating, review_count, sold_count = repository.public_product_stats(db, product.id)
     return schemas.PublicProductDetail(
         id=product.id, shop_id=shop.id, shop_name=shop.name,
         name=product.name, slug=product.slug, category_id=product.category_id,
@@ -107,6 +109,9 @@ def detail(product_id: UUID, db: DB):
         thumbnail_url=images[0].url if images else None,
         selected_variant=selected_variant, description=product.description,
         variants=variants, images=images,
+        average_rating=average_rating,
+        review_count=review_count,
+        sold_count=sold_count,
         created_at=product.created_at.isoformat() if product.created_at else None,
     )
 

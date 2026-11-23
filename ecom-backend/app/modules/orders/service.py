@@ -5,7 +5,7 @@ import json
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import ensure_shop_access
@@ -15,10 +15,12 @@ from app.modules.carts.models import Cart, CartItem
 from app.modules.catalog.models import Product, ProductVariant, Category
 from app.modules.inventory.models import Inventory, InventoryMovement
 from app.modules.orders.models import Order, OrderItem, ShopOrder, OrderStatusHistory
-from app.modules.orders.repository import shop_orders, order_lines
+from app.modules.orders.repository import (
+    order_lines, order_lines_for_shop_orders, shop_orders, shop_orders_for_orders,
+)
 from app.modules.orders.schemas import (
-    OrderRead, OrderSummary, OrderItemSummary, OrderDetail,
-    ShopOrderRead, ShopOrderDetail, OrderItemRead,
+    OrderPage, OrderRead, OrderSummary, OrderItemSummary, OrderDetail,
+    SellerOrderPage, SellerShopOrderRead, ShopOrderRead, ShopOrderDetail, OrderItemRead,
 )
 from app.modules.payments.models import Payment
 from app.modules.sellers.seller_models import Shop
@@ -206,26 +208,40 @@ def checkout(db: Session, user: User, address_id: UUID, payment_method: str,
     return order
 
 
-def list_customer_orders(db: Session, user: User):
+def list_customer_orders(db: Session, user: User, *, page: int = 1, page_size: int = 20) -> OrderPage:
+    base_query = select(Order).where(Order.user_id == user.id)
+    total = db.scalar(select(func.count()).select_from(base_query.subquery())) or 0
     orders = db.scalars(
-        select(Order).where(Order.user_id == user.id).order_by(Order.created_at.desc())
+        base_query.order_by(Order.created_at.desc(), Order.id)
+        .offset((page - 1) * page_size).limit(page_size)
     ).all()
+    order_ids = [order.id for order in orders]
+    parts = shop_orders_for_orders(db, order_ids)
+    part_ids = [part.id for part in parts]
+    lines_by_part: dict[UUID, list[OrderItem]] = defaultdict(list)
+    for line in order_lines_for_shop_orders(db, part_ids):
+        lines_by_part[line.shop_order_id].append(line)
+    shops = {shop.id: shop for shop in db.scalars(
+        select(Shop).where(Shop.id.in_({part.shop_id for part in parts}))
+    ).all()} if parts else {}
+    parts_by_order: dict[UUID, list[ShopOrder]] = defaultdict(list)
+    for part in parts:
+        parts_by_order[part.order_id].append(part)
+
     summaries = []
     for order in orders:
-        items = []
-        for part in shop_orders(db, order.id):
-            shop = db.get(Shop, part.shop_id)
-            items.extend(
-                OrderItemSummary(
-                    product_id=line.product_id,
-                    product_name=line.product_name,
-                    sku_snapshot=line.sku_snapshot,
-                    quantity=line.quantity,
-                    shop_id=part.shop_id,
-                    shop_name=shop.name if shop else "Cửa hàng không còn tồn tại",
-                )
-                for line in order_lines(db, part.id)
+        items = [
+            OrderItemSummary(
+                product_id=line.product_id,
+                product_name=line.product_name,
+                sku_snapshot=line.sku_snapshot,
+                quantity=line.quantity,
+                shop_id=part.shop_id,
+                shop_name=shops[part.shop_id].name if part.shop_id in shops else "Cửa hàng không còn tồn tại",
             )
+            for part in parts_by_order[order.id]
+            for line in lines_by_part[part.id]
+        ]
         summaries.append(OrderSummary.model_validate({
             "id": order.id,
             "order_number": order.order_number,
@@ -235,44 +251,57 @@ def list_customer_orders(db: Session, user: User):
             "shipping_policy": order.shipping_policy,
             "items": items,
         }))
-    return summaries
+    return OrderPage(items=summaries, page=page, page_size=page_size, total=total,
+                     total_pages=(total + page_size - 1) // page_size)
 
 
-def list_seller_shop_orders(db: Session, shop_id: UUID):
+def list_seller_shop_orders(db: Session, shop_id: UUID, *, page: int = 1, page_size: int = 20) -> SellerOrderPage:
+    base_query = select(ShopOrder).where(ShopOrder.shop_id == shop_id)
+    total = db.scalar(select(func.count()).select_from(base_query.subquery())) or 0
     parts = db.scalars(
-        select(ShopOrder)
-        .where(ShopOrder.shop_id == shop_id)
-        .order_by(ShopOrder.created_at.desc())
+        base_query.order_by(ShopOrder.created_at.desc(), ShopOrder.id)
+        .offset((page - 1) * page_size).limit(page_size)
     ).all()
-    results = []
-    for part in parts:
-        order = db.get(Order, part.order_id)
-        customer = db.get(User, order.user_id) if order else None
-        results.append({
-            "id": part.id,
-            "order_id": part.order_id,
-            "shop_id": part.shop_id,
-            "status": part.status,
-            "subtotal_amount": part.subtotal_amount,
-            "order_number": order.order_number if order else str(part.order_id),
-            "customer_name": customer.full_name if customer else "Khách hàng",
-            "customer_email": customer.email if customer else "",
-            "shipping_address": order.shipping_address_snapshot if order else {},
-            "items": [
-                OrderItemRead(
-                    id=line.id,
-                    product_id=line.product_id,
-                    product_name=line.product_name,
-                    sku_snapshot=line.sku_snapshot,
-                    attributes_snapshot=line.attributes_snapshot,
-                    unit_price=line.unit_price,
-                    quantity=line.quantity,
-                    total_amount=line.total_amount,
-                )
-                for line in order_lines(db, part.id)
-            ],
-        })
-    return results
+    order_ids = {part.order_id for part in parts}
+    orders = {order.id: order for order in db.scalars(
+        select(Order).where(Order.id.in_(order_ids))
+    ).all()} if order_ids else {}
+    user_ids = {order.user_id for order in orders.values()}
+    customers = {customer.id: customer for customer in db.scalars(
+        select(User).where(User.id.in_(user_ids))
+    ).all()} if user_ids else {}
+    lines_by_part: dict[UUID, list[OrderItem]] = defaultdict(list)
+    for line in order_lines_for_shop_orders(db, [part.id for part in parts]):
+        lines_by_part[line.shop_order_id].append(line)
+    results = [SellerShopOrderRead.model_validate({
+        "id": part.id,
+        "order_id": part.order_id,
+        "shop_id": part.shop_id,
+        "status": part.status,
+        "subtotal_amount": part.subtotal_amount,
+        "order_number": orders[part.order_id].order_number if part.order_id in orders else str(part.order_id),
+        "customer_name": customers[orders[part.order_id].user_id].full_name
+            if part.order_id in orders and orders[part.order_id].user_id in customers else "Khách hàng",
+        "customer_email": customers[orders[part.order_id].user_id].email
+            if part.order_id in orders and orders[part.order_id].user_id in customers else "",
+        "shipping_address": orders[part.order_id].shipping_address_snapshot
+            if part.order_id in orders else {},
+        "items": [
+            OrderItemRead(
+                id=line.id,
+                product_id=line.product_id,
+                product_name=line.product_name,
+                sku_snapshot=line.sku_snapshot,
+                attributes_snapshot=line.attributes_snapshot,
+                unit_price=line.unit_price,
+                quantity=line.quantity,
+                total_amount=line.total_amount,
+            )
+            for line in lines_by_part[part.id]
+        ],
+    }) for part in parts]
+    return SellerOrderPage(items=results, page=page, page_size=page_size, total=total,
+                           total_pages=(total + page_size - 1) // page_size)
 
 
 def get_order_detail(db: Session, user: User, order_id: UUID) -> OrderDetail:

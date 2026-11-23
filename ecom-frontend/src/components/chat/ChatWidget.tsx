@@ -6,6 +6,7 @@ import { ApiError } from "../../lib/api/errors";
 import {
   sendMessage,
   type ChatProduct,
+  type ChatShop,
 } from "../../lib/api/services/chatService";
 
 type ChatMessage = {
@@ -13,6 +14,7 @@ type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   products?: ChatProduct[];
+  shops?: ChatShop[];
   appliedFilters?: Record<string, unknown>;
   clarification?: string | null;
   comparison?: Array<Record<string, unknown>>;
@@ -47,8 +49,11 @@ function displayValue(key: string, value: unknown): string {
   if (typeof value === "boolean") {
     return key === "in_stock" ? (value ? "Còn hàng" : "Hết hàng") : value ? "Có" : "Không";
   }
-  if (typeof value === "number" && /price/i.test(key)) {
-    return `${value.toLocaleString("vi-VN")}₫`;
+  if (/price/i.test(key) && (typeof value === "number" || typeof value === "string")) {
+    const price = Number(value);
+    if (value !== "" && Number.isFinite(price)) {
+      return `${price.toLocaleString("vi-VN", { maximumFractionDigits: 0 })}₫`;
+    }
   }
   if (value && typeof value === "object") return JSON.stringify(value);
   return String(value);
@@ -129,6 +134,7 @@ export function ChatWidget() {
           role: "assistant",
           content: response.answer,
           products: response.products,
+          shops: response.shops,
           appliedFilters: response.applied_filters,
           clarification: response.clarification,
           comparison: response.comparison,
@@ -230,8 +236,17 @@ export function ChatWidget() {
                             )}
                             <span>
                               <strong>{product.name}</strong>
-                              <small>{product.min_price.toLocaleString("vi-VN")}₫</small>
+                              <small>{displayValue("min_price", product.min_price)}</small>
                             </span>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                    {message.shops && message.shops.length > 0 && (
+                      <div className="chat-products" aria-label="Cửa hàng được gợi ý">
+                        {message.shops.map((shop) => (
+                          <Link className="chat-product" to={`/shops/${shop.id}`} key={shop.id}>
+                            <span><strong>{shop.name}</strong></span>
                           </Link>
                         ))}
                       </div>

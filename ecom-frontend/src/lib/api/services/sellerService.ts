@@ -73,6 +73,14 @@ export interface ShopOrderRead {
   items: SellerOrderItemRead[];
 }
 
+export interface ShopOrderPage {
+  items: ShopOrderRead[];
+  page: number;
+  page_size: number;
+  total: number;
+  total_pages: number;
+}
+
 export interface ShopOrderStatusRead {
   id: string;
   order_id: string;
@@ -102,8 +110,8 @@ export async function updateShop(shopId: string, payload: Partial<Pick<ShopRead,
 }
 
 /** Lấy danh sách đơn hàng của gian hàng */
-export async function getShopOrders(shopId: string): Promise<ShopOrderRead[]> {
-  return apiGet<ShopOrderRead[]>(`/seller/shops/${shopId}/orders`);
+export async function getShopOrders(shopId: string, page = 1, pageSize = 20): Promise<ShopOrderPage> {
+  return apiGet<ShopOrderPage>(`/seller/shops/${shopId}/orders`, { params: { page, page_size: pageSize } });
 }
 
 /** Chuyển tiếp trạng thái đơn hàng gian hàng (Fulfillment transition) */

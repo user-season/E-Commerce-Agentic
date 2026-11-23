@@ -1,6 +1,5 @@
 """Dependency providers connecting HTTP handlers to application use cases."""
 
-from typing import Annotated
 
 from fastapi import BackgroundTasks
 

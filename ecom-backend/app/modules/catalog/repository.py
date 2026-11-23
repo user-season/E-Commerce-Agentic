@@ -65,14 +65,104 @@ def _public_variant_query(
     return query
 
 
+def public_product_stats(db: Session, product_id: UUID) -> tuple[float, int, int]:
+    average_rating, review_count = db.execute(
+        select(
+            func.coalesce(func.avg(ProductReview.rating), 0),
+            func.count(ProductReview.id),
+        ).where(
+            ProductReview.product_id == product_id,
+            ProductReview.status == "visible",
+        )
+    ).one()
+    sold_count = db.scalar(
+        select(func.coalesce(func.sum(OrderItem.quantity), 0))
+        .join(ShopOrder, ShopOrder.id == OrderItem.shop_order_id)
+        .where(OrderItem.product_id == product_id, ShopOrder.status == "DELIVERED")
+    ) or 0
+    return float(average_rating), int(review_count), int(sold_count)
+
+
+def public_shop_ids(
+    db: Session, *, product_search: str | None = None, category_id: UUID | None = None,
+    brand: str | None = None, min_price: Decimal | None = None,
+    max_price: Decimal | None = None, min_rating: Decimal | None = None,
+    min_sold: int | None = None, in_stock: bool | None = None,
+    attributes: dict[str, str] | None = None,
+) -> list[UUID]:
+    available_quantity = func.coalesce(Inventory.quantity_on_hand - Inventory.quantity_reserved, 0)
+    rating_stats = (
+        select(
+            ProductReview.product_id.label("product_id"),
+            func.avg(ProductReview.rating).label("average_rating"),
+        )
+        .where(ProductReview.status == "visible")
+        .group_by(ProductReview.product_id)
+        .subquery()
+    )
+    sales_stats = (
+        select(
+            OrderItem.product_id.label("product_id"),
+            func.sum(OrderItem.quantity).label("sold_count"),
+        )
+        .join(ShopOrder, ShopOrder.id == OrderItem.shop_order_id)
+        .where(ShopOrder.status == "DELIVERED")
+        .group_by(OrderItem.product_id)
+        .subquery()
+    )
+    query = (
+        select(Shop.id)
+        .join(Product, Product.shop_id == Shop.id)
+        .join(Category, Category.id == Product.category_id)
+        .join(ProductVariant, ProductVariant.product_id == Product.id)
+        .outerjoin(Brand, Brand.id == Product.brand_id)
+        .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
+        .outerjoin(rating_stats, rating_stats.c.product_id == Product.id)
+        .outerjoin(sales_stats, sales_stats.c.product_id == Product.id)
+        .where(
+            Shop.status == "active",
+            Shop.is_on_vacation.is_(False),
+            Product.status == "approved",
+            Category.is_active.is_(True),
+            ProductVariant.is_active.is_(True),
+        )
+    )
+    if product_search:
+        escaped = product_search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.where(Product.name.ilike(f"%{escaped}%", escape="\\"))
+    if category_id is not None:
+        query = query.where(Product.category_id == category_id)
+    if brand is not None:
+        query = query.where(func.lower(func.trim(Brand.name)) == brand.strip().lower())
+    if min_price is not None:
+        query = query.where(ProductVariant.price >= min_price)
+    if max_price is not None:
+        query = query.where(ProductVariant.price <= max_price)
+    for key, value in (attributes or {}).items():
+        query = query.where(
+            func.lower(func.trim(ProductVariant.attributes[key].as_string())) == value.strip().lower()
+        )
+    if in_stock is True:
+        query = query.where(available_quantity > 0)
+    elif in_stock is False:
+        query = query.where(available_quantity <= 0)
+    if min_rating is not None:
+        query = query.where(func.coalesce(rating_stats.c.average_rating, 0) >= min_rating)
+    if min_sold is not None:
+        query = query.where(func.coalesce(sales_stats.c.sold_count, 0) >= min_sold)
+    return list(db.scalars(query.distinct()).all())
+
+
 def public_products(
     db: Session, category_id: UUID | None, search: str | None, page: int, page_size: int,
     sort: str = "newest", min_price: Decimal | None = None, max_price: Decimal | None = None,
     min_rating: Decimal | None = None, min_sold: int | None = None,
     brand: str | None = None, attributes: dict[str, str] | None = None,
-    in_stock: bool | None = None,
+    in_stock: bool | None = None, shop_id: UUID | None = None,
 ):
     conditions = _public_product_conditions(category_id, search)
+    if shop_id is not None:
+        conditions.append(Product.shop_id == shop_id)
     variant_filtering = brand is not None or bool(attributes) or in_stock is not None
     if brand is not None:
         conditions.append(func.lower(func.trim(Brand.name)) == brand.strip().lower())

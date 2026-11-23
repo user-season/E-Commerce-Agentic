@@ -26,8 +26,12 @@ class Models:
         summaries = []
         for artifact in self.repository.list_artifacts():
             try:
-                summaries.append(self._summary(artifact))
-            except (ModelArtifactInvalid, TypeError, AttributeError):
+                if artifact.get("artifact_schema_version") != ARTIFACT_SCHEMA_VERSION:
+                    continue
+                if self._has_neighbor_graph(artifact):
+                    self._validate(artifact, artifact["model_version"])
+                summaries.append(self._summary_metadata(artifact))
+            except (ModelArtifactInvalid, TypeError, ValueError, KeyError, AttributeError):
                 continue
         return sorted(summaries, key=lambda row: str(row["model_version"]))
 
@@ -96,15 +100,15 @@ class Models:
     def _validate(cls, artifact: Document, requested_version: str) -> None:
         try:
             if not isinstance(artifact, dict):
-                raise ValueError
+                raise TypeError
             if artifact.get("artifact_schema_version") != ARTIFACT_SCHEMA_VERSION:
                 raise ValueError
             if artifact.get("model_version") != requested_version:
                 raise ValueError
             UUID(str(artifact["dataset_id"]))
             if not isinstance(artifact.get("computed_at"), str):
-                raise ValueError
-            datetime.fromisoformat(str(artifact["computed_at"]).replace("Z", "+00:00"))
+                raise TypeError
+            datetime.fromisoformat(artifact["computed_at"])
             if not isinstance(artifact.get("order_count"), int) or artifact["order_count"] < 0:
                 raise ValueError
             for key, fields in (
@@ -113,20 +117,20 @@ class Models:
             ):
                 neighbors = artifact.get(key)
                 if not isinstance(neighbors, dict):
-                    raise ValueError
+                    raise TypeError
                 for source, rows in neighbors.items():
                     if not isinstance(source, str) or not isinstance(rows, list):
-                        raise ValueError
+                        raise TypeError
                     for row in rows:
                         if not isinstance(row, dict) or not isinstance(row.get("product_id"), str):
-                            raise ValueError
+                            raise TypeError
                         UUID(row["product_id"])
                         if row["product_id"] == source:
                             raise ValueError
                         for field in fields:
                             value = row.get(field)
                             if not isinstance(value, (int, float)) or not math.isfinite(value):
-                                raise ValueError
+                                raise TypeError
                         if key == "co_purchase_neighbors":
                             if row["pair_count"] < 1 or not 0 <= row["confidence"] <= 1:
                                 raise ValueError
@@ -136,9 +140,39 @@ class Models:
             raise ModelArtifactInvalid(requested_version) from None
 
     @staticmethod
+    def _has_neighbor_graph(artifact: Document) -> bool:
+        return "co_purchase_neighbors" in artifact or "content_neighbors" in artifact
+
+    @staticmethod
+    def _summary_metadata(artifact: Document) -> Document:
+        version = artifact.get("model_version")
+        dataset_id = artifact.get("dataset_id")
+        computed_at = artifact.get("computed_at")
+        if (
+            not isinstance(version, str)
+            or not isinstance(dataset_id, str)
+            or not isinstance(computed_at, str)
+        ):
+            raise ModelArtifactInvalid(str(version))
+        try:
+            UUID(dataset_id)
+            datetime.fromisoformat(computed_at)
+        except ValueError:
+            raise ModelArtifactInvalid(version) from None
+        return {
+            "model_version": version,
+            "dataset_id": dataset_id,
+            "computed_at": computed_at,
+            "artifact_schema_version": artifact["artifact_schema_version"],
+            "evaluation_status": artifact.get("evaluation_status", "not_evaluated"),
+        }
+
+    @staticmethod
     def _summary(artifact: Document) -> Document:
         version = artifact.get("model_version")
-        Models._validate(artifact, str(version))
+        if not isinstance(version, str):
+            raise ModelArtifactInvalid(str(version))
+        Models._validate(artifact, version)
         return {
             "model_version": version,
             "dataset_id": artifact["dataset_id"],

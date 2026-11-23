@@ -23,6 +23,14 @@ def count_delivered_rows(db: Session, cutoff: datetime) -> int:
     ) or 0
 
 
+def count_catalog_rows(db: Session) -> int:
+    return db.scalar(
+        select(func.count(Product.id))
+        .join(Category, Category.id == Product.category_id)
+        .join(Shop, Shop.id == Product.shop_id)
+    ) or 0
+
+
 def purchase_rows_page(
     db: Session,
     *,

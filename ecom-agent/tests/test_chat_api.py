@@ -64,7 +64,7 @@ def test_chat_endpoint_passes_authenticated_request_to_service():
     assert response.status_code == 200
     assert response.json() == {
         "conversation_id": str(conversation_id), "answer": "Xin chào!", "products": [],
-        "applied_filters": {}, "clarification": None, "comparison": [],
+        "applied_filters": {}, "clarification": None, "comparison": [], "shops": [],
     }
     service.send.assert_awaited_once_with(user_id, "Xin chào", conversation_id)
 

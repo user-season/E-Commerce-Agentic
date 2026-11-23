@@ -33,6 +33,22 @@ class LocalObjectStore:
         except FileNotFoundError:
             return None
 
+    def put_bytes(self, object_key: str, payload: bytes, content_type: str) -> None:
+        target = self._root / object_key
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_name(f".{target.name}.tmp")
+        try:
+            temporary.write_bytes(payload)
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    def get_bytes(self, object_key: str) -> bytes | None:
+        try:
+            return (self._root / object_key).read_bytes()
+        except FileNotFoundError:
+            return None
+
     def delete(self, object_key: str) -> None:
         (self._root / object_key).unlink(missing_ok=True)
 
@@ -71,6 +87,19 @@ class MinioObjectStore:
         )
 
     def get_json(self, object_key: str) -> dict[str, Any] | None:
+        payload = self.get_bytes(object_key)
+        return json.loads(payload) if payload is not None else None
+
+    def put_bytes(self, object_key: str, payload: bytes, content_type: str) -> None:
+        self._client.put_object(
+            self._bucket,
+            object_key,
+            io.BytesIO(payload),
+            len(payload),
+            content_type=content_type,
+        )
+
+    def get_bytes(self, object_key: str) -> bytes | None:
         try:
             response = self._client.get_object(self._bucket, object_key)
         except Exception as exc:
@@ -80,7 +109,7 @@ class MinioObjectStore:
                 return None
             raise
         try:
-            return json.loads(response.read())
+            return response.read()
         finally:
             response.close()
             response.release_conn()

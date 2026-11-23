@@ -1,7 +1,11 @@
 from uuid import uuid4
 
+from app.application.models import Models
 from app.infrastructure.metadata_db import MetadataDatabase
-from app.infrastructure.metadata_stores import DatasetMetadataStore, TrainingMetadataStore
+from app.infrastructure.metadata_stores import (
+    DatasetMetadataStore,
+    TrainingMetadataStore,
+)
 
 
 class MemoryObjectStore:
@@ -39,6 +43,40 @@ def test_dataset_metadata_store_keeps_snapshot_in_object_storage():
     object_key = f"datasets/{dataset_id}/snapshot.json"
     assert objects.objects[object_key] == document
     assert store.get(dataset_id) == document
+
+
+def test_training_metadata_store_lists_model_metadata_without_loading_artifact_objects():
+    database = MetadataDatabase("sqlite+pysqlite:///:memory:")
+    objects = MemoryObjectStore()
+    store = TrainingMetadataStore(database, objects)
+    dataset_id = uuid4()
+    model_version = "rec-test"
+    artifact = {
+        "artifact_schema_version": 1,
+        "model_version": model_version,
+        "dataset_id": str(dataset_id),
+        "computed_at": "2026-11-21T00:00:00Z",
+        "order_count": 1,
+        "co_purchase_neighbors": {},
+        "content_neighbors": {},
+    }
+    store.save_artifact(model_version, artifact)
+    objects.objects.clear()
+
+    assert store.list_artifacts() == [{
+        "model_version": model_version,
+        "dataset_id": str(dataset_id),
+        "computed_at": "2026-11-21T00:00:00Z",
+        "artifact_schema_version": 1,
+        "evaluation_status": "not_evaluated",
+    }]
+    assert Models(store).list() == [{
+        "model_version": model_version,
+        "dataset_id": str(dataset_id),
+        "computed_at": "2026-11-21T00:00:00Z",
+        "artifact_schema_version": 1,
+        "evaluation_status": "not_evaluated",
+    }]
 
 
 def test_training_metadata_store_tracks_jobs_models_and_active_deployment():

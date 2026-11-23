@@ -70,3 +70,71 @@ def test_shop_search_finds_results_beyond_legacy_first_page(client, db, shops):
     result = client.get('/api/v1/shops/search', params={'search': 'NAOH Tech', 'page_size': 2}).json()
     assert result['total'] == 1
     assert result['items'][0]['name'] == 'NAOH Tech'
+
+
+def test_shop_search_filters_by_public_product_brand_and_keeps_shops_unique(client, db, shops):
+    from app.modules.catalog.models import Brand, Category, Product, ProductVariant
+
+    category = Category(name="Shop search category", slug="shop-search-category")
+    brand = Brand(name="Samsung", slug="samsung")
+    db.add_all([category, brand])
+    db.flush()
+    product = Product(
+        shop_id=shops[0].id, category_id=category.id, brand_id=brand.id,
+        name="Samsung phone", slug="samsung-phone", status="approved",
+    )
+    db.add(product)
+    db.flush()
+    db.add_all([
+        ProductVariant(product_id=product.id, sku="SAMSUNG-1", price=100, is_active=True),
+        ProductVariant(product_id=product.id, sku="SAMSUNG-2", price=200, is_active=True),
+    ])
+    db.commit()
+
+    response = client.get("/api/v1/shops/search", params={"brand": "Samsung"})
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["total"] == 1
+    assert [shop["id"] for shop in data["items"]] == [str(shops[0].id)]
+
+
+def test_shop_search_without_product_filters_preserves_name_only_results(client, shops):
+    response = client.get("/api/v1/shops/search", params={"search": "NAOH"})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["total"] == 3
+    assert {item["name"] for item in response.json()["items"]} == {
+        "NAOH Tech", "naoh Fashion", "The Naoh Store",
+    }
+
+
+def test_shop_search_filters_by_variant_attributes(client, db, shops):
+    from app.modules.catalog.models import Category, Product, ProductVariant
+
+    category = Category(name="Shop attribute category", slug="shop-attribute-category")
+    db.add(category)
+    db.flush()
+    product = Product(
+        shop_id=shops[0].id, category_id=category.id,
+        name="Black phone", slug="black-phone", status="approved",
+    )
+    db.add(product)
+    db.flush()
+    db.add(ProductVariant(
+        product_id=product.id, sku="BLACK-PHONE", price=100,
+        attributes={"color": "black"}, is_active=True,
+    ))
+    db.commit()
+
+    response = client.get("/api/v1/shops/search", params={"attributes": '{"color":"black"}'})
+
+    assert response.status_code == 200, response.text
+    assert [item["id"] for item in response.json()["items"]] == [str(shops[0].id)]
+
+
+@pytest.mark.parametrize("attributes", ["not-json", "[]", '{"color":1}', '{" ":"black"}'])
+def test_shop_search_rejects_invalid_variant_attributes(client, attributes):
+    response = client.get("/api/v1/shops/search", params={"attributes": attributes})
+
+    assert response.status_code == 422

@@ -1,11 +1,11 @@
 -- =============================================================================
--- SYNTHETIC RECOMMENDER MLOPS DATASET SEED (PostgreSQL)
+-- SYNTHETIC RECOMMENDER Recommendation DATASET SEED (PostgreSQL)
 -- Implements specification: recommender-data-spec-59eca331.html
 --
 -- Objective:
 --   Provide rule-based synthetic user cohorts and chronologically structured
 --   interaction history (Wishlist = 0.5, Delivered Purchase = 1.0) so that:
---     1. The MLOps pipeline extraction query (_PRODUCTS_SQL & _INTERACTIONS_SQL)
+--     1. The Recommendation pipeline extraction query (_PRODUCTS_SQL & _INTERACTIONS_SQL)
 --        extracts a rich, consistent, and noise-controlled training snapshot.
 --     2. Temporal warm-user evaluation (80/20 train-holdout split) evaluates
 --        warm users with novel items in their preference category, achieving
@@ -74,7 +74,7 @@ SELECT ('00000004-0000-0000-0008-' || lpad(u::text, 12, '0'))::uuid,
        (ARRAY['TP. Hồ Chí Minh', 'Hà Nội', 'Đà Nẵng', 'Cần Thơ', 'Bình Dương'])[((u - 1) % 5) + 1],
        'Quận ' || (((u - 1) % 9) + 1)::text,
        'Phường ' || (((u - 1) % 15) + 1)::text,
-       'Khu thực nghiệm MLOps số ' || (u * 5)::text,
+       'Khu thực nghiệm Recommendation số ' || (u * 5)::text,
        TRUE,
        NOW() - INTERVAL '95 days',
        NOW() - INTERVAL '95 days'
@@ -296,7 +296,7 @@ SELECT ('00000004-0000-0000-0020-' || lpad(event_id::text, 12, '0'))::uuid,
          'province', 'TP. Hồ Chí Minh',
          'district', 'Quận 1',
          'ward', 'Phường Bến Nghé',
-         'address_line', 'Khu vực thử nghiệm MLOps'
+         'address_line', 'Khu vực thử nghiệm Recommendation'
        ),
        ('00000004-0000-0000-0099-' || lpad(event_id::text, 12, '0'))::uuid,
        md5('ml_hash_' || event_id::text),

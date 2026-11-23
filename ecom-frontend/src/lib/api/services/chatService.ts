@@ -1,5 +1,13 @@
 import { apiPost } from "../client";
 
+export interface ChatShop {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  status: string;
+}
+
 export interface ChatProduct {
   id: string;
   name: string;
@@ -17,6 +25,7 @@ export interface ChatResponse {
   conversation_id: string;
   answer: string;
   products: ChatProduct[];
+  shops: ChatShop[];
   applied_filters?: Record<string, unknown>;
   clarification?: string | null;
   comparison?: Array<Record<string, unknown>>;

@@ -7,14 +7,21 @@ import type { OrderDetail, OrderSummary } from "../lib/api/services/ordersServic
 
 export interface UseOrdersState {
   orders: OrderSummary[];
+  page: number;
+  pageSize: number;
+  totalPages: number;
   loading: boolean;
   error: string | null;
+  setPage: (page: number) => void;
   refetch: () => void;
 }
 
 /** Hook lấy danh sách đơn hàng của user. */
 export function useOrders(isAuthenticated: boolean): UseOrdersState {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const pageSize = 20;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -25,10 +32,14 @@ export function useOrders(isAuthenticated: boolean): UseOrdersState {
     if (!isAuthenticated) return;
     let cancelled = false;
     setLoading(true);
+    setError(null);
     ordersService
-      .listOrders()
-      .then((data: OrderSummary[]) => {
-        if (!cancelled) setOrders(data);
+      .listOrders(page, pageSize)
+      .then((result) => {
+        if (!cancelled) {
+          setOrders(result.items);
+          setTotalPages(result.total_pages);
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled)
@@ -40,9 +51,9 @@ export function useOrders(isAuthenticated: boolean): UseOrdersState {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, tick]);
+  }, [isAuthenticated, page, pageSize, tick]);
 
-  return { orders, loading, error, refetch };
+  return { orders, page, pageSize, totalPages, loading, error, setPage, refetch };
 }
 
 export interface UseOrderDetailState {

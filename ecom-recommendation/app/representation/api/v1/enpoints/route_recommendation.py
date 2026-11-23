@@ -7,7 +7,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.application.models import Models
 from app.domain.errors import ActiveModelUnavailable
 from app.representation.api.dependencies import get_models
-from app.representation.api.v1.schemas import RecommendationRequest, RecommendationResponse
+from app.representation.api.v1.schemas import (
+    RecommendationRequest,
+    RecommendationResponse,
+)
 from app.representation.api.v1.security import require_api_key
 
 router = APIRouter(tags=["recommendations"], dependencies=[Depends(require_api_key)])

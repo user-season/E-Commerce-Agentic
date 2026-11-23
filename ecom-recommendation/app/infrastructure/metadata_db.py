@@ -16,7 +16,7 @@ class Base(DeclarativeBase):
 
 
 class DatasetRecord(Base):
-    __tablename__ = "mlops_datasets"
+    __tablename__ = "recommendation_datasets"
 
     dataset_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     object_key: Mapped[str] = mapped_column(String(512), unique=True)
@@ -26,7 +26,7 @@ class DatasetRecord(Base):
 
 
 class TrainingJobRecord(Base):
-    __tablename__ = "mlops_training_jobs"
+    __tablename__ = "recommendation_training_jobs"
 
     job_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     dataset_id: Mapped[str] = mapped_column(String(36), index=True)
@@ -36,7 +36,7 @@ class TrainingJobRecord(Base):
 
 
 class ModelRecord(Base):
-    __tablename__ = "mlops_models"
+    __tablename__ = "recommendation_models"
 
     model_version: Mapped[str] = mapped_column(String(100), primary_key=True)
     dataset_id: Mapped[str] = mapped_column(String(36), index=True)
@@ -46,7 +46,7 @@ class ModelRecord(Base):
 
 
 class DeploymentRecord(Base):
-    __tablename__ = "mlops_deployments"
+    __tablename__ = "recommendation_deployments"
 
     environment: Mapped[str] = mapped_column(String(32), primary_key=True)
     document: Mapped[dict[str, Any]] = mapped_column(JSON)

@@ -40,10 +40,6 @@ export function CategoriesSection() {
               <img src={cat.image} alt={cat.name} loading="lazy" />
             </div>
             <h3>{cat.name}</h3>
-            <span>
-              {m.publicProducts.filter((p) => p.category === cat.name).length}{" "}
-              sản phẩm
-            </span>
             <div className="cat-arrow">
               <ArrowRight size={16} />
             </div>

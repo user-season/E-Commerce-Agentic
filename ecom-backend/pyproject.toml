@@ -17,6 +17,7 @@ dependencies = [
   "httpx>=0.27,<1",
   "python-multipart>=0.0.20,<1",
   "psycopg2>=2.9.13",
+  "pyarrow>=19,<25",
 ]
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "httpx>=0.27,<1", "ruff>=0.13,<1"]

@@ -62,6 +62,14 @@ class OrderSummary(OrderRead):
     items: list[OrderItemSummary] = Field(default_factory=list)
 
 
+class OrderPage(BaseModel):
+    items: list[OrderSummary]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
+
+
 class ShopOrderRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
@@ -77,6 +85,14 @@ class SellerShopOrderRead(ShopOrderRead):
     customer_email: str
     shipping_address: dict
     items: list["OrderItemRead"] = Field(default_factory=list)
+
+
+class SellerOrderPage(BaseModel):
+    items: list[SellerShopOrderRead]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
 
 
 class OrderItemRead(BaseModel):

@@ -6,7 +6,7 @@ import httpx
 
 from app.modules.access.models import Role, UserRole
 
-from .test_mlops_integration import install_recommendation_transport, make_catalog_order
+from .test_recommendation_integration import install_recommendation_transport, make_catalog_order
 
 
 def register(client, email):
@@ -30,7 +30,7 @@ def grant_admin(db, user_id):
 
 
 def test_admin_model_registry_and_activation_proxy(client, db, monkeypatch):
-    admin_id, admin = register(client, "mlops-admin@example.com")
+    admin_id, admin = register(client, "recommendation-admin@example.com")
     grant_admin(db, admin_id)
     model = {
         "model_version": "rec-v1",
@@ -68,8 +68,8 @@ def test_admin_model_registry_and_activation_proxy(client, db, monkeypatch):
 
 
 def test_admin_model_operations_require_admin_and_map_remote_not_found(client, db, monkeypatch):
-    _, user_headers = register(client, "mlops-nonadmin@example.com")
-    admin_id, admin_headers = register(client, "mlops-admin2@example.com")
+    _, user_headers = register(client, "recommendation-nonadmin@example.com")
+    admin_id, admin_headers = register(client, "recommendation-admin2@example.com")
     grant_admin(db, admin_id)
 
     assert client.get("/api/v1/admin/recommendation/models", headers=user_headers).status_code == 403
@@ -80,7 +80,7 @@ def test_admin_model_operations_require_admin_and_map_remote_not_found(client, d
 
 
 def test_customer_recommendation_uses_delivered_history_hydrates_and_filters(client, db, monkeypatch):
-    _, customer = register(client, "mlops-customer@example.com")
+    _, customer = register(client, "recommendation-customer@example.com")
     customer_id = UUID(client.get("/api/v1/auth/me", headers=customer).json()["id"])
     order = make_catalog_order(db, status="DELIVERED")
     order["order"].user_id = customer_id
@@ -114,7 +114,7 @@ def test_customer_recommendation_uses_delivered_history_hydrates_and_filters(cli
 
 
 def test_customer_recommendation_empty_history_uses_popularity_fallback(client, db, monkeypatch):
-    _, customer = register(client, "mlops-cold-start@example.com")
+    _, customer = register(client, "recommendation-cold-start@example.com")
     popular = make_catalog_order(db, status="DELIVERED")
     db.commit()
     install_recommendation_transport(monkeypatch, lambda request: (_ for _ in ()).throw(AssertionError("unexpected call")))
@@ -130,7 +130,7 @@ def test_customer_recommendation_empty_history_uses_popularity_fallback(client, 
 
 
 def test_customer_recommendation_mloops_outage_uses_popularity_fallback(client, db, monkeypatch):
-    customer_id, customer = register(client, "mlops-outage@example.com")
+    customer_id, customer = register(client, "recommendation-outage@example.com")
     purchased = make_catalog_order(db, status="DELIVERED")
     purchased["order"].user_id = UUID(customer_id)
     popular = make_catalog_order(db, status="DELIVERED")
@@ -147,8 +147,8 @@ def test_customer_recommendation_mloops_outage_uses_popularity_fallback(client, 
     assert str(purchased["product"].id) not in [item["product_id"] for item in body["items"]]
 
 
-def test_customer_recommendation_empty_mlops_result_uses_popularity_fallback(client, db, monkeypatch):
-    customer_id, customer = register(client, "mlops-empty-result@example.com")
+def test_customer_recommendation_empty_recommendation_result_uses_popularity_fallback(client, db, monkeypatch):
+    customer_id, customer = register(client, "recommendation-empty-result@example.com")
     purchased = make_catalog_order(db, status="DELIVERED")
     purchased["order"].user_id = UUID(customer_id)
     popular = make_catalog_order(db, status="DELIVERED")

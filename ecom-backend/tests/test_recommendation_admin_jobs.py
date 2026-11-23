@@ -1,4 +1,4 @@
-"""Admin MLOps job API contract tests."""
+"""Admin job API contract tests."""
 
 from uuid import UUID, uuid4
 
@@ -33,7 +33,7 @@ def register_admin(client, db, email: str) -> dict[str, str]:
 
 
 def test_create_training_job_accepts_dataset_only_and_returns_job_id(client, db, monkeypatch):
-    admin = register_admin(client, db, "mlops-training-admin@example.com")
+    admin = register_admin(client, db, "training-admin@example.com")
     monkeypatch.setattr(get_settings(), "RECOMMENDATION_API_KEY", SecretStr("m" * 32))
     monkeypatch.setattr(recommendation_router, "run_training_job", lambda job_id: None)
     dataset_id = str(uuid4())
@@ -49,7 +49,7 @@ def test_create_training_job_accepts_dataset_only_and_returns_job_id(client, db,
 
 
 def test_dataset_extraction_response_includes_lookback_days(client, db):
-    admin = register_admin(client, db, "mlops-extraction-admin@example.com")
+    admin = register_admin(client, db, "extraction-admin@example.com")
     user_id = client.get("/api/v1/auth/me", headers=admin).json()["id"]
     job = DatasetExtractionJob(
         requested_by=UUID(user_id),

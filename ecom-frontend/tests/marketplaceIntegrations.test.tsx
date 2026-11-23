@@ -9,8 +9,11 @@ import { mapCartLine } from '../src/features/cart/utils/mapCartLine';
 import { getCart } from '../src/lib/api/services/cartService';
 import { ApiError } from '../src/lib/api/errors';
 import * as seller from '../src/lib/api/services/sellerProductsService';
+import { getShopOrders } from '../src/lib/api/services/sellerService';
 import { deliveredReviewCandidates, loadCustomerReviews, reviewSummary } from '../src/features/reviews/reviewData';
 import { ProductReviewInformation } from '../src/features/reviews/ProductReviewInformation';
+import { listProductReviews } from '../src/lib/api/services/reviewsService';
+import { listOrders } from '../src/lib/api/services/ordersService';
 import type { OrderDetail } from '../src/lib/api/services/ordersService';
 import type { ReviewRead } from '../src/lib/api/services/reviewsService';
 
@@ -71,6 +74,13 @@ describe('committed checkout and recovery', () => {
 });
 
 describe('seller durable API writes', () => {
+  it('requests and returns a bounded seller-order page', async () => {
+    const page = { items: [], page: 2, page_size: 20, total: 21, total_pages: 2 };
+    const fetch = vi.fn().mockResolvedValue(response(page)); vi.stubGlobal('fetch', fetch);
+    expect(await getShopOrders('shop-id', 2)).toEqual(page);
+    expect(String(fetch.mock.calls[0][0])).toContain('/seller/shops/shop-id/orders?page=2&page_size=20');
+  });
+
   it('creates UUID draft, only sends actual ProductCreate fields', async () => {
     const fetch = vi.fn().mockResolvedValue(response(product, 201)); vi.stubGlobal('fetch', fetch);
     expect((await seller.createSellerDraft({ shop_id: product.shop_id, category_id: product.category_id, brand_id: null, name: ' Real Product ', slug: product.slug, description: null })).id).toBe(product.id);
@@ -117,14 +127,50 @@ describe('seller durable API writes', () => {
   });
 });
 
+describe('bounded customer and seller API pages', () => {
+  it('requests one bounded customer order page and normalizes its amounts', async () => {
+    const fetch = vi.fn().mockResolvedValue(response({ items: [{ id: 'order-id', order_number: 'NAOH-1', status: 'PENDING', total_amount: '12.50', shipping_amount: '0.00', shipping_policy: 'FREE_SHIPPING', items: [] }], page: 2, page_size: 20, total: 21, total_pages: 2 }));
+    vi.stubGlobal('fetch', fetch);
+
+    const page = await listOrders(2, 20);
+
+    expect(String(fetch.mock.calls[0][0])).toContain('/orders?page=2&page_size=20');
+    expect(page).toMatchObject({ page: 2, total: 21, total_pages: 2, items: [{ total_amount: 12.5 }] });
+  });
+});
+
+describe('server-side product review pages', () => {
+  it('requests the selected public-review page instead of loading the full product list', async () => {
+    const fetch = vi.fn().mockResolvedValue(response({ average_rating: 4.5, review_count: 23, items: [], page: 3, page_size: 10, total: 23, total_pages: 3 }));
+    vi.stubGlobal('fetch', fetch);
+
+    const page = await listProductReviews('product-id', 3, 10);
+
+    expect(String(fetch.mock.calls[0][0])).toContain('/reviews/product/product-id/summary?page=3&page_size=10');
+    expect(page).toMatchObject({ page: 3, total_pages: 3, total: 23 });
+  });
+});
+
 describe('real order item reviews', () => {
   it('uses delivered shop-order items even in a partially fulfilled order and excludes reviewed items', () => {
     const candidates = deliveredReviewCandidates([detail], [review]);
     expect(candidates).toEqual([{ id: 'eligible-item', productId: 'product-id', productName: 'Real Product', sku: 'SKU', orderNumber: 'NAOH-REAL', shopName: 'Actual shop' }]);
   });
-  it('loads own reviews and actual order detail, not demo orders or product IDs', async () => {
-    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(response(url.endsWith('/reviews/me') ? [review] : url.endsWith('/orders/order') ? detail : [detail.order]))));
-    const data = await loadCustomerReviews(); expect(data.warning).toBeNull(); expect(data.candidates[0].id).toBe('eligible-item');
+  it('loads bounded review candidates without fetching each order detail', async () => {
+    const candidate = { id: 'eligible-item', product_id: 'product-id', product_name: 'Real Product', sku: 'SKU', order_number: 'NAOH-REAL', shop_name: 'Actual shop' };
+    const fetch = vi.fn((input: RequestInfo | URL) => Promise.resolve(response(String(input).includes('/reviews/me') ? [review] : { items: [candidate], page: 1, page_size: 100, total: 1, total_pages: 1 })));
+    vi.stubGlobal('fetch', fetch);
+    const data = await loadCustomerReviews();
+    expect(data.warning).toBeNull();
+    expect(data.candidates[0].id).toBe('eligible-item');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.some(([url]) => String(url).includes('/orders/'))).toBe(false);
+  });
+
+  it('warns when more eligible items exist than the bounded candidate page', async () => {
+    const fetch = vi.fn((input: RequestInfo | URL) => Promise.resolve(response(String(input).includes('/reviews/me') ? [] : { items: [], page: 1, page_size: 100, total: 101, total_pages: 2 })));
+    vi.stubGlobal('fetch', fetch);
+    expect((await loadCustomerReviews()).warning).toContain('tối đa 100');
   });
   it('aggregates actual public reviews', () => {
     expect(reviewSummary([review, { ...review, id: 'second', rating: 5 }])).toEqual({ count: 2, rating: 4.5 });

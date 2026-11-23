@@ -17,39 +17,39 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
     RECOMMENDATION_BASE_URL: str = Field(
         default="http://localhost:8001",
-        validation_alias=AliasChoices("RECOMMENDATION_BASE_URL", "MLOPS_BASE_URL"),
+        validation_alias=AliasChoices("RECOMMENDATION_BASE_URL"),
     )
     RECOMMENDATION_API_KEY: SecretStr = Field(
         default=SecretStr(""),
-        validation_alias=AliasChoices("RECOMMENDATION_API_KEY", "MLOPS_API_KEY"),
+        validation_alias=AliasChoices("RECOMMENDATION_API_KEY"),
     )
     RECOMMENDATION_TIMEOUT_SECONDS: float = Field(
         default=20.0, gt=0, le=300,
-        validation_alias=AliasChoices("RECOMMENDATION_TIMEOUT_SECONDS", "MLOPS_TIMEOUT_SECONDS"),
+        validation_alias=AliasChoices("RECOMMENDATION_TIMEOUT_SECONDS"),
     )
     RECOMMENDATION_EXPORT_PAGE_SIZE: int = Field(
         default=1000, ge=1, le=5000,
-        validation_alias=AliasChoices("RECOMMENDATION_EXPORT_PAGE_SIZE", "MLOPS_EXPORT_PAGE_SIZE"),
+        validation_alias=AliasChoices("RECOMMENDATION_EXPORT_PAGE_SIZE"),
     )
     RECOMMENDATION_MAX_PURCHASE_ROWS: int = Field(
         default=100_000, ge=1, le=500_000,
-        validation_alias=AliasChoices("RECOMMENDATION_MAX_PURCHASE_ROWS", "MLOPS_MAX_PURCHASE_ROWS"),
+        validation_alias=AliasChoices("RECOMMENDATION_MAX_PURCHASE_ROWS"),
     )
     RECOMMENDATION_MAX_CATALOG_ROWS: int = Field(
         default=50_000, ge=1, le=200_000,
-        validation_alias=AliasChoices("RECOMMENDATION_MAX_CATALOG_ROWS", "MLOPS_MAX_CATALOG_ROWS"),
+        validation_alias=AliasChoices("RECOMMENDATION_MAX_CATALOG_ROWS"),
     )
     RECOMMENDATION_MAX_PAYLOAD_BYTES: int = Field(
         default=50_000_000, ge=1_000_000, le=200_000_000,
-        validation_alias=AliasChoices("RECOMMENDATION_MAX_PAYLOAD_BYTES", "MLOPS_MAX_PAYLOAD_BYTES"),
+        validation_alias=AliasChoices("RECOMMENDATION_MAX_PAYLOAD_BYTES"),
     )
     RECOMMENDATION_POLL_ATTEMPTS: int = Field(
         default=60, ge=1, le=600,
-        validation_alias=AliasChoices("RECOMMENDATION_POLL_ATTEMPTS", "MLOPS_POLL_ATTEMPTS"),
+        validation_alias=AliasChoices("RECOMMENDATION_POLL_ATTEMPTS"),
     )
     RECOMMENDATION_POLL_INTERVAL_SECONDS: float = Field(
         default=5.0, ge=0, le=60,
-        validation_alias=AliasChoices("RECOMMENDATION_POLL_INTERVAL_SECONDS", "MLOPS_POLL_INTERVAL_SECONDS"),
+        validation_alias=AliasChoices("RECOMMENDATION_POLL_INTERVAL_SECONDS"),
     )
 
 

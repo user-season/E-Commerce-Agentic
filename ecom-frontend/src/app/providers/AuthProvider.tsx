@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useRef,
   type ReactNode,
 } from "react";
 import { authService, ApiError } from "../../lib/api";
@@ -76,20 +77,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [authError, setAuthError] = useState<string | null>(null);
+  const authOperation = useRef(0);
 
   /** Khôi phục phiên bằng refresh cookie khi khởi động app */
   useEffect(() => {
     let active = true;
+    const operation = ++authOperation.current;
     setStatus("loading");
     authService
       .restoreSession()
       .then((data) => {
-        if (!active) return;
+        if (!active || operation !== authOperation.current) return;
+        setAuthError(null);
         setUser(mapUser(data));
         setStatus("authenticated");
       })
       .catch(() => {
-        if (!active) return;
+        if (!active || operation !== authOperation.current) return;
         setUser(null);
         setStatus("unauthenticated");
       });
@@ -100,19 +104,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string): Promise<AuthUser> => {
+      const operation = ++authOperation.current;
       setAuthError(null);
       setStatus("loading");
       try {
         const data = await authService.login({ email, password });
         const mapped = mapUser(data);
+        if (operation !== authOperation.current) throw new Error("Authentication operation superseded");
         setUser(mapped);
         setStatus("authenticated");
         return mapped;
       } catch (err) {
-        setStatus("unauthenticated");
-        const message =
-          err instanceof ApiError ? err.message : "Đăng nhập thất bại";
-        setAuthError(message);
+        if (operation === authOperation.current) {
+          setUser(null);
+          setStatus("unauthenticated");
+          const message =
+            err instanceof ApiError ? err.message : "Đăng nhập thất bại";
+          setAuthError(message);
+        }
         throw err;
       }
     },
@@ -146,10 +155,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    const operation = ++authOperation.current;
     setUser(null);
     setStatus("unauthenticated");
     void authService.logout().catch(() => {
-      setAuthError("Không thể thu hồi phiên đăng nhập trên máy chủ");
+      if (operation === authOperation.current) {
+        setAuthError("Không thể thu hồi phiên đăng nhập trên máy chủ");
+      }
     });
   }, []);
 

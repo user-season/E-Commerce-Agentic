@@ -29,13 +29,13 @@ services:
     container_name: ecommerce-recommendation-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${RECOMMENDATION_POSTGRES_USER:-${MLOPS_POSTGRES_USER:-mlops_user}}
-      POSTGRES_PASSWORD: ${RECOMMENDATION_POSTGRES_PASSWORD:-${MLOPS_POSTGRES_PASSWORD:?Set RECOMMENDATION_POSTGRES_PASSWORD or MLOPS_POSTGRES_PASSWORD in .env}}
-      POSTGRES_DB: ${RECOMMENDATION_POSTGRES_DB:-${MLOPS_POSTGRES_DB:-mlops_db}}
+      POSTGRES_USER: ${RECOMMENDATION_POSTGRES_USER:-recommendation_user}
+      POSTGRES_PASSWORD: ${RECOMMENDATION_POSTGRES_PASSWORD}
+      POSTGRES_DB: ${RECOMMENDATION_POSTGRES_DB:-recommendation_db}
     ports:
-      - "127.0.0.1:${RECOMMENDATION_POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${RECOMMENDATION_POSTGRES_PORT:-5432}:5432"
     volumes:
-      - mlops_postgres_data:/var/lib/postgresql/data
+      - recommendation_postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -66,25 +66,25 @@ services:
       start_period: 10s
 
   minio-init:
-    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    image: quay.io/minio/aistor/mc:RELEASE.2026-09-19T15-24-59Z
     restart: "no"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in .env}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
-      MINIO_BUCKET: ${MINIO_BUCKET:-mlops-artifacts}
-    entrypoint: ["/bin/sh", "-c"]
-    command: |
-      set -eu
-      mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"
-      mc mb --ignore-existing "local/$${MINIO_BUCKET}"
-      cat > /tmp/mlops-policy.json <<EOF
-      {"Version":"2012-10-17","Statement":[{"Action":["s3:GetBucketLocation","s3:ListBucket"],"Effect":"Allow","Resource":["arn:aws:s3:::$${MINIO_BUCKET}"]},{"Action":["s3:GetObject","s3:PutObject","s3:DeleteObject"],"Effect":"Allow","Resource":["arn:aws:s3:::$${MINIO_BUCKET}/*"]}]}
-      EOF
-      mc admin policy create local mlops-artifact-rw /tmp/mlops-policy.json || true
-      mc admin user add local "$${MINIO_ACCESS_KEY}" "$${MINIO_SECRET_KEY}" || true
-      mc admin policy attach local mlops-artifact-rw --user "$${MINIO_ACCESS_KEY}"
+      MINIO_BUCKET: ${MINIO_BUCKET:-recommendation-artifacts}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"
+        mc mb --ignore-existing "local/$${MINIO_BUCKET}"
+        cat > /tmp/recommendation-policy.json <<EOF
+        {"Version":"2012-10-17","Statement":[{"Action":["s3:GetBucketLocation","s3:ListBucket"],"Effect":"Allow","Resource":["arn:aws:s3:::$${MINIO_BUCKET}"]},{"Action":["s3:GetObject","s3:PutObject","s3:DeleteObject"],"Effect":"Allow","Resource":["arn:aws:s3:::$${MINIO_BUCKET}/*"]}]}
+        EOF
+        mc admin policy create local recommendation-artifact-rw /tmp/recommendation-policy.json
+        mc admin user add local "$${MINIO_ACCESS_KEY}" "$${MINIO_SECRET_KEY}"
+        mc admin policy attach local recommendation-artifact-rw --user "$${MINIO_ACCESS_KEY}"
     depends_on:
       minio:
         condition: service_healthy
@@ -96,14 +96,14 @@ services:
     env_file:
       - ./ecom-recommendation/.env.recommendation
     environment:
-      API_KEY: ${RECOMMENDATION_API_KEY:-${MLOPS_API_KEY:?Set RECOMMENDATION_API_KEY or MLOPS_API_KEY in .env}}
+      API_KEY: ${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}
       STORAGE_BACKEND: minio
       TRAINING_EXECUTION: worker
-      RECOMMENDATION_DATABASE_URL: postgresql+psycopg://${RECOMMENDATION_POSTGRES_USER:-${MLOPS_POSTGRES_USER:-mlops_user}}:${RECOMMENDATION_POSTGRES_PASSWORD:-${MLOPS_POSTGRES_PASSWORD:?Set RECOMMENDATION_POSTGRES_PASSWORD or MLOPS_POSTGRES_PASSWORD in .env}}@recommendation-postgres:5432/${RECOMMENDATION_POSTGRES_DB:-${MLOPS_POSTGRES_DB:-mlops_db}}
+      RECOMMENDATION_DATABASE_URL: postgresql+psycopg://${RECOMMENDATION_POSTGRES_USER:-recommendation_user}:${RECOMMENDATION_POSTGRES_PASSWORD}@recommendation-postgres:5432/${RECOMMENDATION_POSTGRES_DB:-recommendation_db}
       MINIO_ENDPOINT: minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in .env}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
-      MINIO_BUCKET: ${MINIO_BUCKET:-mlops-artifacts}
+      MINIO_BUCKET: ${MINIO_BUCKET:-recommendation-artifacts}
       MINIO_SECURE: "false"
     depends_on:
       recommendation-postgres:
@@ -132,16 +132,16 @@ services:
     env_file:
       - ./ecom-recommendation/.env.recommendation
     environment:
-      API_KEY: ${RECOMMENDATION_API_KEY:-${MLOPS_API_KEY:?Set RECOMMENDATION_API_KEY or MLOPS_API_KEY in .env}}
+      API_KEY: ${RECOMMENDATION_API_KEY:-${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}}
       STORAGE_BACKEND: minio
       TRAINING_EXECUTION: worker
-      RECOMMENDATION_DATABASE_URL: postgresql+psycopg://${RECOMMENDATION_POSTGRES_USER:-${MLOPS_POSTGRES_USER:-mlops_user}}:${RECOMMENDATION_POSTGRES_PASSWORD:-${MLOPS_POSTGRES_PASSWORD:?Set RECOMMENDATION_POSTGRES_PASSWORD or MLOPS_POSTGRES_PASSWORD in .env}}@recommendation-postgres:5432/${RECOMMENDATION_POSTGRES_DB:-${MLOPS_POSTGRES_DB:-mlops_db}}
+      RECOMMENDATION_DATABASE_URL: postgresql+psycopg://${RECOMMENDATION_POSTGRES_USER}:${RECOMMENDATION_POSTGRES_PASSWORD}@recommendation-postgres:5432/${RECOMMENDATION_POSTGRES_DB}
       MINIO_ENDPOINT: minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in .env}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
-      MINIO_BUCKET: ${MINIO_BUCKET:-mlops-artifacts}
+      MINIO_BUCKET: ${MINIO_BUCKET:-recommendation-artifacts}
       MINIO_SECURE: "false"
-    command: ["python", "worker.py"]
+    command: ["python", "-m", "app.infrastructure.worker"]
     depends_on:
       recommendation-postgres:
         condition: service_healthy
@@ -183,7 +183,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173","http://localhost:3000"]'
       RECOMMENDATION_BASE_URL: http://recommendation:8001
-      RECOMMENDATION_API_KEY: ${RECOMMENDATION_API_KEY:-${MLOPS_API_KEY:?Set RECOMMENDATION_API_KEY or MLOPS_API_KEY in .env}}
+      RECOMMENDATION_API_KEY: ${RECOMMENDATION_API_KEY:-${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}}
     command: sh -c "python -m alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
@@ -225,6 +225,6 @@ services:
 
 volumes:
   ecommerce_data:
-  mlops_postgres_data:
+  recommendation_postgres_data:
   minio_data:
   agent_conversations:

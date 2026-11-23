@@ -1,5 +1,9 @@
-import { ordersService } from "../../lib/api";
-import { listMyReviews, type ReviewRead } from "../../lib/api/services/reviewsService";
+import {
+  listMyReviews,
+  listReviewCandidates,
+  type ReviewCandidate as ReviewCandidateRead,
+  type ReviewRead,
+} from "../../lib/api/services/reviewsService";
 import type { OrderDetail } from "../../lib/api/services/ordersService";
 
 export interface ReviewCandidate {
@@ -22,14 +26,30 @@ export function deliveredReviewCandidates(orders: OrderDetail[], reviews: Review
 }
 
 export async function loadCustomerReviews() {
-  const [summaries, reviews] = await Promise.all([ordersService.listOrders(), listMyReviews()]);
-  // Summary items deliberately do not contain order_item UUIDs or each shop-order's status.
-  const details = await Promise.allSettled(summaries.map((order) => ordersService.getOrder(order.id)));
-  const orders = details.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+  const [candidatePage, reviews] = await Promise.all([
+    listReviewCandidates(),
+    listMyReviews(),
+  ]);
+  const reviewed = new Set(reviews.map((review) => review.order_item_id));
   return {
-    reviews, candidates: deliveredReviewCandidates(orders, reviews),
-    warning: details.some((result) => result.status === "rejected")
-      ? "Một số đơn chưa tải được. Danh sách có thể chưa đầy đủ; vui lòng thử tải lại." : null,
+    reviews,
+    candidates: candidatePage.items
+      .filter((candidate) => !reviewed.has(candidate.id))
+      .map(mapReviewCandidate),
+    warning: candidatePage.total > candidatePage.items.length
+      ? "Danh sách hiển thị tối đa 100 sản phẩm đã nhận. Vui lòng gửi đánh giá rồi tải lại để xem thêm."
+      : null,
+  };
+}
+
+function mapReviewCandidate(candidate: ReviewCandidateRead): ReviewCandidate {
+  return {
+    id: candidate.id,
+    productId: candidate.product_id,
+    productName: candidate.product_name,
+    sku: candidate.sku,
+    orderNumber: candidate.order_number,
+    shopName: candidate.shop_name,
   };
 }
 

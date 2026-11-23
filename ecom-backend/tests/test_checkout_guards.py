@@ -122,10 +122,19 @@ def test_real_review_owned_hidden_listing_and_duplicate_guards(client, db, purch
     assert client.get('/api/v1/reviews/me').status_code == 401
     assert client.get('/api/v1/reviews/me', headers=data['outsider']).json() == []
     assert client.get('/api/v1/reviews/me', headers=data['buyer']).json()[0]['id'] == review['id']
-    assert len(client.get(f"/api/v1/reviews/product/{data['product_id']}").json()) == 1
+    public_reviews = client.get(f"/api/v1/reviews/product/{data['product_id']}")
+    assert public_reviews.status_code == 200, public_reviews.text
+    public_data = public_reviews.json()
+    assert public_data['review_count'] == 1 and len(public_data['items']) == 1
+    assert set(public_data['items'][0]) == {'rating', 'comment', 'created_at'}
+    assert 'user_id' not in str(public_data) and 'order_item_id' not in str(public_data)
     row = db.get(ProductReview, UUID(review['id']))
     row.status = 'hidden'
     db.commit()
-    assert client.get(f"/api/v1/reviews/product/{data['product_id']}").json() == []
+    hidden_reviews = client.get(f"/api/v1/reviews/product/{data['product_id']}").json()
+    assert hidden_reviews['review_count'] == 0
+    assert hidden_reviews['items'] == []
+    assert hidden_reviews['total'] == 0
+    assert hidden_reviews['total_pages'] == 0
     assert client.get('/api/v1/reviews/me', headers=data['buyer']).json()[0]['id'] == review['id']
     assert client.post('/api/v1/reviews', headers=data['buyer'], json=payload).status_code == 409

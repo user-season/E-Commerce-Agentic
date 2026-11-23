@@ -2,9 +2,13 @@ import asyncio
 import json
 
 import httpx
+import pytest
+from pydantic import ValidationError
 
 from app.domain.chat import SearchProductsArgs
-from app.infrastructure.catalog_client import CatalogClient
+from app.infrastructure.catalog_client import CatalogClient, CatalogUnavailable
+
+
 
 
 def test_catalog_client_calls_only_products_and_maps_backend_card():
@@ -24,13 +28,127 @@ async def _assert_catalog_client_response():
             "review_count": 8, "sold_count": 12, "thumbnail_url": None,
             "selected_variant": {"id": "f6a3434a-84e4-47b4-8c8e-c1f19ce918ad",
                                   "price": "1500000", "available_quantity": 2},
-        }]})
+        }], "page": 1, "page_size": 8, "total": 1, "total_pages": 1})
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     catalog = CatalogClient(client, "http://backend/api/v1")
     products = await catalog.search(SearchProductsArgs(
         search="phone", attributes={"color": "đen", "size": "M"},
     ))
-    assert products[0].name == "Phone X"
-    assert products[0].min_price == 1500000
+    assert products.items[0].name == "Phone X"
+    assert products.items[0].min_price == 1500000
     await client.aclose()
+
+
+def test_catalog_client_preserves_shop_and_page_metadata():
+    async def scenario():
+        async def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={
+                "items": [{
+                    "id": "8dc95357-5e32-4bcc-9f00-bc7cad8fbdbf",
+                    "shop_id": "28c95357-5e32-4bcc-9f00-bc7cad8fbdbf",
+                    "shop_name": "Phone Shop", "name": "Phone X", "slug": "phone-x",
+                    "category_id": "5d2d187c-bc5c-42c3-9fa1-c6be6aee91ef",
+                    "min_price": "1500000.00", "average_rating": 4.5,
+                    "review_count": 8, "sold_count": 12, "thumbnail_url": None,
+                    "selected_variant": {"id": "f6a3434a-84e4-47b4-8c8e-c1f19ce918ad",
+                                          "price": "1500000.00", "available_quantity": 2},
+                }], "page": 2, "page_size": 8, "total": 17, "total_pages": 3,
+            })
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        result = await CatalogClient(client, "http://backend/api/v1").search(
+            SearchProductsArgs(page=2),
+        )
+        await client.aclose()
+        assert result.items[0].shop_name == "Phone Shop"
+        assert result.page == 2 and result.total == 17 and result.total_pages == 3
+
+    asyncio.run(scenario())
+
+
+def test_catalog_client_supports_detail_reviews_shops_and_metadata():
+    product_id = "8dc95357-5e32-4bcc-9f00-bc7cad8fbdbf"
+
+    async def scenario():
+        requested = []
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            requested.append((request.method, request.url.path))
+            if request.url.path.endswith(f"/products/{product_id}"):
+                return httpx.Response(200, json={
+                    "id": product_id, "shop_id": "28c95357-5e32-4bcc-9f00-bc7cad8fbdbf",
+                    "shop_name": "Phone Shop", "name": "Phone X", "slug": "phone-x",
+                    "category_id": "5d2d187c-bc5c-42c3-9fa1-c6be6aee91ef",
+                    "min_price": "1500000.00", "average_rating": 4.5,
+                    "review_count": 8, "sold_count": 12, "thumbnail_url": None,
+                    "selected_variant": {"id": "f6a3434a-84e4-47b4-8c8e-c1f19ce918ad",
+                                          "price": "1500000.00", "available_quantity": 2},
+                    "description": "Phone", "variants": [], "images": [],
+                })
+            if request.url.path.endswith(f"/reviews/product/{product_id}/summary"):
+                return httpx.Response(200, json={
+                    "average_rating": 4.5, "review_count": 8, "items": [],
+                    "page": 1, "page_size": 5, "total": 8, "total_pages": 2,
+                })
+            if request.url.path.endswith("/shops/search"):
+                return httpx.Response(200, json={
+                    "items": [], "page": 1, "page_size": 5, "total": 0, "total_pages": 0,
+                })
+            if request.url.path.endswith("/categories") or request.url.path.endswith("/brands"):
+                return httpx.Response(200, json=[])
+            raise AssertionError(f"Unexpected request: {request.url}")
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        catalog = CatalogClient(client, "http://backend/api/v1")
+        detail = await catalog.get_product_detail(product_id)
+        reviews = await catalog.get_product_reviews(product_id, page=1, page_size=5)
+        shops = await catalog.search_shops({"brand": "Samsung", "page": 1, "page_size": 5})
+        metadata = await catalog.get_catalog_metadata("all")
+        await client.aclose()
+
+        assert detail.name == "Phone X"
+        assert reviews.average_rating == 4.5 and reviews.review_count == 8
+        assert shops.total == 0
+        assert metadata.categories == [] and metadata.brands == []
+        assert requested == [
+            ("GET", f"/api/v1/products/{product_id}"),
+            ("GET", f"/api/v1/reviews/product/{product_id}/summary"),
+            ("GET", "/api/v1/shops/search"),
+            ("GET", "/api/v1/categories"),
+            ("GET", "/api/v1/brands"),
+        ]
+
+    asyncio.run(scenario())
+
+
+def test_catalog_client_rejects_product_pages_without_pagination_metadata():
+    async def scenario():
+        async def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"items": []})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        catalog = CatalogClient(client, "http://backend/api/v1")
+        try:
+            with pytest.raises(ValidationError):
+                await catalog.search(SearchProductsArgs(page=2))
+        finally:
+            await client.aclose()
+
+    asyncio.run(scenario())
+
+
+def test_new_catalog_methods_raise_for_bad_backend_responses():
+    async def scenario():
+        async def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(503, json={"detail": "unavailable"})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        catalog = CatalogClient(client, "http://backend/api/v1")
+        try:
+            with pytest.raises(CatalogUnavailable):
+                await catalog.get_product_detail("8dc95357-5e32-4bcc-9f00-bc7cad8fbdbf")
+        finally:
+            await client.aclose()
+
+    asyncio.run(scenario())

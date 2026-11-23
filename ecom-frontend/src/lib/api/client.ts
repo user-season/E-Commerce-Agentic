@@ -34,23 +34,30 @@ function buildUrl(
   return fullUrl.toString();
 }
 
-let refreshPromise: Promise<void> | null = null;
+let refreshPromise: { generation: number; promise: Promise<string> } | null = null;
 
-export async function refreshAccessToken(): Promise<void> {
-  if (!refreshPromise) {
-    refreshPromise = (async () => {
+export async function refreshAccessToken(
+  generation = tokenStore.generation(),
+): Promise<void> {
+  if (!refreshPromise || refreshPromise.generation !== generation) {
+    const promise = (async () => {
       const response = await fetch(buildUrl("/auth/refresh"), {
         method: "POST",
         credentials: "include",
       });
       await throwIfNotOk(response);
       const payload = (await response.json()) as { access_token: string };
-      tokenStore.set(payload.access_token);
-    })().finally(() => {
-      refreshPromise = null;
-    });
+      return payload.access_token;
+    })();
+    refreshPromise = { generation, promise };
+    void promise.finally(() => {
+      if (refreshPromise?.promise === promise) refreshPromise = null;
+    }).catch(() => undefined);
   }
-  return refreshPromise;
+  const token = await refreshPromise.promise;
+  if (!tokenStore.set(token, generation)) {
+    throw new Error("Authentication operation superseded");
+  }
 }
 
 export async function request<T = unknown>(
@@ -77,9 +84,16 @@ export async function request<T = unknown>(
   };
 
   const sentToken = tokenStore.get();
+  const sentGeneration = tokenStore.generation();
   let response = await send(sentToken);
   if (response.status === 401 && !isRefreshRequest) {
-    if (tokenStore.get() === sentToken) await refreshAccessToken();
+    if (tokenStore.generation() !== sentGeneration) {
+      throw new Error("Authentication operation superseded");
+    }
+    if (tokenStore.get() === sentToken) await refreshAccessToken(sentGeneration);
+    if (tokenStore.generation() !== sentGeneration) {
+      throw new Error("Authentication operation superseded");
+    }
     response = await send(tokenStore.get());
   }
 

@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  loadAllListingProducts,
+  loadInitialListingProducts,
   mapListingSummary,
+  mapProductDetail,
   MARKETPLACE_CATALOG_PAGE_SIZE,
 } from '../src/app/providers/marketplaceCatalog';
-import type { ProductPage, PublicProductRead } from '../src/lib/api/services/catalogService';
+import type { ProductPage, PublicProductDetail, PublicProductRead } from '../src/lib/api/services/catalogService';
+import { catalogService } from '../src/lib/api';
 
 function product(id: string, minPrice = 100, selectedPrice = 250): PublicProductRead {
   return {
@@ -42,32 +44,51 @@ function page(items: PublicProductRead[], pageNumber: number, totalPages: number
 }
 
 describe('marketplace catalog loading', () => {
-  it('loads and aggregates all API pages with page size at most 100', async () => {
-    const listPage = vi.fn(async ({ page: pageNumber }: { page: number; page_size: number }) => {
-      if (pageNumber === 1) return page([product('one')], 1, 3);
-      if (pageNumber === 2) return page([product('two')], 2, 3);
-      return page([product('three')], 3, 3);
-    });
+  it('loads only the initial API page even when the catalog has more pages', async () => {
+    const listPage = vi.fn(async () => page([product('one')], 1, 3));
 
-    const products = await loadAllListingProducts(listPage);
+    const products = await loadInitialListingProducts(listPage);
 
-    expect(products.map(({ id }) => id)).toEqual(['one', 'two', 'three']);
-    expect(listPage).toHaveBeenCalledTimes(3);
-    expect(listPage.mock.calls.map(([params]) => params)).toEqual([
-      { page: 1, page_size: 100 },
-      { page: 2, page_size: 100 },
-      { page: 3, page_size: 100 },
-    ]);
+    expect(products.map(({ id }) => id)).toEqual(['one']);
+    expect(listPage).toHaveBeenCalledExactlyOnceWith({ page: 1, page_size: 100 });
   });
 
-  it('rejects the whole catalog load when any page fails', async () => {
-    const failure = new Error('page 2 failed');
-    const listPage = vi.fn(async ({ page: pageNumber }: { page: number; page_size: number }) => {
-      if (pageNumber === 1) return page([product('one')], 1, 2);
-      throw failure;
-    });
+  it('rejects when the initial catalog page fails', async () => {
+    const failure = new Error('page 1 failed');
+    const listPage = vi.fn().mockRejectedValue(failure);
 
-    await expect(loadAllListingProducts(listPage)).rejects.toBe(failure);
+    await expect(loadInitialListingProducts(listPage)).rejects.toBe(failure);
+  });
+
+  it('maps requested product details into a full cart-compatible product', () => {
+    const detail: PublicProductDetail = {
+      ...product('one', 100, 250),
+      description: 'Full description',
+      variants: [
+        { id: 'variant-one', product_id: 'one', sku: 'SKU-one', price: 250, attributes: { Color: 'Blue' }, is_active: true, available_quantity: 5 },
+      ],
+      images: [{ id: 'image-one', product_id: 'one', variant_id: null, url: 'https://example.com/image.png', sort_order: 0 }],
+    };
+
+    const mapped = mapProductDetail(detail, new Map([['category-1', 'Category']]));
+
+    expect(mapped).toMatchObject({
+      id: 'one', name: 'Product one', category: 'Category', description: 'Full description',
+      image: 'https://example.com/image.png', variants: [{ id: 'variant-one', priceDelta: 150, stock: 5 }],
+    });
+    expect(mapped.summaryOnly).toBeUndefined();
+  });
+});
+
+describe('shop-filtered catalog requests', () => {
+  it('passes shop_id through as a bounded listing filter', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(page([], 1, 1)), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetch);
+
+    await catalogService.listProducts({ shop_id: 'shop-1', page: 1, page_size: 9 });
+
+    expect(String(fetch.mock.calls[0][0])).toContain('shop_id=shop-1');
+    expect(String(fetch.mock.calls[0][0])).toContain('page_size=9');
   });
 });
 

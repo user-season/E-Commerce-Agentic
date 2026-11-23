@@ -4,13 +4,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
 } from "react";
 import { catalogService, apiGet } from "../../lib/api";
-import { loadAllListingProducts, mapListingSummary } from "./marketplaceCatalog";
+import { loadInitialListingProducts, mapListingSummary, mapProductDetail } from "./marketplaceCatalog";
 import type {
   Address,
   Audit,
@@ -34,6 +35,7 @@ export type MarketplaceContextValue = {
     SetStateAction<Record<string | number, ProductStatus>>
   >;
   publicProducts: Product[];
+  ensureProducts: (ids: Array<number | string>) => Promise<Product[]>;
   shops: Shop[];
   setShops: Dispatch<SetStateAction<Shop[]>>;
   customers: Customer[];
@@ -103,6 +105,33 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
   const [categoryNamesById, setCategoryNamesById] = useState<Record<string, string>>({});
   const [brands, setBrands] = useState<string[]>([]);
   const [platformNotice, setPlatformNotice] = useState<string>("");
+  const productsRef = useRef(products);
+  const productRequests = useRef(new Map<string, Promise<Product>>());
+  productsRef.current = products;
+
+  const ensureProducts = useCallback(async (ids: Array<number | string>) => {
+    const requestedIds = [...new Set(ids.map(String))];
+    const pending = requestedIds.map((id) => {
+      const cached = productsRef.current.find((product) => String(product.id) === id);
+      if (cached && !cached.summaryOnly) return Promise.resolve(cached);
+      const existing = productRequests.current.get(id);
+      if (existing) return existing;
+      const request = catalogService.getProduct(id)
+        .then((detail) => mapProductDetail(detail, new Map(Object.entries(categoryNamesById))))
+        .then((product) => {
+          const current = productsRef.current;
+          if (!current.some((item) => String(item.id) === id && !item.summaryOnly)) {
+            productsRef.current = [product, ...current.filter((item) => String(item.id) !== id)];
+            setProducts(productsRef.current);
+          }
+          return productsRef.current.find((item) => String(item.id) === id) ?? product;
+        })
+        .finally(() => productRequests.current.delete(id));
+      productRequests.current.set(id, request);
+      return request;
+    });
+    return Promise.all(pending);
+  }, [categoryNamesById]);
 
   const refreshData = useCallback(async () => {
     // Xóa bộ nhớ đệm mock cũ khỏi localStorage
@@ -130,7 +159,7 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
       const [catRes, brandRes, prodRes, shopRes] = await Promise.allSettled([
         catalogService.listCategories(),
         catalogService.listBrands(),
-        loadAllListingProducts(({ page, page_size }) =>
+        loadInitialListingProducts(({ page, page_size }) =>
           catalogService.listProducts({ page, page_size }),
         ),
         apiGet<
@@ -156,7 +185,16 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
       }
 
       if (prodRes.status === "fulfilled") {
-        setProducts(prodRes.value.map((product) => mapListingSummary(product, catMap)));
+        const summaries = prodRes.value.map((product) => mapListingSummary(product, catMap));
+        setProducts((current) => {
+          const nextSummaries = summaries.filter((summary) =>
+            !current.some((product) => String(product.id) === String(summary.id) && !product.summaryOnly),
+          );
+          return [
+            ...nextSummaries,
+            ...current.filter((product) => !nextSummaries.some((summary) => String(summary.id) === String(product.id))),
+          ];
+        });
       }
 
       if (shopRes.status === "fulfilled" && Array.isArray(shopRes.value)) {
@@ -208,6 +246,7 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
         productStatuses,
         setProductStatuses,
         publicProducts,
+        ensureProducts,
         shops,
         setShops,
         customers,

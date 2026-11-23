@@ -23,7 +23,7 @@ class DatasetMetadataStore:
         self._objects = objects
 
     def save(self, dataset_id: UUID, document: dict[str, Any]) -> None:
-        object_key = f"datasets/{dataset_id}/snapshot.json"
+        object_key = f"datasets/{dataset_id}/manifest.json" if "manifest" in document else f"datasets/{dataset_id}/snapshot.json"
         metadata = document["metadata"]
         with self._database.session() as session:
             session.merge(
@@ -35,7 +35,7 @@ class DatasetMetadataStore:
                     created_at=_parse_datetime(metadata["created_at"]),
                 )
             )
-            self._objects.put_json(object_key, document)
+            self._objects.put_json(object_key, document.get("manifest", document))
             session.commit()
 
     def get(self, dataset_id: UUID) -> dict[str, Any] | None:
@@ -43,7 +43,87 @@ class DatasetMetadataStore:
             record = session.get(DatasetRecord, str(dataset_id))
         if record is None:
             return None
+        if record.status == "uploading":
+            document = self._objects.get_json(f"datasets/{dataset_id}/staging.json")
+            return {"dataset_id": str(dataset_id), "status": record.status, "metadata": record.metadata_json, "batches": document.get("batches", {}) if document else {}}
+        if record.object_key.endswith("/manifest.json"):
+            manifest = self._objects.get_json(record.object_key)
+            if manifest is None:
+                return None
+            return {"dataset_id": str(dataset_id), "status": "ready", "metadata": record.metadata_json, "manifest": manifest}
         return self._objects.get_json(record.object_key)
+
+    def save_batch(self, dataset_id: UUID, kind: str, index: int, payload: bytes) -> None:
+        key = f"datasets/{dataset_id}/batches/{kind}/{index}.parquet"
+        self._objects.put_bytes(key, payload, "application/vnd.apache.parquet")
+        with self._database.session() as session:
+            record = session.get(DatasetRecord, str(dataset_id))
+            if record is None or record.status != "uploading":
+                raise OSError("Dataset is not in the uploading state")
+            uploaded_batches = dict(record.metadata_json.get("uploaded_batches", {}))
+            uploaded_batches[kind] = sorted(set(uploaded_batches.get(kind, [])) | {index})
+            record.metadata_json = {**record.metadata_json, "uploaded_batches": uploaded_batches}
+            session.commit()
+        staged = self._objects.get_json(f"datasets/{dataset_id}/staging.json")
+        if staged is not None:
+            staged["batches"] = uploaded_batches
+            self._objects.put_json(f"datasets/{dataset_id}/staging.json", staged)
+
+    def stage(self, dataset_id: UUID, metadata: dict[str, Any]) -> None:
+        self._objects.put_json(f"datasets/{dataset_id}/staging.json", {"dataset_id": str(dataset_id), "status": "uploading", "metadata": metadata, "batches": {"purchases": [], "catalog": []}})
+        with self._database.session() as session:
+            session.merge(
+                DatasetRecord(
+                    dataset_id=str(dataset_id),
+                    object_key=f"datasets/{dataset_id}/manifest.json",
+                    status="uploading",
+                    metadata_json=metadata,
+                    created_at=_parse_datetime(metadata["created_at"]),
+                )
+            )
+            session.commit()
+
+    def get_staged(self, dataset_id: UUID) -> dict[str, Any] | None:
+        with self._database.session() as session:
+            record = session.get(DatasetRecord, str(dataset_id))
+        if record is None or record.status != "uploading":
+            return None
+        return self._objects.get_json(f"datasets/{dataset_id}/staging.json")
+
+    def get_batch(self, dataset_id: UUID, kind: str, index: int) -> bytes | None:
+        return self._objects.get_bytes(f"datasets/{dataset_id}/batches/{kind}/{index}.parquet")
+
+    def delete_batch(self, dataset_id: UUID, kind: str, index: int) -> None:
+        self._objects.delete(f"datasets/{dataset_id}/batches/{kind}/{index}.parquet")
+
+    def list_batches(self, dataset_id: UUID, kind: str) -> list[int]:
+        staged = self.get_staged(dataset_id)
+        if staged is not None:
+            return sorted(staged.get("batches", {}).get(kind, []))
+        with self._database.session() as session:
+            record = session.get(DatasetRecord, str(dataset_id))
+        return sorted(record.metadata_json.get("uploaded_batches", {}).get(kind, [])) if record else []
+
+    def finalize(self, dataset_id: UUID, document: dict[str, Any]) -> None:
+        manifest_key = f"datasets/{dataset_id}/manifest.json"
+        self._objects.put_json(manifest_key, document["manifest"])
+        metadata = document["metadata"]
+        with self._database.session() as session:
+            record = session.get(DatasetRecord, str(dataset_id))
+            if record is None:
+                raise OSError("Staged dataset record disappeared before finalize")
+            record.object_key = manifest_key
+            record.status = "ready"
+            record.metadata_json = {key: value for key, value in metadata.items() if key != "uploaded_batches"}
+            record.created_at = _parse_datetime(metadata["created_at"])
+            session.commit()
+
+    def delete_staged(self, dataset_id: UUID) -> None:
+        with self._database.session() as session:
+            record = session.get(DatasetRecord, str(dataset_id))
+            if record is not None and record.status == "uploading":
+                session.delete(record)
+                session.commit()
 
 
 class TrainingMetadataStore:
@@ -95,7 +175,10 @@ class TrainingMetadataStore:
                     object_key=object_key,
                     metadata_json={
                         key: document[key]
-                        for key in ("model_version", "dataset_id", "computed_at", "evaluation_status")
+                        for key in (
+                            "model_version", "dataset_id", "computed_at", "evaluation_status",
+                            "artifact_schema_version",
+                        )
                         if key in document
                     },
                     created_at=_parse_datetime(document["computed_at"]),
@@ -113,12 +196,14 @@ class TrainingMetadataStore:
     def list_artifacts(self) -> list[dict[str, Any]]:
         with self._database.session() as session:
             records = session.scalars(select(ModelRecord).order_by(ModelRecord.model_version)).all()
-        artifacts = []
-        for record in records:
-            artifact = self._objects.get_json(record.object_key)
-            if artifact is not None:
-                artifacts.append(artifact)
-        return artifacts
+        return [
+            {
+                **record.metadata_json,
+                "artifact_schema_version": record.metadata_json.get("artifact_schema_version", 1),
+                "evaluation_status": record.metadata_json.get("evaluation_status", "not_evaluated"),
+            }
+            for record in records
+        ]
 
     def save_active_deployment(self, document: dict[str, Any]) -> None:
         with self._database.session() as session:
@@ -132,4 +217,4 @@ class TrainingMetadataStore:
 
 
 def _parse_datetime(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return datetime.fromisoformat(value)

@@ -4,10 +4,11 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from openai import AsyncOpenAI
+
 from app.application import chat_service
 from app.core.config import Settings
 from app.infrastructure.conversation_store import ConversationStore
-from openai import AsyncOpenAI
 
 
 def response_payload(status="completed", output=None, response_id="resp-test"):
@@ -82,7 +83,9 @@ def run_chat(tmp_path, responses, *, existing=False, catalog=None):
 
 def test_waits_for_completed_response_and_saves_answer(tmp_path):
     result, requests, store, owner, conversation = run_chat(
-        tmp_path, [sse_response(response_payload(output=text_output()))],
+        tmp_path, [sse_response(response_payload(output=text_output(json.dumps({
+            "answer": "Xin chào!", "product_ids": [],
+        }))))],
     )
     assert not isinstance(result, Exception), repr(result)
     assert result.answer == "Xin chào!"
@@ -90,6 +93,17 @@ def test_waits_for_completed_response_and_saves_answer(tmp_path):
     assert [turn.content for turn in store.history(conversation, owner, 12)] == [
         "Xin chào", "Xin chào!",
     ]
+
+
+def test_chat_service_keeps_no_tool_greeting_and_returns_no_products(tmp_path):
+    result, requests, *_ = run_chat(tmp_path, [sse_response(response_payload(output=text_output(json.dumps({
+        "answer": "Xin chào!", "product_ids": [],
+    }))))])
+
+    assert not isinstance(result, Exception), repr(result)
+    assert result.answer == "Xin chào!"
+    assert result.products == []
+    assert len(requests) == 1
 
 
 def test_streams_tool_continuation_and_sends_empty_catalog(tmp_path):
@@ -100,7 +114,9 @@ def test_streams_tool_continuation_and_sends_empty_catalog(tmp_path):
     }
     result, requests, *_ = run_chat(tmp_path, [
         sse_response(response_payload(output=[call], response_id="resp-tool")),
-        sse_response(response_payload(output=text_output("Không tìm thấy sản phẩm."))),
+        sse_response(response_payload(output=text_output(json.dumps({
+            "answer": "Không tìm thấy sản phẩm.", "product_ids": [],
+        })))),
     ], existing=True)
     assert not isinstance(result, Exception), repr(result)
     assert result.answer == "Không tìm thấy sản phẩm."
@@ -116,6 +132,7 @@ def test_streams_tool_continuation_and_sends_empty_catalog(tmp_path):
         {"type": "function_call_output", "call_id": "call-test", "output": "[]"},
     ]
     assert requests[1]["tools"] == requests[0]["tools"]
+    assert requests[1]["text"] == requests[0]["text"]
     assert requests[1]["instructions"] == requests[0]["instructions"]
 
 
@@ -131,7 +148,9 @@ def test_tool_continuation_keeps_all_previous_rounds_in_context(tmp_path):
     result, requests, *_ = run_chat(tmp_path, [
         sse_response(response_payload(output=[calls[0]], response_id="resp-1")),
         sse_response(response_payload(output=[calls[1]], response_id="resp-2")),
-        sse_response(response_payload(output=text_output("Done."))),
+        sse_response(response_payload(output=text_output(json.dumps({
+            "answer": "Done.", "product_ids": [],
+        })))),
     ])
 
     assert not isinstance(result, Exception), repr(result)

@@ -1,5 +1,5 @@
 -- =============================================================================
--- Synthetic recommendation/MLOps dataset for local demo and integration tests.
+-- Synthetic recommendation/recommender dataset for local demo and integration tests.
 --
 -- Run after 01-init.sql, 02-init_mock.sql, 03-init_mock.sql, and (if used)
 -- 04-init_mock_ml.sql. The script intentionally requires the 10 demo shops,
@@ -11,9 +11,9 @@
 -- Customers 1..60 have regular history, 61..70 have two delivered checkouts,
 -- and 71..80 have no delivered checkouts (cold-start coverage).
 -- Thus 340 checkouts have at least one delivered shop order; only those
--- delivered shop-order lines should be exported to MLOps.
+-- delivered shop-order lines should be exported to recommender.
 --
--- No wishlist/click/cart events are required by the current MLOps algorithms.
+-- No wishlist/click/cart events are required by the current recommender algorithms.
 -- All user accounts are synthetic; no real customer data is included.
 -- Re-running is idempotent for the rows owned by this seed namespace.
 -- =============================================================================
@@ -27,10 +27,10 @@ INSERT INTO users (
 )
 SELECT
     ('00000005-0000-0000-0001-' || lpad(n::text, 12, '0'))::uuid,
-    'mlops.demo.customer.' || lpad(n::text, 3, '0') || '@synthetic.invalid',
+    'recommender.demo.customer.' || lpad(n::text, 3, '0') || '@synthetic.invalid',
     '098500' || lpad(n::text, 6, '0'),
     '$argon2id$v=19$m=65536,t=3,p=4$wij5/HQQzPArA1RgaQogcg$dazDD7SwhqHyNXiV7xPJrQF7kAs6Wxl9vVMsst/NhdI',
-    'Khách thử nghiệm MLOps ' || lpad(n::text, 3, '0'),
+    'Khách thử nghiệm recommender ' || lpad(n::text, 3, '0'),
     'active',
     NOW() - INTERVAL '100 days',
     NOW() - INTERVAL '100 days',
@@ -50,16 +50,16 @@ ON CONFLICT (user_id, role_id) DO NOTHING;
 -- Group pairs below are intentionally complementary: 1/2, 3/4, 5/6, 7/8.
 INSERT INTO categories (id, parent_id, name, slug, is_active)
 VALUES
- ('00000005-0000-0000-0005-000000000001','00000003-0000-0000-0005-000000000001','Điện thoại thông minh','mlops-dien-thoai-thong-minh',TRUE),
- ('00000005-0000-0000-0005-000000000002','00000003-0000-0000-0005-000000000001','Ốp lưng và phụ kiện điện thoại','mlops-op-lung-phu-kien-dien-thoai',TRUE),
- ('00000005-0000-0000-0005-000000000003','00000003-0000-0000-0005-000000000002','Laptop văn phòng','mlops-laptop-van-phong',TRUE),
- ('00000005-0000-0000-0005-000000000004','00000003-0000-0000-0005-000000000002','Chuột máy tính','mlops-chuot-may-tinh',TRUE),
- ('00000005-0000-0000-0005-000000000005','00000003-0000-0000-0005-000000000003','Tai nghe không dây','mlops-tai-nghe-khong-day',TRUE),
- ('00000005-0000-0000-0005-000000000006','00000003-0000-0000-0005-000000000003','Phụ kiện âm thanh','mlops-phu-kien-am-thanh',TRUE),
- ('00000005-0000-0000-0005-000000000007','00000003-0000-0000-0005-000000000008','Giày chạy bộ','mlops-giay-chay-bo',TRUE),
- ('00000005-0000-0000-0005-000000000008','00000003-0000-0000-0005-000000000008','Phụ kiện chạy bộ','mlops-phu-kien-chay-bo',TRUE),
- ('00000005-0000-0000-0005-000000000009','00000003-0000-0000-0005-000000000001','Danh mục thử nghiệm không hoạt động 1','mlops-inactive-category-1',FALSE),
- ('00000005-0000-0000-0005-000000000010','00000003-0000-0000-0005-000000000008','Danh mục thử nghiệm không hoạt động 2','mlops-inactive-category-2',FALSE)
+ ('00000005-0000-0000-0005-000000000001','00000003-0000-0000-0005-000000000001','Điện thoại thông minh','recommender-dien-thoai-thong-minh',TRUE),
+ ('00000005-0000-0000-0005-000000000002','00000003-0000-0000-0005-000000000001','Ốp lưng và phụ kiện điện thoại','recommender-op-lung-phu-kien-dien-thoai',TRUE),
+ ('00000005-0000-0000-0005-000000000003','00000003-0000-0000-0005-000000000002','Laptop văn phòng','recommender-laptop-van-phong',TRUE),
+ ('00000005-0000-0000-0005-000000000004','00000003-0000-0000-0005-000000000002','Chuột máy tính','recommender-chuot-may-tinh',TRUE),
+ ('00000005-0000-0000-0005-000000000005','00000003-0000-0000-0005-000000000003','Tai nghe không dây','recommender-tai-nghe-khong-day',TRUE),
+ ('00000005-0000-0000-0005-000000000006','00000003-0000-0000-0005-000000000003','Phụ kiện âm thanh','recommender-phu-kien-am-thanh',TRUE),
+ ('00000005-0000-0000-0005-000000000007','00000003-0000-0000-0005-000000000008','Giày chạy bộ','recommender-giay-chay-bo',TRUE),
+ ('00000005-0000-0000-0005-000000000008','00000003-0000-0000-0005-000000000008','Phụ kiện chạy bộ','recommender-phu-kien-chay-bo',TRUE),
+ ('00000005-0000-0000-0005-000000000009','00000003-0000-0000-0005-000000000001','Danh mục thử nghiệm không hoạt động 1','recommender-inactive-category-1',FALSE),
+ ('00000005-0000-0000-0005-000000000010','00000003-0000-0000-0005-000000000008','Danh mục thử nghiệm không hoạt động 2','recommender-inactive-category-2',FALSE)
 ON CONFLICT (id) DO NOTHING;
 
 -- Dedicated shops for eligibility test cases; never change the existing demo shops.
@@ -70,8 +70,8 @@ INSERT INTO shops (
 SELECT
     ('00000005-0000-0000-0004-' || lpad(n::text, 12, '0'))::uuid,
     ('00000005-0000-0000-0001-' || lpad(n::text, 12, '0'))::uuid,
-    'Gian hàng kiểm thử MLOps ' || n,
-    'mlops-test-shop-' || n,
+    'Gian hàng kiểm thử recommender ' || n,
+    'recommender-test-shop-' || n,
     'Gian hàng tổng hợp giả lập dành cho kiểm thử lọc recommendation.',
     CASE WHEN n IN (1,2) THEN 'inactive' ELSE 'active' END,
     n IN (3,4),
@@ -80,7 +80,7 @@ FROM generate_series(1,4) AS g(n)
 ON CONFLICT (id) DO NOTHING;
 
 -- Store a deterministic product/variant plan for use by later statements.
-CREATE TEMP TABLE _mlops_seed_products (
+CREATE TEMP TABLE _recommender_seed_products (
     product_num INTEGER PRIMARY KEY,
     group_num INTEGER NOT NULL,
     local_num INTEGER NOT NULL,
@@ -101,7 +101,7 @@ CREATE TEMP TABLE _mlops_seed_products (
     quantity_reserved INTEGER NOT NULL
 ) ON COMMIT DROP;
 
-INSERT INTO _mlops_seed_products
+INSERT INTO _recommender_seed_products
 SELECT
     n,
     ((n - 1) % 8) + 1 AS group_num,
@@ -182,18 +182,18 @@ INSERT INTO products (
     published_at, created_at, updated_at
 )
 SELECT product_id, shop_id, category_id, brand_id, product_name,
-       'mlops-recommendation-' || lpad(product_num::text, 4, '0'),
+       'recommender-recommendation-' || lpad(product_num::text, 4, '0'),
        product_description, product_status,
        CASE WHEN product_status = 'approved' THEN NOW() - INTERVAL '90 days' ELSE NULL END,
        NOW() - INTERVAL '100 days', NOW() - INTERVAL '1 day'
-FROM _mlops_seed_products
+FROM _recommender_seed_products
 ON CONFLICT (id) DO NOTHING;
 
 -- 96 recommendation-eligible products have two variants each; excluded cases
 -- have one. Variants are deterministic and attributes are valid JSON.
 INSERT INTO product_variants (id, product_id, sku, price, attributes, is_active)
 SELECT variant_id, product_id, sku, unit_price, attributes, variant_active
-FROM _mlops_seed_products
+FROM _recommender_seed_products
 UNION ALL
 SELECT ('00000005-0000-0000-0009-' || lpad((product_num * 2)::text, 12, '0'))::uuid,
        product_id,
@@ -201,7 +201,7 @@ SELECT ('00000005-0000-0000-0009-' || lpad((product_num * 2)::text, 12, '0'))::u
        unit_price + 10000,
        (attributes::jsonb || jsonb_build_object('mau_sac', 'trắng'))::json,
        TRUE
-FROM _mlops_seed_products
+FROM _recommender_seed_products
 WHERE product_num <= 96
 ON CONFLICT (id) DO NOTHING;
 
@@ -213,20 +213,20 @@ INSERT INTO inventories (
 SELECT ('00000005-0000-0000-0011-' || lpad((product_num * 2 - 1)::text, 12, '0'))::uuid,
        variant_id, quantity_on_hand, quantity_reserved,
        NOW() - INTERVAL '100 days', NOW() - INTERVAL '1 day'
-FROM _mlops_seed_products
+FROM _recommender_seed_products
 UNION ALL
 SELECT ('00000005-0000-0000-0011-' || lpad((product_num * 2)::text, 12, '0'))::uuid,
        ('00000005-0000-0000-0009-' || lpad((product_num * 2)::text, 12, '0'))::uuid,
        quantity_on_hand, quantity_reserved,
        NOW() - INTERVAL '100 days', NOW() - INTERVAL '1 day'
-FROM _mlops_seed_products
+FROM _recommender_seed_products
 WHERE product_num <= 96
 ON CONFLICT (variant_id) DO NOTHING;
 
 -- Marketplace checkout plan. Each basket uses a recurring complementary pair:
 -- phone/case, laptop/mouse, headphones/case, running shoes/socks. Checkout IDs
 -- are the basket key, and each item is placed under its owning shop order.
-CREATE TEMP TABLE _mlops_seed_orders (
+CREATE TEMP TABLE _recommender_seed_orders (
     order_num INTEGER PRIMARY KEY,
     order_id UUID NOT NULL,
     user_id UUID NOT NULL,
@@ -239,7 +239,7 @@ CREATE TEMP TABLE _mlops_seed_orders (
     status_b TEXT NOT NULL
 ) ON COMMIT DROP;
 
-INSERT INTO _mlops_seed_orders
+INSERT INTO _recommender_seed_orders
 SELECT
     n,
     ('00000005-0000-0000-0020-' || lpad(n::text, 12, '0'))::uuid,
@@ -295,15 +295,15 @@ SELECT order_id,
        user_id, order_status,
        totals.total_amount,
        json_build_object(
-         'recipient_name', 'Khách thử nghiệm MLOps',
+         'recipient_name', 'Khách thử nghiệm recommender',
          'recipient_phone', '0985000000',
          'province', 'TP. Hồ Chí Minh', 'district', 'Quận thử nghiệm',
-         'ward', 'Phường thử nghiệm', 'address_line', 'Địa chỉ giả lập MLOps ' || order_num
+         'ward', 'Phường thử nghiệm', 'address_line', 'Địa chỉ giả lập recommender ' || order_num
        ),
        ('00000005-0000-0000-0099-' || lpad(order_num::text, 12, '0'))::uuid,
-       md5('mlops_recommendation_checkout_' || order_num::text),
+       md5('recommender_recommendation_checkout_' || order_num::text),
        0.00, 'FREE_SHIPPING', created_at, created_at + INTERVAL '2 days'
-FROM _mlops_seed_orders seeded
+FROM _recommender_seed_orders seeded
 CROSS JOIN LATERAL (
     SELECT COALESCE(SUM(
         p.unit_price * CASE
@@ -316,13 +316,13 @@ CROSS JOIN LATERAL (
       (2, seeded.product_b_num),
       (3, CASE WHEN seeded.order_num <= 340 THEN seeded.product_c_num ELSE NULL END)
     ) AS line(line_num, product_num)
-    JOIN _mlops_seed_products p ON p.product_num = line.product_num
+    JOIN _recommender_seed_products p ON p.product_num = line.product_num
 ) totals
 ON CONFLICT (id) DO NOTHING;
 
 -- Add one shop-order per purchased shop. All orders pair adjacent shop groups;
 -- mixed orders mark the first shop delivered and the second cancelled.
-CREATE TEMP TABLE _mlops_seed_shop_orders (
+CREATE TEMP TABLE _recommender_seed_shop_orders (
     order_num INTEGER NOT NULL,
     part_num INTEGER NOT NULL,
     shop_order_id UUID PRIMARY KEY,
@@ -332,7 +332,7 @@ CREATE TEMP TABLE _mlops_seed_shop_orders (
     created_at TIMESTAMPTZ NOT NULL
 ) ON COMMIT DROP;
 
-INSERT INTO _mlops_seed_shop_orders
+INSERT INTO _recommender_seed_shop_orders
 SELECT o.order_num, part.part_num,
        ('00000005-0000-0000-0021-' || lpad((o.order_num * 2 - 2 + part.part_num)::text, 12, '0'))::uuid,
        o.order_id,
@@ -342,7 +342,7 @@ SELECT o.order_num, part.part_num,
          ELSE o.status_a
        END,
        o.created_at
-FROM _mlops_seed_orders o
+FROM _recommender_seed_orders o
 CROSS JOIN LATERAL (
     VALUES
       (1, ((o.product_a_num - 1) % 8) + 1),
@@ -360,10 +360,10 @@ SELECT so.shop_order_id, so.order_id, so.shop_id, so.status,
        ), 0),
        so.created_at,
        so.created_at + CASE WHEN so.status = 'DELIVERED' THEN INTERVAL '2 days' ELSE INTERVAL '1 day' END
-FROM _mlops_seed_shop_orders so
-JOIN _mlops_seed_orders o ON o.order_num = so.order_num
-JOIN _mlops_seed_products p_a ON p_a.product_num = o.product_a_num
-JOIN _mlops_seed_products p_b ON p_b.product_num = o.product_b_num
+FROM _recommender_seed_shop_orders so
+JOIN _recommender_seed_orders o ON o.order_num = so.order_num
+JOIN _recommender_seed_products p_a ON p_a.product_num = o.product_a_num
+JOIN _recommender_seed_products p_b ON p_b.product_num = o.product_b_num
 GROUP BY so.shop_order_id, so.order_id, so.shop_id, so.status, so.created_at,
          so.part_num, p_a.unit_price, p_b.unit_price
 ON CONFLICT (id) DO NOTHING;
@@ -385,13 +385,13 @@ SELECT
     p.unit_price,
     CASE WHEN o.order_num % 11 = 0 AND line.line_num = 1 THEN 2 ELSE 1 END,
     p.unit_price * CASE WHEN o.order_num % 11 = 0 AND line.line_num = 1 THEN 2 ELSE 1 END
-FROM _mlops_seed_orders o
+FROM _recommender_seed_orders o
 JOIN LATERAL (
     VALUES (1, o.product_a_num), (2, o.product_b_num)
 ) AS line(line_num, product_num) ON TRUE
-JOIN _mlops_seed_shop_orders so
+JOIN _recommender_seed_shop_orders so
   ON so.order_num = o.order_num AND so.part_num = line.line_num
-JOIN _mlops_seed_products p ON p.product_num = line.product_num
+JOIN _recommender_seed_products p ON p.product_num = line.product_num
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO order_items (
@@ -409,9 +409,9 @@ SELECT
     p.unit_price,
     1,
     p.unit_price
-FROM _mlops_seed_orders o
-JOIN _mlops_seed_products p ON p.product_num = o.product_c_num
-JOIN _mlops_seed_shop_orders so
+FROM _recommender_seed_orders o
+JOIN _recommender_seed_products p ON p.product_num = o.product_c_num
+JOIN _recommender_seed_shop_orders so
   ON so.order_num = o.order_num
  AND so.part_num = 1
  AND so.status = 'DELIVERED'
@@ -428,7 +428,7 @@ FROM (
     FROM shop_orders so
     JOIN order_items oi ON oi.shop_order_id = so.id
     WHERE so.id IN (
-      SELECT shop_order_id FROM _mlops_seed_shop_orders
+      SELECT shop_order_id FROM _recommender_seed_shop_orders
     )
     GROUP BY so.order_id
 ) totals
@@ -440,7 +440,7 @@ SET subtotal_amount = totals.subtotal_amount
 FROM (
     SELECT oi.shop_order_id, SUM(oi.total_amount)::numeric(18,2) AS subtotal_amount
     FROM order_items oi
-    WHERE oi.shop_order_id IN (SELECT shop_order_id FROM _mlops_seed_shop_orders)
+    WHERE oi.shop_order_id IN (SELECT shop_order_id FROM _recommender_seed_shop_orders)
     GROUP BY oi.shop_order_id
 ) totals
 WHERE so.id = totals.shop_order_id;
@@ -455,7 +455,7 @@ SELECT
     ('00000003-0000-0000-0001-000000000002')::uuid,
     'PENDING', status,
     CASE WHEN status = 'DELIVERED' THEN created_at + INTERVAL '2 days' ELSE created_at + INTERVAL '1 day' END
-FROM _mlops_seed_shop_orders
+FROM _recommender_seed_shop_orders
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO shipments (
@@ -469,7 +469,7 @@ SELECT
     CASE WHEN status = 'DELIVERED' THEN 'DELIVERED' ELSE status END,
     created_at,
     CASE WHEN status = 'DELIVERED' THEN created_at + INTERVAL '2 days' ELSE created_at + INTERVAL '1 day' END
-FROM _mlops_seed_shop_orders
+FROM _recommender_seed_shop_orders
 WHERE status IN ('DELIVERED','SHIPPED')
 ON CONFLICT (id) DO NOTHING;
 
@@ -483,7 +483,7 @@ SELECT
     'PENDING',
     seeded.created_at,
     seeded.created_at + INTERVAL '1 day'
-FROM _mlops_seed_orders seeded
+FROM _recommender_seed_orders seeded
 JOIN orders o ON o.id = seeded.order_id
 ON CONFLICT (id) DO NOTHING;
 
@@ -535,7 +535,7 @@ BEGIN
     WHERE id BETWEEN '00000005-0000-0000-0007-000000000001'::uuid
                  AND '00000005-0000-0000-0007-000000000108'::uuid;
     IF seeded_products <> 108 THEN
-        RAISE EXCEPTION 'MLOps seed expected 108 products, found %', seeded_products;
+        RAISE EXCEPTION 'recommender seed expected 108 products, found %', seeded_products;
     END IF;
 
     SELECT COUNT(*) INTO seeded_orders
@@ -543,7 +543,7 @@ BEGIN
     WHERE id BETWEEN '00000005-0000-0000-0020-000000000001'::uuid
                  AND '00000005-0000-0000-0020-000000000400'::uuid;
     IF seeded_orders <> 400 THEN
-        RAISE EXCEPTION 'MLOps seed expected 400 orders, found %', seeded_orders;
+        RAISE EXCEPTION 'recommender seed expected 400 orders, found %', seeded_orders;
     END IF;
 
     SELECT COUNT(DISTINCT so.order_id) INTO delivered_checkouts
@@ -553,7 +553,7 @@ BEGIN
                    AND '00000005-0000-0000-0020-000000000400'::uuid
       AND so.status = 'DELIVERED';
     IF delivered_checkouts <> 340 THEN
-        RAISE EXCEPTION 'MLOps seed expected 340 checkouts with delivered items, found %', delivered_checkouts;
+        RAISE EXCEPTION 'recommender seed expected 340 checkouts with delivered items, found %', delivered_checkouts;
     END IF;
 
     IF EXISTS (
@@ -565,7 +565,7 @@ BEGIN
       GROUP BY o.id
       HAVING o.total_amount <> SUM(so.subtotal_amount)
     ) THEN
-      RAISE EXCEPTION 'MLOps seed has marketplace totals that differ from shop-order subtotals';
+      RAISE EXCEPTION 'recommender seed has marketplace totals that differ from shop-order subtotals';
     END IF;
 
     SELECT COUNT(*) INTO delivered_pairs
@@ -580,7 +580,7 @@ BEGIN
       HAVING COUNT(DISTINCT oi.product_id) >= 2
     ) pairs;
     IF delivered_pairs < 300 THEN
-        RAISE EXCEPTION 'MLOps seed expected at least 300 delivered baskets with pairs, found %', delivered_pairs;
+        RAISE EXCEPTION 'recommender seed expected at least 300 delivered baskets with pairs, found %', delivered_pairs;
     END IF;
 
     -- Enforce product/variant ownership so no order line points across products.
@@ -590,7 +590,7 @@ BEGIN
     WHERE oi.id::text LIKE '00000005-0000-0000-0022-%'
       AND r.status = 'visible';
     IF seeded_reviews < 300 THEN
-      RAISE EXCEPTION 'MLOps seed expected at least 300 visible reviews, found %', seeded_reviews;
+      RAISE EXCEPTION 'recommender seed expected at least 300 visible reviews, found %', seeded_reviews;
     END IF;
 
     SELECT COUNT(DISTINCT r.product_id) INTO reviewed_eligible_products
@@ -600,7 +600,7 @@ BEGIN
       AND r.product_id BETWEEN '00000005-0000-0000-0007-000000000001'::uuid
                            AND '00000005-0000-0000-0007-000000000096'::uuid;
     IF reviewed_eligible_products <> 96 THEN
-      RAISE EXCEPTION 'MLOps seed expected visible reviews on all 96 eligible products, found %', reviewed_eligible_products;
+      RAISE EXCEPTION 'recommender seed expected visible reviews on all 96 eligible products, found %', reviewed_eligible_products;
     END IF;
 
     IF EXISTS (
@@ -612,7 +612,7 @@ BEGIN
                       AND '00000005-0000-0000-0022-000000000999'::uuid
         AND p.id <> v.product_id
     ) THEN
-      RAISE EXCEPTION 'MLOps seed contains an order item whose variant belongs to another product';
+      RAISE EXCEPTION 'recommender seed contains an order item whose variant belongs to another product';
     END IF;
 END $$;
 

@@ -8,7 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.application.ports import ScheduleTraining
 from app.application.training import TrainingJobs
 from app.domain.errors import DatasetNotFound, StorageUnavailable, TrainingJobNotFound
-from app.representation.api.dependencies import get_training_jobs, get_training_scheduler
+from app.representation.api.dependencies import (
+    get_training_jobs,
+    get_training_scheduler,
+)
 from app.representation.api.v1.schemas import TrainingJobCreate
 from app.representation.api.v1.security import require_api_key
 

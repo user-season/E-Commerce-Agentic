@@ -16,10 +16,10 @@ class Settings(BaseSettings):
     max_model_age_hours: int = Field(default=168, ge=1)
     storage_backend: Literal["local", "minio"] = "local"
     training_execution: Literal["background", "worker"] = "background"
-    recommendation_database_url: str = "sqlite+pysqlite:///artifacts/mlops.db"
+    recommendation_database_url: str = "sqlite+pysqlite:///artifacts/recommendation.db"
     minio_endpoint: str = "127.0.0.1:9000"
     minio_access_key: str | None = None
     minio_secret_key: SecretStr | None = None
-    minio_bucket: str = "mlops-artifacts"
+    minio_bucket: str = "recommendation-artifacts"
     minio_secure: bool = False
     # mlflow_tracking_uri: str = Field(default="http://127.0.0.1:5000")

@@ -3,12 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { ShopDetailPage } from '../src/pages/PublicExtrasPages';
 
-const seam = vi.hoisted(() => ({ shopState: {} as Record<string, any> }));
+vi.mock('../src/hooks/useProducts', () => ({ PAGE_SIZE: 9, useProducts: () => seam.productState }));
+
+const seam = vi.hoisted(() => ({ shopState: {} as Record<string, any>, productState: {} as Record<string, any> }));
 vi.mock('../src/features/shop-search/hooks/usePublicShop', () => ({
   usePublicShop: () => seam.shopState,
 }));
 vi.mock('../src/app/providers/MarketplaceProvider', () => ({
-  useMarketplace: () => ({ shops: [], publicProducts: [], followedShops: [], setFollowedShops: vi.fn() }),
+  useMarketplace: () => ({ shops: [], publicProducts: [], followedShops: [], categoryNamesById: {}, setFollowedShops: vi.fn() }),
 }));
 
 const shopId = '00000003-0000-0000-0004-000000000007';
@@ -21,6 +23,7 @@ beforeEach(() => {
     shop: { id: shopId, name: 'Test Shop', description: 'Shop description', is_on_vacation: false },
     loading: false, error: null, refetch: vi.fn(),
   };
+  seam.productState = { products: [], page: { items: [], page: 1, page_size: 9, total: 0, total_pages: 0 }, loading: false, error: null, refetch: vi.fn() };
 });
 
 describe('shop messaging entry', () => {

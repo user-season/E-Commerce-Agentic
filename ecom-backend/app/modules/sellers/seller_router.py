@@ -1,5 +1,7 @@
+import json
+from decimal import Decimal
 from uuid import UUID
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
 from app.api.deps import DB, CurrentUser, AdminUser, ensure_shop_access
 from app.core.errors import conflict, not_found
@@ -34,8 +36,40 @@ def list_shops(
 def search_shops(
     db: DB, search: str | None = Query(default=None, max_length=200),
     page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100),
+    product_search: str | None = Query(default=None, max_length=100),
+    category_id: UUID | None = None,
+    brand: str | None = Query(default=None, min_length=1, max_length=100),
+    min_price: Decimal | None = Query(default=None, ge=0),
+    max_price: Decimal | None = Query(default=None, ge=0),
+    min_rating: Decimal | None = Query(default=None, ge=0, le=5),
+    min_sold: int | None = Query(default=None, ge=0),
+    in_stock: bool | None = None,
+    attributes: str | None = Query(default=None, max_length=1000),
 ):
-    return seller_service.search_public_shops(db, search=search, page=page, page_size=page_size)
+    parsed_attributes = None
+    if attributes is not None:
+        try:
+            parsed_attributes = json.loads(attributes)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(status_code=422, detail="attributes must be a JSON object") from exc
+        if (
+            not isinstance(parsed_attributes, dict)
+            or len(parsed_attributes) > 8
+            or any(
+                not isinstance(key, str) or not key.strip() or len(key) > 40
+                or not isinstance(value, str) or len(value) > 80
+                for key, value in parsed_attributes.items()
+            )
+        ):
+            raise HTTPException(status_code=422, detail="attributes must be a bounded string object")
+    if min_price is not None and max_price is not None and min_price > max_price:
+        raise HTTPException(status_code=422, detail="min_price must be less than or equal to max_price")
+    return seller_service.search_public_shops(
+        db, search=search, page=page, page_size=page_size,
+        product_search=product_search, category_id=category_id, brand=brand,
+        min_price=min_price, max_price=max_price, min_rating=min_rating,
+        min_sold=min_sold, in_stock=in_stock, attributes=parsed_attributes,
+    )
 
 
 @router.get("/shops/{shop_id}", response_model=seller_schemas.ShopRead)

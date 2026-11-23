@@ -1,26 +1,48 @@
 import type { Product } from "../../data/store";
 import type {
   ProductPage,
+  PublicProductDetail,
   PublicProductRead,
 } from "../../lib/api/services/catalogService";
 
 export const MARKETPLACE_CATALOG_PAGE_SIZE = 100;
 
-/** Load every API listing page. A failed page rejects the whole operation. */
-export async function loadAllListingProducts(
+/** Load the initial bounded page. Individual products are fetched when a screen needs them. */
+export async function loadInitialListingProducts(
   listPage: (params: { page: number; page_size: number }) => Promise<ProductPage>,
 ): Promise<PublicProductRead[]> {
   const firstPage = await listPage({ page: 1, page_size: MARKETPLACE_CATALOG_PAGE_SIZE });
-  const remainingPageNumbers = Array.from(
-    { length: Math.max(0, firstPage.total_pages - 1) },
-    (_, index) => index + 2,
-  );
-  const remainingPages = await Promise.all(
-    remainingPageNumbers.map((page) =>
-      listPage({ page, page_size: MARKETPLACE_CATALOG_PAGE_SIZE }),
-    ),
-  );
-  return [firstPage, ...remainingPages].flatMap((page) => page.items);
+  return firstPage.items;
+}
+
+export function mapProductDetail(
+  product: PublicProductDetail,
+  categoryNames: Map<string, string>,
+): Product {
+  const minPrice = Number(product.min_price);
+  return {
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    category: categoryNames.get(product.category_id) ?? product.category_id,
+    brand: product.shop_name,
+    image: product.images[0]?.url ?? product.thumbnail_url ?? "",
+    gallery: product.images.map((image) => image.url),
+    price: minPrice,
+    rating: product.average_rating,
+    reviews: product.review_count,
+    createdAt: product.created_at ?? "",
+    sellerId: product.shop_id,
+    description: product.description ?? "",
+    highlights: [],
+    specifications: [],
+    variants: product.variants.map((variant) => ({
+      id: variant.id,
+      label: Object.entries(variant.attributes).map(([key, value]) => `${key}: ${value}`).join(" / ") || variant.sku,
+      priceDelta: Number(variant.price) - minPrice,
+      stock: variant.available_quantity,
+    })),
+  };
 }
 
 export function mapListingSummary(

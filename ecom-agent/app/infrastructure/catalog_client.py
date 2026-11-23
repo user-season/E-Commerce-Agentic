@@ -3,7 +3,16 @@ from typing import Any
 
 import httpx
 
-from app.domain.chat import ProductCard, SearchProductsArgs
+from app.domain.chat import (
+    CatalogMetadata,
+    CatalogPage,
+    ProductCard,
+    ProductDetail,
+    ReviewPage,
+    SearchProductsArgs,
+    ShopPage,
+    ShopSearchArgs,
+)
 
 
 class CatalogUnavailable(RuntimeError):
@@ -15,14 +24,43 @@ class CatalogClient:
         self.client = client
         self.base_url = base_url.rstrip("/")
 
-    async def search(self, args: SearchProductsArgs) -> list[ProductCard]:
+    async def _get(self, path: str, params: dict[str, Any] | None = None) -> Any:
         try:
-            params = args.backend_params()
-            if "attributes" in params:
-                params["attributes"] = json.dumps(params["attributes"], ensure_ascii=False)
-            response = await self.client.get(f"{self.base_url}/products", params=params)
+            response = await self.client.get(f"{self.base_url}{path}", params=params)
             response.raise_for_status()
-            payload: dict[str, Any] = response.json()
-            return [ProductCard.model_validate(item) for item in payload.get("items", [])]
+            return response.json()
         except (httpx.HTTPError, ValueError, TypeError) as exc:
             raise CatalogUnavailable from exc
+
+    async def search(self, args: SearchProductsArgs) -> CatalogPage:
+        params = args.backend_params()
+        if "attributes" in params:
+            params["attributes"] = json.dumps(params["attributes"], ensure_ascii=False)
+        payload = await self._get("/products", params)
+        return CatalogPage.model_validate(payload)
+
+    async def get_product_detail(self, product_id: str) -> ProductDetail:
+        return ProductDetail.model_validate(await self._get(f"/products/{product_id}"))
+
+    async def get_product_reviews(
+        self, product_id: str, *, page: int = 1, page_size: int = 5,
+    ) -> ReviewPage:
+        payload = await self._get(
+            f"/reviews/product/{product_id}/summary", {"page": page, "page_size": page_size},
+        )
+        return ReviewPage.model_validate(payload)
+
+    async def search_shops(self, args: ShopSearchArgs | dict[str, Any]) -> ShopPage:
+        args = ShopSearchArgs.model_validate(args)
+        params = args.backend_params()
+        if "attributes" in params:
+            params["attributes"] = json.dumps(params["attributes"], ensure_ascii=False)
+        return ShopPage.model_validate(await self._get("/shops/search", params))
+
+    async def get_catalog_metadata(self, kind: str = "all") -> CatalogMetadata:
+        metadata: dict[str, Any] = {"categories": [], "brands": []}
+        if kind in ("all", "categories"):
+            metadata["categories"] = await self._get("/categories")
+        if kind in ("all", "brands"):
+            metadata["brands"] = await self._get("/brands")
+        return CatalogMetadata.model_validate(metadata)

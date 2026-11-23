@@ -1,6 +1,7 @@
 """Application services for dataset export and remote Recommendation job tracking."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -11,11 +12,104 @@ from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.modules.recommendation.client import RecommendationClient, RecommendationServiceError
 from app.modules.recommendation.models import DatasetExtractionJob, TrainingJob
+from app.modules.recommendation.parquet_export import iter_parquet_batches
 from app.modules.recommendation.source_repository import (
     catalog_rows_page,
+    count_catalog_rows,
     count_delivered_rows,
     purchase_rows_page,
 )
+
+
+def _upload_pages(
+    *,
+    kind: str,
+    fetch_page: Callable[[Any], list[dict[str, Any]]],
+    initial_cursor: Any,
+    next_cursor: Callable[[list[dict[str, Any]]], Any],
+    client: RecommendationClient,
+    dataset_id: str,
+    page_size: int,
+) -> None:
+    cursor = initial_cursor
+    batch_index = 0
+    while True:
+        page = fetch_page(cursor)
+        if not page:
+            return
+        for payload in iter_parquet_batches(kind, page):
+            client.upload_dataset_batch(dataset_id, kind, batch_index, payload)
+            batch_index += 1
+        cursor = next_cursor(page)
+        if len(page) < page_size:
+            return
+
+
+def _upload_dataset_snapshot(
+    db: Session,
+    *,
+    lookback_days: int,
+    client: RecommendationClient,
+) -> dict[str, Any]:
+    settings = get_settings()
+    cutoff = datetime.now(UTC) - timedelta(days=lookback_days)
+    snapshot_at = datetime.now(UTC)
+    purchase_count = count_delivered_rows(db, cutoff)
+    catalog_count = count_catalog_rows(db)
+    if purchase_count == 0:
+        raise ValueError("No delivered purchase rows were found in the selected range")
+    if purchase_count > settings.RECOMMENDATION_MAX_PURCHASE_ROWS:
+        raise ValueError("Delivered purchase rows exceed the configured Recommendation export limit")
+    if catalog_count == 0:
+        raise ValueError("No catalog rows are available for the dataset")
+    if catalog_count > settings.RECOMMENDATION_MAX_CATALOG_ROWS:
+        raise ValueError("Catalog rows exceed the configured Recommendation export limit")
+
+    metadata = {
+        "source": "commerce_backend_export",
+        "snapshot_at": _iso(snapshot_at),
+        "source_range": {"start": _iso(cutoff), "end": _iso(snapshot_at)},
+        "purchase_row_count": purchase_count,
+        "catalog_row_count": catalog_count,
+    }
+    staged = client.stage_dataset(metadata)
+    dataset_id = staged["dataset_id"]
+
+    def fetch_purchases(cursor: tuple[datetime, UUID, UUID] | None) -> list[dict[str, Any]]:
+        return purchase_rows_page(
+            db, cutoff=cutoff, after=cursor, page_size=settings.RECOMMENDATION_EXPORT_PAGE_SIZE,
+        )
+
+    def next_purchase_cursor(page: list[dict[str, Any]]) -> tuple[datetime, UUID, UUID]:
+        last = page[-1]
+        return (
+            datetime.fromisoformat(last["purchased_at"]), UUID(last["order_id"]), last["line_id"],
+        )
+
+    def fetch_catalog(cursor: UUID | None) -> list[dict[str, Any]]:
+        return catalog_rows_page(
+            db, after_product_id=cursor, page_size=settings.RECOMMENDATION_EXPORT_PAGE_SIZE,
+        )
+
+    _upload_pages(
+        kind="purchases",
+        fetch_page=fetch_purchases,
+        initial_cursor=None,
+        next_cursor=next_purchase_cursor,
+        client=client,
+        dataset_id=dataset_id,
+        page_size=settings.RECOMMENDATION_EXPORT_PAGE_SIZE,
+    )
+    _upload_pages(
+        kind="catalog",
+        fetch_page=fetch_catalog,
+        initial_cursor=None,
+        next_cursor=lambda page: UUID(page[-1]["product_id"]),
+        client=client,
+        dataset_id=dataset_id,
+        page_size=settings.RECOMMENDATION_EXPORT_PAGE_SIZE,
+    )
+    return client.finalize_dataset(dataset_id)
 
 
 def extract_dataset(db: Session, *, lookback_days: int) -> dict[str, Any]:
@@ -96,17 +190,16 @@ def run_extraction_job(job_id: UUID) -> None:
 
     try:
         with SessionLocal() as db:
-            snapshot = extract_dataset(db, lookback_days=lookback_days)
-        with SessionLocal() as db:
             job = db.get(DatasetExtractionJob, job_id)
             if job is None:
                 return
             job.stage = "uploading"
             job.heartbeat_at = datetime.now(UTC)
-            _append_event(job, "uploading", "Uploading snapshot to Recommendation")
+            _append_event(job, "uploading", "Uploading Parquet batches to Recommendation")
             db.commit()
-
-        result = RecommendationClient().create_dataset(snapshot)
+            result = _upload_dataset_snapshot(
+                db, lookback_days=lookback_days, client=RecommendationClient(),
+            )
         with SessionLocal() as db:
             job = db.get(DatasetExtractionJob, job_id)
             if job is None:

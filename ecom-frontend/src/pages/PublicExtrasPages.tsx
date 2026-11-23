@@ -1,14 +1,34 @@
-import { Link, useParams } from 'react-router';
+import { useEffect, useMemo } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { Store, Heart, MessageCircle, Tag } from 'lucide-react';
 import { useMarketplace } from '../app/providers/MarketplaceProvider';
+import { mapListingSummary } from '../app/providers/marketplaceCatalog';
 import { ProductCard } from '../components/product/ProductCard';
 import { useShop } from '../app/providers/ShopProvider';
 import { usePublicShop } from '../features/shop-search/hooks/usePublicShop';
+import { useShopProducts } from '../features/shop-search/hooks/useShopProducts';
+import { ListingPagination } from '../features/product-listing/components/ListingPagination';
 
 export function ShopDetailPage() {
   const { shopId } = useParams();
   const m = useMarketplace();
+  const [params, setParams] = useSearchParams();
+  const requestedPage = Number(params.get('page') || 1);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const { products: summaries, total, totalPages, loading: productsLoading, error: productsError, refetch: refetchProducts } = useShopProducts(shopId, page);
+  const products = useMemo(() => {
+    const categoryNames = new Map(Object.entries(m.categoryNamesById));
+    return summaries.map((summary) => mapListingSummary(summary, categoryNames));
+  }, [summaries, m.categoryNamesById]);
   const { shop, loading, error, refetch } = usePublicShop(shopId);
+
+  useEffect(() => {
+    if (totalPages > 0 && page > totalPages) {
+      const next = new URLSearchParams(params);
+      next.set('page', String(totalPages));
+      setParams(next, { replace: true });
+    }
+  }, [page, params, setParams, totalPages]);
 
   if (loading) return <main className="container public-extra"><p role="status">Đang tải cửa hàng...</p></main>;
   if (error) return <main className="container public-extra"><div role="alert"><p>{error}</p><button type="button" onClick={refetch}>Thử lại</button></div></main>;
@@ -26,7 +46,6 @@ export function ShopDetailPage() {
     );
   }
 
-  const products = m.publicProducts.filter((p) => p.sellerId === shop.id);
   const followed = m.followedShops.includes(shop.id);
 
   return (
@@ -39,7 +58,7 @@ export function ShopDetailPage() {
           <span className="eyebrow">CỬA HÀNG NAOH</span>
           <h1>{shop.name}</h1>
           <p>{shop.description || 'Chưa có mô tả gian hàng.'}</p>
-          <small>{products.length} sản phẩm{shop.is_on_vacation ? ' · Cửa hàng đang tạm nghỉ' : ''}</small>
+          <small>{total} sản phẩm{shop.is_on_vacation ? ' · Cửa hàng đang tạm nghỉ' : ''}</small>
         </div>
         <div className="shop-banner-actions">
           <Link
@@ -72,16 +91,30 @@ export function ShopDetailPage() {
       )}
 
       <h2>Sản phẩm tại {shop.name}</h2>
-      {products.length === 0 ? (
+      {productsLoading ? (
+        <p role="status" style={{ padding: '24px 0', color: 'var(--text-secondary)' }}>Đang tải sản phẩm...</p>
+      ) : productsError ? (
+        <div role="alert" style={{ padding: '24px 0', color: 'var(--text-secondary)' }}>
+          <p>{productsError}</p>
+          <button type="button" onClick={refetchProducts}>Thử lại</button>
+        </div>
+      ) : products.length === 0 ? (
         <p style={{ padding: '24px 0', color: 'var(--text-secondary)' }}>
           Gian hàng chưa đăng sản phẩm nào.
         </p>
       ) : (
-        <div className="product-grid">
-          {products.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-        </div>
+        <>
+          <div className="product-grid">
+            {products.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+          <ListingPagination page={page} pages={totalPages} onChange={(nextPage) => {
+            const next = new URLSearchParams(params);
+            next.set('page', String(nextPage));
+            setParams(next);
+          }} />
+        </>
       )}
     </main>
   );

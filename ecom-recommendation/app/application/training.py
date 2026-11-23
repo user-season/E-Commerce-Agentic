@@ -1,5 +1,6 @@
 """Training job lifecycle, independent of HTTP and concrete ML libraries."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -23,10 +24,17 @@ def _evaluation_details(artifact: Document) -> Document | None:
 
 
 class TrainingJobs:
-    def __init__(self, datasets: DatasetRepository, jobs: TrainingRepository, trainer: Trainer):
+    def __init__(
+        self,
+        datasets: DatasetRepository,
+        jobs: TrainingRepository,
+        trainer: Trainer,
+        dataset_loader: Callable[[UUID], Document] | None = None,
+    ):
         self.datasets = datasets
         self.jobs = jobs
         self.trainer = trainer
+        self.dataset_loader = dataset_loader or datasets.get
 
     def submit(self, dataset_id: UUID, schedule: ScheduleTraining | None = None) -> Document:
         if self.datasets.get(dataset_id) is None:
@@ -63,7 +71,7 @@ class TrainingJobs:
         if job is None:
             return
         try:
-            dataset = self.datasets.get(dataset_id)
+            dataset = self.dataset_loader(dataset_id)
             if dataset is None:
                 raise ValueError("Dataset was not found while training was running.")
             artifact, model_version = self.trainer(dataset, dataset_id)

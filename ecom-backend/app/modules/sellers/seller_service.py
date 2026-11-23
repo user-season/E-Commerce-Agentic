@@ -11,6 +11,7 @@ from app.modules.sellers.seller_schemas import (
     SellerApplicationCreate, ConversationRead, MessageRead, ShopPage, ShopRead,
 )
 from app.modules.users.user_models import User
+from app.modules.catalog import repository as catalog_repository
 from app.modules.admin.service import audit
 
 
@@ -32,10 +33,28 @@ def list_public_shops(db: Session, *, search: str | None = None, limit: int = 30
 
 def search_public_shops(
     db: Session, *, search: str | None = None, page: int = 1, page_size: int = 20,
+    product_search: str | None = None, category_id: UUID | None = None,
+    brand: str | None = None, min_price=None, max_price=None, min_rating=None,
+    min_sold: int | None = None, in_stock: bool | None = None,
+    attributes: dict[str, str] | None = None,
 ) -> ShopPage:
     query = _public_shop_query(search)
+    product_filtered = any((
+        product_search, category_id, brand, min_price is not None, max_price is not None,
+        min_rating is not None, min_sold is not None, in_stock is not None, attributes,
+    ))
+    if product_filtered:
+        shop_ids = catalog_repository.public_shop_ids(
+            db, product_search=product_search, category_id=category_id, brand=brand,
+            min_price=min_price, max_price=max_price, min_rating=min_rating,
+            min_sold=min_sold, in_stock=in_stock, attributes=attributes,
+        )
+        query = query.where(Shop.id.in_(shop_ids))
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
-    shops = list_public_shops(db, search=search, limit=page_size, offset=(page - 1) * page_size)
+    shops = db.scalars(
+        query.order_by(Shop.created_at.desc(), Shop.id)
+        .offset((page - 1) * page_size).limit(page_size)
+    ).all()
     return ShopPage(
         items=[ShopRead.model_validate(shop) for shop in shops],
         page=page, page_size=page_size, total=total,

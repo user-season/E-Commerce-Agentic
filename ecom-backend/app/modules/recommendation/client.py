@@ -24,14 +24,48 @@ class RecommendationClient:
 
     def create_dataset(self, snapshot: dict[str, Any]) -> dict[str, Any]:
         result = self._request("POST", "/datasets", json=snapshot)
-        dataset_id = result.get("dataset_id")
-        if result.get("status") != "ready" or not isinstance(dataset_id, str):
+        return self._validate_dataset_response(result, "ready")
+
+    def stage_dataset(self, metadata: dict[str, Any]) -> dict[str, Any]:
+        result = self._request("POST", "/datasets/staging", json=metadata)
+        return self._validate_dataset_response(result, "uploading")
+
+    def upload_dataset_batch(self, dataset_id: str, kind: str, index: int, payload: bytes) -> dict[str, Any]:
+        self._validate_dataset_id(dataset_id)
+        if kind not in {"purchases", "catalog"} or index < 0:
+            raise RecommendationServiceError("Invalid Recommendation dataset batch path")
+        result = self._request(
+            "PUT",
+            f"/datasets/{dataset_id}/batches/{kind}/{index}",
+            content=payload,
+            headers={"Content-Type": "application/vnd.apache.parquet"},
+        )
+        if result.get("dataset_id") != dataset_id or result.get("batch_index") != index:
+            raise RecommendationServiceError("Recommendation returned an invalid dataset batch response")
+        return result
+
+    def finalize_dataset(self, dataset_id: str) -> dict[str, Any]:
+        self._validate_dataset_id(dataset_id)
+        result = self._request("POST", f"/datasets/{dataset_id}/finalize")
+        finalized = self._validate_dataset_response(result, "ready")
+        if finalized["dataset_id"] != dataset_id:
             raise RecommendationServiceError("Recommendation returned an invalid dataset response")
+        return finalized
+
+    @staticmethod
+    def _validate_dataset_response(result: dict[str, Any], expected_status: str) -> dict[str, Any]:
+        dataset_id = result.get("dataset_id")
+        if result.get("status") != expected_status or not isinstance(dataset_id, str):
+            raise RecommendationServiceError("Recommendation returned an invalid dataset response")
+        RecommendationClient._validate_dataset_id(dataset_id)
+        return result
+
+    @staticmethod
+    def _validate_dataset_id(dataset_id: str) -> None:
         try:
             UUID(dataset_id)
         except ValueError as exc:
             raise RecommendationServiceError("Recommendation returned an invalid dataset ID") from exc
-        return result
 
     def list_models(self) -> list[dict[str, Any]]:
         return self._request_list("GET", "/models")

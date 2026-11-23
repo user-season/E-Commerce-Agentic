@@ -57,6 +57,9 @@ def test_registry_omits_corrupt_artifact_but_rejects_direct_read():
     models = Models(repository)
 
     assert [item["model_version"] for item in models.list()] == ["rec-unit"]
+    assert models.list()[0]["dataset_id"] == repository.artifacts["rec-unit"]["dataset_id"]
+    assert models.list()[0]["computed_at"] == repository.artifacts["rec-unit"]["computed_at"]
+    assert models.list()[0]["evaluation_status"] == "not_evaluated"
     with pytest.raises(ModelArtifactInvalid):
         models.get("rec-bad")
     with pytest.raises(ModelNotFound):

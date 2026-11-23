@@ -3,7 +3,7 @@
  * Tương ứng với backend: POST /auth/register, POST /auth/login, GET /auth/me
  */
 import { apiGet, apiPost, refreshAccessToken } from "../client";
-import { tokenStore } from "../tokenStore";
+import { isAuthOperationCurrent, tokenStore } from "../tokenStore";
 
 // ─── Types khớp với backend schemas ─────────────────────────────────────────
 
@@ -52,15 +52,22 @@ export async function register(
  * Đăng nhập – lưu access token vào tokenStore và trả về thông tin user.
  */
 export async function login(payload: LoginRequest): Promise<UserResponse> {
+  const generation = tokenStore.beginAuthOperation();
   const token = await apiPost<TokenResponse>("/auth/login", {
     ...payload,
     email: payload.email.trim().toLowerCase(),
   });
-  tokenStore.set(token.access_token);
+  if (!tokenStore.set(token.access_token, generation)) {
+    throw new Error("Authentication operation superseded");
+  }
   try {
-    return await apiGet<UserResponse>("/auth/me");
+    const user = await apiGet<UserResponse>("/auth/me");
+    if (!isAuthOperationCurrent(generation)) {
+      throw new Error("Authentication operation superseded");
+    }
+    return user;
   } catch (error) {
-    tokenStore.clear();
+    tokenStore.invalidate(generation);
     throw error;
   }
 }
@@ -69,9 +76,27 @@ export async function refresh(): Promise<void> {
   await refreshAccessToken();
 }
 
+let restoreGeneration: number | null = null;
+
 export async function restoreSession(): Promise<UserResponse> {
-  await refresh();
-  return getMe();
+  const generation = restoreGeneration ?? tokenStore.beginAuthOperation();
+  restoreGeneration = generation;
+  try {
+    await refreshAccessToken(generation);
+    if (!isAuthOperationCurrent(generation)) {
+      throw new Error("Authentication operation superseded");
+    }
+    const user = await getMe();
+    if (!isAuthOperationCurrent(generation)) {
+      throw new Error("Authentication operation superseded");
+    }
+    return user;
+  } catch (error) {
+    tokenStore.invalidate(generation);
+    throw error;
+  } finally {
+    if (restoreGeneration === generation) restoreGeneration = null;
+  }
 }
 
 /** Lấy thông tin user hiện tại bằng access token trong bộ nhớ. */

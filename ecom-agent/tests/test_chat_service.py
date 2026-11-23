@@ -2,7 +2,7 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from openai.types.responses import ResponseFunctionToolCall
@@ -11,17 +11,31 @@ from app.application.chat_service import SEARCH_TOOL, ChatService
 from app.core.config import Settings
 from app.domain.chat import ConversationState, ProductCard, SearchProductsArgs
 
+FAKE_PRODUCT_ID = UUID("00000000-0000-0000-0000-000000000001")
+FAKE_PRODUCT = ProductCard(
+    id=FAKE_PRODUCT_ID, name="Phone X", slug="phone-x", category_id=UUID("00000000-0000-0000-0000-000000000002"),
+    min_price=1500000, average_rating=4.5, review_count=2, sold_count=3, thumbnail_url=None,
+    selected_variant={"price": "1500000", "available_quantity": 1},
+)
+FAKE_PRODUCT_2_ID = UUID("00000000-0000-0000-0000-000000000003")
+FAKE_PRODUCT_2 = FAKE_PRODUCT.model_copy(update={
+    "id": FAKE_PRODUCT_2_ID, "name": "Phone Y", "slug": "phone-y",
+})
+FAKE_PRODUCT_NOT_SEARCHED = UUID("00000000-0000-0000-0000-000000000099")
+
 
 class FakeResponses:
-    def __init__(self, tool_arguments=None):
+    def __init__(self, tool_arguments=None, selection_arguments=None):
         self.calls = 0
         self.inputs = []
-        self.tool_arguments = tool_arguments or [
+        self.selection_arguments = selection_arguments
+        default_tool_arguments = (
             '{"search":"phone","category_id":null,"min_price":null,'
             '"max_price":null,"min_rating":null,"min_sold":null,'
             '"brand":null,"attributes":null,"in_stock":null,'
             '"sort":"newest","page":1,"page_size":8,"clear_filters":[]}'
-        ]
+        )
+        self.tool_arguments = [default_tool_arguments] if tool_arguments is None else tool_arguments
 
     @asynccontextmanager
     async def stream(self, **kwargs):
@@ -36,8 +50,11 @@ class FakeResponses:
                 type="function_call", name="search_products", call_id=f"call-{self.calls}",
                 arguments=arguments,
             )], output_text="", status="completed")
+        selection = {"answer": "Tìm thấy một sản phẩm phù hợp.", "product_ids": []}
+        if self.selection_arguments:
+            selection.update(self.selection_arguments)
         return SimpleNamespace(
-            id=f"resp-{self.calls}", output=[], output_text="Tìm thấy một sản phẩm phù hợp.", status="completed",
+            id=f"resp-{self.calls}", output=[], output_text=json.dumps(selection), status="completed",
         )
 
 
@@ -64,16 +81,13 @@ class FakeStore:
 
 
 class FakeCatalog:
-    def __init__(self):
+    def __init__(self, products=None):
         self.searches = []
+        self.products = [FAKE_PRODUCT, FAKE_PRODUCT_2] if products is None else products
 
     async def search(self, args):
         self.searches.append(args)
-        return [ProductCard(
-            id=uuid4(), name="Phone X", slug="phone-x", category_id=uuid4(), min_price=1500000,
-            average_rating=4.5, review_count=2, sold_count=3, thumbnail_url=None,
-            selected_variant={"price": "1500000", "available_quantity": 1},
-        )]
+        return self.products
 
 
 def test_search_tool_attributes_use_strict_compatible_fixed_shape():
@@ -99,6 +113,18 @@ def test_chat_service_searches_catalog_and_persists_turn():
     asyncio.run(_assert_chat_service_searches_catalog_and_persists_turn())
 
 
+def test_chat_service_returns_only_model_selected_catalog_products():
+    asyncio.run(_assert_chat_service_returns_only_model_selected_catalog_products())
+
+
+def test_chat_service_discards_ids_not_returned_by_current_catalog_search():
+    asyncio.run(_assert_chat_service_discards_unmatched_product_ids())
+
+
+def test_chat_service_returns_no_cards_when_model_selects_none():
+    asyncio.run(_assert_chat_service_returns_no_cards_when_model_selects_none())
+
+
 def test_chat_service_converts_attribute_entries_to_catalog_mapping():
     asyncio.run(_assert_chat_service_converts_attribute_entries_to_catalog_mapping())
 
@@ -107,12 +133,13 @@ async def _assert_chat_service_converts_attribute_entries_to_catalog_mapping():
     settings = Settings(
         OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
     )
-    responses = FakeResponses([
+    tool_arguments = (
         '{"search":null,"category_id":null,"min_price":null,"max_price":null,'
         '"min_rating":null,"min_sold":null,"brand":null,'
         '"attributes":[{"key":"color","value":"đen"},{"key":"size","value":"M"}],'
         '"in_stock":null,"clear_filters":[],"sort":"newest","page":1,"page_size":8}'
-    ])
+    )
+    responses = FakeResponses([tool_arguments])
     catalog = FakeCatalog()
     service = ChatService(
         settings=settings, openai=SimpleNamespace(responses=responses), catalog=catalog, store=FakeStore(),
@@ -156,7 +183,9 @@ async def _assert_chat_service_searches_catalog_and_persists_turn():
     settings = Settings(
         OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
     )
-    responses = FakeResponses()
+    responses = FakeResponses(selection_arguments={
+        "answer": "Phone X là lựa chọn phù hợp.", "product_ids": [str(FAKE_PRODUCT_ID)],
+    })
     store = FakeStore()
     catalog = FakeCatalog()
     service = ChatService(
@@ -168,12 +197,62 @@ async def _assert_chat_service_searches_catalog_and_persists_turn():
 
     result = await service.send(uuid4(), "Tìm điện thoại", None)
 
-    assert result.answer == "Tìm thấy một sản phẩm phù hợp."
-    assert result.products[0].name == "Phone X"
-    assert store.saved[0][2:4] == ("Tìm điện thoại", "Tìm thấy một sản phẩm phù hợp.")
+    assert result.answer == "Phone X là lựa chọn phù hợp."
+    assert result.products == [FAKE_PRODUCT]
+    assert store.saved[0][2:4] == ("Tìm điện thoại", "Phone X là lựa chọn phù hợp.")
     assert store.saved[0][4].filters.search == "phone"
-    assert store.saved[0][4].result_ids == [result.products[0].id]
+    assert store.saved[0][4].result_ids == [FAKE_PRODUCT_ID, FAKE_PRODUCT_2_ID]
     assert responses.calls == 2
+
+
+async def _assert_chat_service_returns_only_model_selected_catalog_products():
+    settings = Settings(
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+    )
+    responses = FakeResponses(selection_arguments={
+        "answer": "Phone Y phù hợp.", "product_ids": [str(FAKE_PRODUCT_2.id)],
+    })
+    service = ChatService(
+        settings=settings, openai=SimpleNamespace(responses=responses),
+        catalog=FakeCatalog(), store=FakeStore(),
+    )
+
+    result = await service.send(uuid4(), "Tìm một điện thoại", None)
+
+    assert result.answer == "Phone Y phù hợp."
+    assert result.products == [FAKE_PRODUCT_2]
+
+
+async def _assert_chat_service_discards_unmatched_product_ids():
+    settings = Settings(
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+    )
+    responses = FakeResponses(selection_arguments={
+        "product_ids": [str(FAKE_PRODUCT_ID), str(FAKE_PRODUCT_NOT_SEARCHED)],
+    })
+    service = ChatService(
+        settings=settings, openai=SimpleNamespace(responses=responses),
+        catalog=FakeCatalog(), store=FakeStore(),
+    )
+
+    result = await service.send(uuid4(), "Tìm điện thoại", None)
+
+    assert result.products == [FAKE_PRODUCT]
+
+
+async def _assert_chat_service_returns_no_cards_when_model_selects_none():
+    settings = Settings(
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+    )
+    responses = FakeResponses(selection_arguments={"product_ids": []})
+    service = ChatService(
+        settings=settings, openai=SimpleNamespace(responses=responses),
+        catalog=FakeCatalog(), store=FakeStore(),
+    )
+
+    result = await service.send(uuid4(), "Tìm điện thoại", None)
+
+    assert result.products == []
 
 
 def test_chat_service_retains_filters_when_refining_search():
@@ -271,11 +350,14 @@ async def _assert_chat_service_retains_filters():
         OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
     )
     conversation_id, owner_id = uuid4(), uuid4()
-    responses = FakeResponses([
+    tool_arguments = (
         '{"search":null,"category_id":null,"min_price":null,"max_price":25000000,'
         '"min_rating":null,"min_sold":null,"brand":"Sony","attributes":null,'
         '"in_stock":null,"clear_filters":[],"sort":"price_desc","page":3,"page_size":5}'
-    ])
+    )
+    responses = FakeResponses(
+        [tool_arguments], selection_arguments={"product_ids": [str(FAKE_PRODUCT_ID)]},
+    )
     state = ConversationState(filters=SearchProductsArgs(
         search="laptop", max_price=20000000, sort="price_desc", page=3, page_size=5,
     ))
@@ -285,7 +367,7 @@ async def _assert_chat_service_retains_filters():
         settings=settings, openai=SimpleNamespace(responses=responses), catalog=catalog, store=store,
     )
 
-    result = await service.send(owner_id, "Tăng ngân sách lên 25 triệu và ưu tiên Sony", conversation_id)
+    await service.send(owner_id, "Tăng ngân sách lên 25 triệu và ưu tiên Sony", conversation_id)
 
     assert catalog.searches[0].search == "laptop"
     assert catalog.searches[0].max_price == 25000000
@@ -296,4 +378,4 @@ async def _assert_chat_service_retains_filters():
     assert store.saved[0][4].filters.search == "laptop"
     assert store.saved[0][4].filters.max_price == 25000000
     assert store.saved[0][4].filters.brand == "Sony"
-    assert store.saved[0][4].result_ids == [result.products[0].id]
+    assert store.saved[0][4].result_ids == [FAKE_PRODUCT_ID, FAKE_PRODUCT_2_ID]

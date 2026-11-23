@@ -47,7 +47,7 @@ function formatShippingAddress(address: Record<string, unknown>) {
 
 export function OrdersPage() {
   const auth = useAuth();
-  const { orders, loading, error } = useOrders(auth.isAuthenticated);
+  const { orders, page, totalPages, loading, error, setPage } = useOrders(auth.isAuthenticated);
   return (
     <>
       <PageHeading
@@ -92,6 +92,11 @@ export function OrdersPage() {
               </div>
             </article>
           ))}
+          {totalPages > 1 && <nav aria-label="Phân trang đơn hàng" className="workspace-row">
+            <button type="button" disabled={page <= 1 || loading} onClick={() => setPage(page - 1)}>Trước</button>
+            <span>{page}/{totalPages}</span>
+            <button type="button" disabled={page >= totalPages || loading} onClick={() => setPage(page + 1)}>Tiếp</button>
+          </nav>}
         </div>
       )}
     </>

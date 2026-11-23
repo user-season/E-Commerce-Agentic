@@ -22,7 +22,10 @@ def add_cart_item(payload: schemas.AddCartItem, db: DB, user: CurrentUser):
 
 @router.patch("/items/{item_id}")
 def update_cart_item(item_id: UUID, payload: schemas.UpdateCartItem, db: DB, user: CurrentUser):
-    item = db.scalar(select(CartItem).join(Cart).where(CartItem.id == item_id, Cart.user_id == user.id))
+    cart_id = db.scalar(select(Cart.id).where(Cart.user_id == user.id).with_for_update())
+    if not cart_id:
+        raise not_found("Cart item")
+    item = db.scalar(select(CartItem).where(CartItem.id == item_id, CartItem.cart_id == cart_id))
     if not item:
         raise not_found("Cart item")
     item.quantity = payload.quantity
@@ -32,7 +35,10 @@ def update_cart_item(item_id: UUID, payload: schemas.UpdateCartItem, db: DB, use
 
 @router.delete("/items/{item_id}", status_code=204)
 def delete_cart_item(item_id: UUID, db: DB, user: CurrentUser):
-    item = db.scalar(select(CartItem).join(Cart).where(CartItem.id == item_id, Cart.user_id == user.id))
+    cart_id = db.scalar(select(Cart.id).where(Cart.user_id == user.id).with_for_update())
+    if not cart_id:
+        raise not_found("Cart item")
+    item = db.scalar(select(CartItem).where(CartItem.id == item_id, CartItem.cart_id == cart_id))
     if not item:
         raise not_found("Cart item")
     db.delete(item)

@@ -80,6 +80,41 @@ describe("ChatWidget accessibility", () => {
     expect(markup).toContain("950.000₫");
   });
 
+  it.each([2900000, "2900000.00"])("formats card and comparison prices from %s", (price) => {
+    seam.auth = { user: { id: "customer-1" }, isAuthenticated: true };
+    seam.isOpen = true;
+    seam.messages = [{
+      id: 1,
+      role: "assistant",
+      content: "Sản phẩm phù hợp.",
+      products: [{ id: "phone-1", name: "Điện thoại", min_price: price, thumbnail_url: null }],
+      comparison: [{ name: "Điện thoại", price }],
+    }];
+
+    const markup = renderWidget();
+
+    expect(markup).toContain('<small>2.900.000₫</small>');
+    expect(markup).toContain('<dd>2.900.000₫</dd>');
+  });
+
+  it("renders backend-selected shop cards", () => {
+    seam.auth = { user: { id: "customer-1" }, isAuthenticated: true };
+    seam.isOpen = true;
+    seam.messages = [{
+      id: 1,
+      role: "assistant",
+      content: "Cửa hàng phù hợp.",
+      products: [],
+      shops: [{ id: "shop-1", name: "Samsung Store", slug: "samsung-store", status: "active" }],
+    }];
+
+    const markup = renderWidget();
+
+    expect(markup).toContain('aria-label="Cửa hàng được gợi ý"');
+    expect(markup).toContain("Samsung Store");
+    expect(markup).toContain('href="/shops/shop-1"');
+  });
+
   it("renders a login action for guests and does not expose the composer", () => {
     seam.location = { pathname: "/products", search: "?q=headphones" };
     seam.isOpen = true;

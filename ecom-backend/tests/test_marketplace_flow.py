@@ -218,9 +218,28 @@ def test_seller_admin_customer_end_to_end(client, db):
     assert len(remaining_cart.json()['items']) == 1
     assert remaining_cart.json()['items'][0]['id'] == unselected_item_id
     order_id = checkout.json()['id']
-    order_summaries = client.get('/api/v1/orders', headers=customer)
+    order_summaries = client.get('/api/v1/orders?page=1&page_size=1', headers=customer)
     assert order_summaries.status_code == 200, order_summaries.text
-    summary = next(item for item in order_summaries.json() if item['id'] == order_id)
+    customer_page = order_summaries.json()
+    assert customer_page['total'] == 1
+    assert customer_page['total_pages'] == 1
+    assert len(customer_page['items']) == 1
+    assert client.get('/api/v1/orders?page=2&page_size=1', headers=customer).json()['items'] == []
+    assert client.get('/api/v1/orders?page=0', headers=customer).status_code == 422
+    summary = next(item for item in customer_page['items'] if item['id'] == order_id)
+    assert client.get('/api/v1/orders', headers=outsider).json()['items'] == []
+    review_candidates = client.get('/api/v1/reviews/candidates', headers=customer)
+    assert review_candidates.status_code == 200, review_candidates.text
+    assert review_candidates.json()['items'] == []
+    assert client.get('/api/v1/reviews/candidates', headers=outsider).json()['items'] == []
+    assert client.get('/api/v1/seller/shops/{shop_id}/orders?page=1&page_size=1'.format(shop_id=shop_id), headers=seller).status_code == 200
+    assert client.get('/api/v1/seller/shops/{shop_id}/orders?page=0'.format(shop_id=shop_id), headers=seller).status_code == 422
+    seller_page = client.get(f'/api/v1/seller/shops/{shop_id}/orders?page=1&page_size=1', headers=seller).json()
+    assert seller_page['total'] == 1
+    assert seller_page['total_pages'] == 1
+    assert len(seller_page['items']) == 1
+    assert client.get(f'/api/v1/seller/shops/{shop_id}/orders', headers=outsider).status_code == 403
+    summary = next(item for item in customer_page['items'] if item['id'] == order_id)
     assert summary['items'][0]['product_id'] == product_id
     assert summary['items'][0]['product_name'] == 'Basic T shirt'
     assert summary['items'][0]['sku_snapshot'] == 'SHIRT-BLACK-M'
@@ -233,9 +252,9 @@ def test_seller_admin_customer_end_to_end(client, db):
     assert detail.json()['shop_orders'][0]['shop_name'] == 'NAOH Shop'
     assert detail.json()['shop_orders'][0]['items'][0]['product_id'] == product_id
     part_id = detail.json()['shop_orders'][0]['order']['id']
-    seller_orders = client.get(f'/api/v1/seller/shops/{shop_id}/orders', headers=seller)
+    seller_orders = client.get(f'/api/v1/seller/shops/{shop_id}/orders?page=1&page_size=1', headers=seller)
     assert seller_orders.status_code == 200, seller_orders.text
-    seller_order = next(row for row in seller_orders.json() if row['id'] == part_id)
+    seller_order = next(row for row in seller_orders.json()['items'] if row['id'] == part_id)
     assert seller_order['order_number'] == detail.json()['order']['order_number']
     assert seller_order['customer_name'] == 'Test Person'
     assert seller_order['customer_email'] == 'buyer@example.com'
@@ -266,12 +285,19 @@ def test_seller_admin_customer_end_to_end(client, db):
     delivered = client.post(f'/api/v1/orders/shop-orders/{part_id}/received', headers=customer)
     assert delivered.status_code == 200
     assert delivered.json()['status'] == 'DELIVERED'
+    candidates = client.get('/api/v1/reviews/candidates', headers=customer).json()
+    assert [item['id'] for item in candidates['items']] == [detail.json()['shop_orders'][0]['items'][0]['id']]
+    assert client.get('/api/v1/reviews/candidates', headers=outsider).json()['items'] == []
     review = client.post('/api/v1/reviews', headers=customer, json={
         'order_item_id': detail.json()['shop_orders'][0]['items'][0]['id'],
         'rating': 5, 'comment': 'Great shirt'
     })
     assert review.status_code == 201, review.text
-    assert len(client.get(f'/api/v1/reviews/product/{product_id}').json()) == 1
+    assert client.get('/api/v1/reviews/candidates', headers=customer).json()['items'] == []
+    public_reviews = client.get(f'/api/v1/reviews/product/{product_id}').json()
+    assert public_reviews['review_count'] == 1
+    assert len(public_reviews['items']) == 1
+    assert set(public_reviews['items'][0]) == {'rating', 'comment', 'created_at'}
 
 
 def test_seller_can_cancel_before_shipment_and_releases_inventory(client, db):

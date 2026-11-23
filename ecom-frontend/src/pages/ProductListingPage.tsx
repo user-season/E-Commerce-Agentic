@@ -37,11 +37,11 @@ export default function ProductListingPage() {
         <span>/</span>
         <strong>Sản phẩm</strong>
       </div>
-      <section className="container listing-intro">
+      {/* <section className="container listing-intro">
         <span className="listing-eyebrow">BỘ SƯU TẬP NAOH</span>
         <h1>Khám phá sản phẩm</h1>
         <p>Những lựa chọn công nghệ và phong cách sống dành riêng cho bạn.</p>
-      </section>
+      </section> */}
       <div className="container listing-layout" id="products">
         <FilterSidebar
           filters={filters}

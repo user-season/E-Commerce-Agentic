@@ -159,6 +159,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   // cartItems contains only the guest cart; authenticated data lives in serverCart.
   useEffect(() => persist(CART_KEY, cartItems), [cartItems]);
+  const guestProductIds = [...new Set(cartItems.map((item) => item.productId))];
+  const guestProductKey = isServerCart ? '' : JSON.stringify(guestProductIds);
+  useEffect(() => {
+    if (!guestProductIds.length || isServerCart) return;
+    market.ensureProducts(guestProductIds)
+      .catch(() => setToast('Không thể tải sản phẩm trong giỏ hàng. Vui lòng thử lại.'));
+  }, [guestProductKey, isServerCart, market.ensureProducts]);
   useEffect(() => persist(GUEST_WISHLIST_KEY, wishlist), [wishlist]);
   useEffect(() => {
     try { localStorage.removeItem(LEGACY_WISHLIST_KEY); } catch { /* storage may be unavailable */ }
