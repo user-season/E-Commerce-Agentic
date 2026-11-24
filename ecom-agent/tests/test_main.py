@@ -2,6 +2,7 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -13,6 +14,8 @@ def test_lifespan_uses_configured_openai_api_base(tmp_path, monkeypatch):
     settings = Settings(
         OPENAI_API_BASE="https://gateway.example/v1",
         OPENAI_API_KEY="test-key",
+        OPENAI_MODEL="test-model",
+        BACKEND_API_URL="http://backend/api/v1",
         JWT_SECRET="test-secret",
         CONVERSATION_DB_PATH=tmp_path / "conversations.sqlite3",
     )
@@ -46,3 +49,14 @@ def test_health_does_not_call_external_services(monkeypatch):
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
     openai_factory.assert_not_called()
+
+
+def test_lifespan_fails_fast_when_required_settings_missing(monkeypatch):
+    monkeypatch.setattr(main, "get_settings", lambda: Settings(OPENAI_API_KEY="", JWT_SECRET=""))
+
+    async def run_lifespan():
+        async with main.lifespan(FastAPI()):
+            pass
+
+    with pytest.raises(RuntimeError, match="Missing required runtime settings"):
+        asyncio.run(run_lifespan())

@@ -101,9 +101,10 @@ def test_search_tool_attributes_use_strict_compatible_fixed_shape():
     assert item["required"] == ["key", "value"]
     assert item["additionalProperties"] is False
     assert properties["clear_filters"]["items"]["enum"] == [
-        "search", "category_id", "min_price", "max_price", "min_rating",
+        "search", "category_id", "shop_id", "min_price", "max_price", "min_rating",
         "min_sold", "brand", "attributes", "in_stock",
     ]
+    assert "shop_id" in properties
     assert "clear_filters" in SEARCH_TOOL["parameters"]["required"]
     assert "propertyNames" not in attributes
     assert "additionalProperties" not in attributes

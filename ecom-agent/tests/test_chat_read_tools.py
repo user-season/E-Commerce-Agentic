@@ -12,13 +12,16 @@ from app.core.config import Settings
 from app.domain.chat import (
     CatalogMetadata,
     CatalogPage,
+    ConversationState,
     ProductCard,
     ProductDetail,
     PublicReview,
+    RecentItem,
     ReviewPage,
     ShopCard,
     ShopPage,
 )
+from app.infrastructure.catalog_client import CatalogNotFound
 
 PRODUCT_ID = UUID("00000000-0000-0000-0000-000000000011")
 SHOP_ID = UUID("00000000-0000-0000-0000-000000000022")
@@ -218,3 +221,104 @@ def test_product_detail_mismatched_backend_id_is_not_returned():
     with pytest.raises(ValueError):
         _run("get_product_detail", {"product_id": str(PRODUCT_ID)},
              {"answer": "Details", "product_ids": [str(PRODUCT_ID)], "shop_ids": []}, catalog=catalog)
+
+
+def test_prompt_context_includes_recent_items_and_selected_product():
+    state = ConversationState(
+        result_ids=[PRODUCT_ID],
+        recent_products=[RecentItem(id=PRODUCT_ID, name="Galaxy Phone")],
+        recent_shops=[RecentItem(id=SHOP_ID, name="Samsung Store")],
+        selected_product_id=PRODUCT_ID,
+        pending_clarification="Bạn cần bản dung lượng nào?",
+    )
+    _, responses, _, _ = _run(
+        "get_catalog_metadata", {"kind": "categories"},
+        {
+            "answer": "Đây là danh mục.", "product_ids": [], "shop_ids": [],
+            "compare_product_ids": [], "clarification": None,
+        },
+        state=state,
+    )
+    system_state = responses.inputs[0]["input"][1]["content"]
+    assert "Galaxy Phone" in system_state
+    assert "Samsung Store" in system_state
+    assert str(PRODUCT_ID) in system_state
+    assert "Bạn cần bản dung lượng nào?" in system_state
+
+
+def test_comparison_and_clarification_are_grounded_and_saved():
+    second = PRODUCT.model_copy(update={"id": uuid4(), "name": "Galaxy Ultra", "slug": "galaxy-ultra"})
+
+    class TwoProductCatalog(FakeCatalog):
+        async def search(self, args):
+            self.search_calls.append(args)
+            return CatalogPage(items=[PRODUCT, second], page=1, page_size=8, total=2, total_pages=1)
+
+    args = {
+        "search": "Galaxy", "shop_id": str(SHOP_ID), "category_id": None, "min_price": None,
+        "max_price": None, "min_rating": None, "min_sold": None, "brand": None, "attributes": None,
+        "in_stock": None, "clear_filters": [], "sort": "newest", "page": 1, "page_size": 8,
+    }
+    result, _, catalog, store = _run(
+        "search_products", args,
+        {
+            "answer": "So sánh 2 mẫu Galaxy.",
+            "product_ids": [str(PRODUCT_ID), str(second.id)],
+            "shop_ids": [],
+            "compare_product_ids": [str(PRODUCT_ID), str(second.id)],
+            "clarification": "Bạn ưu tiên giá hay pin?",
+        },
+        catalog=TwoProductCatalog(),
+    )
+    assert catalog.search_calls[0].shop_id == SHOP_ID
+    assert [row["name"] for row in result.comparison] == ["Galaxy Phone", "Galaxy Ultra"]
+    assert result.clarification == "Bạn ưu tiên giá hay pin?"
+    assert store.saved[0][2].pending_clarification == "Bạn ưu tiên giá hay pin?"
+    assert [item.id for item in store.saved[0][2].recent_products] == [PRODUCT_ID, second.id]
+
+
+def test_catalog_not_found_returns_structured_tool_error_for_recovery():
+    class MissingCatalog(FakeCatalog):
+        async def get_product_detail(self, product_id):
+            raise CatalogNotFound("Product not found")
+
+    result, responses, _, _ = _run(
+        "get_product_detail", {"product_id": str(PRODUCT_ID)},
+        {"answer": "Sản phẩm hiện không tồn tại.", "product_ids": [], "shop_ids": []},
+        catalog=MissingCatalog(),
+    )
+    assert result.answer == "Sản phẩm hiện không tồn tại."
+    tool_output = json.loads(responses.inputs[1]["input"][-1]["output"])
+    assert tool_output["error"] == "not_found"
+
+
+def test_max_tool_rounds_forces_final_synthesis_instead_of_crashing():
+    class LoopingResponses:
+        def __init__(self):
+            self.calls = []
+
+        @asynccontextmanager
+        async def stream(self, **kwargs):
+            self.calls.append(kwargs)
+            if kwargs.get("tool_choice") == "none":
+                output, text = [], json.dumps({"answer": "Tổng hợp kết quả.", "product_ids": []})
+            else:
+                output = [ResponseFunctionToolCall(
+                    type="function_call", name="get_catalog_metadata",
+                    call_id=f"call-{len(self.calls)}", arguments='{"kind":"all"}',
+                )]
+                text = ""
+            yield SimpleNamespace(get_final_response=lambda: _final_response(output, text))
+
+    settings = Settings(
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret",
+        CONVERSATION_DB_PATH=":memory:", MAX_TOOL_ROUNDS=1,
+    )
+    responses = LoopingResponses()
+    service = ChatService(
+        settings=settings, openai=SimpleNamespace(responses=responses),
+        catalog=FakeCatalog(), store=FakeStore(),
+    )
+    result = asyncio.run(service.send(uuid4(), "Xem danh mục", None))
+    assert result.answer == "Tổng hợp kết quả."
+    assert responses.calls[-1]["tool_choice"] == "none"

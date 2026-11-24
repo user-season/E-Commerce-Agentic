@@ -6,10 +6,13 @@ export interface ChatShop {
   slug: string;
   description: string | null;
   status: string;
+  is_on_vacation?: boolean;
 }
 
 export interface ChatProduct {
   id: string;
+  shop_id?: string | null;
+  shop_name?: string | null;
   name: string;
   slug: string;
   category_id: string;

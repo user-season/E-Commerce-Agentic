@@ -14,14 +14,30 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: SecretStr = Field(default=SecretStr(""))
     OPENAI_MODEL: str = ""
     OPENAI_TIMEOUT_SECONDS: float = Field(default=30, gt=0, le=120)
-    
+
     BACKEND_API_URL: str = ""
     JWT_SECRET: SecretStr = Field(default=SecretStr(""))
     CONVERSATION_DB_PATH: Path = Path("./data/conversations.sqlite3")
     BACKEND_TIMEOUT_SECONDS: float = Field(default=10, gt=0, le=60)
 
-    MAX_TOOL_ROUNDS: int = Field(default=2, ge=1, le=4)
+    MAX_TOOL_ROUNDS: int = Field(default=5, ge=1, le=8)
     MAX_HISTORY_MESSAGES: int = Field(default=12, ge=2, le=40)
+    RATE_LIMIT_REQUESTS: int = Field(default=30, ge=1, le=1000)
+    RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
+
+    def validate_runtime(self) -> None:
+        missing = [
+            name
+            for name, value in (
+                ("OPENAI_API_KEY", self.OPENAI_API_KEY.get_secret_value()),
+                ("OPENAI_MODEL", self.OPENAI_MODEL),
+                ("BACKEND_API_URL", self.BACKEND_API_URL),
+                ("JWT_SECRET", self.JWT_SECRET.get_secret_value()),
+            )
+            if not value.strip()
+        ]
+        if missing:
+            raise RuntimeError(f"Missing required runtime settings: {', '.join(missing)}")
 
 
 @lru_cache

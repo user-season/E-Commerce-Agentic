@@ -14,6 +14,7 @@ from app.representation.api.v1.v1_routes import router as v1_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
+    settings.validate_runtime()
     http_client = httpx.AsyncClient(timeout=settings.BACKEND_TIMEOUT_SECONDS)
     openai_client = AsyncOpenAI(
         api_key=settings.OPENAI_API_KEY.get_secret_value(),

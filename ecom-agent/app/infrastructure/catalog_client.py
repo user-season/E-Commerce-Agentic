@@ -6,7 +6,6 @@ import httpx
 from app.domain.chat import (
     CatalogMetadata,
     CatalogPage,
-    ProductCard,
     ProductDetail,
     ReviewPage,
     SearchProductsArgs,
@@ -16,6 +15,14 @@ from app.domain.chat import (
 
 
 class CatalogUnavailable(RuntimeError):
+    pass
+
+
+class CatalogNotFound(RuntimeError):
+    pass
+
+
+class CatalogRequestError(RuntimeError):
     pass
 
 
@@ -29,6 +36,13 @@ class CatalogClient:
             response = await self.client.get(f"{self.base_url}{path}", params=params)
             response.raise_for_status()
             return response.json()
+        except httpx.HTTPStatusError as exc:
+            status_code = exc.response.status_code
+            if status_code == 404:
+                raise CatalogNotFound(f"Catalog resource not found: {path}") from exc
+            if 400 <= status_code < 500:
+                raise CatalogRequestError(f"Catalog rejected request ({status_code})") from exc
+            raise CatalogUnavailable from exc
         except (httpx.HTTPError, ValueError, TypeError) as exc:
             raise CatalogUnavailable from exc
 

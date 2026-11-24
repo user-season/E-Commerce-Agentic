@@ -6,9 +6,12 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain.chat import SearchProductsArgs
-from app.infrastructure.catalog_client import CatalogClient, CatalogUnavailable
-
-
+from app.infrastructure.catalog_client import (
+    CatalogClient,
+    CatalogNotFound,
+    CatalogRequestError,
+    CatalogUnavailable,
+)
 
 
 def test_catalog_client_calls_only_products_and_maps_backend_card():
@@ -148,6 +151,26 @@ def test_new_catalog_methods_raise_for_bad_backend_responses():
         try:
             with pytest.raises(CatalogUnavailable):
                 await catalog.get_product_detail("8dc95357-5e32-4bcc-9f00-bc7cad8fbdbf")
+        finally:
+            await client.aclose()
+
+    asyncio.run(scenario())
+
+
+def test_catalog_client_distinguishes_not_found_and_client_errors():
+    async def scenario():
+        async def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("/missing"):
+                return httpx.Response(404, json={"detail": "Not found"})
+            return httpx.Response(422, json={"detail": "Validation error"})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        catalog = CatalogClient(client, "http://backend/api/v1")
+        try:
+            with pytest.raises(CatalogNotFound):
+                await catalog.get_product_detail("missing")
+            with pytest.raises(CatalogRequestError):
+                await catalog.get_product_detail("bad")
         finally:
             await client.aclose()
 

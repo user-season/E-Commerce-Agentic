@@ -127,7 +127,7 @@ def test_streams_tool_continuation_and_sends_empty_catalog(tmp_path):
         {"role": "user", "content": "old question"},
         {"role": "assistant", "content": "old answer"},
         {"role": "user", "content": "Xin chào"},
-        {"role": "system", "content": 'Current structured conversation state: {"sort": "newest", "page": 1, "page_size": 8}'},
+        {"role": "system", "content": 'Current structured conversation state: {"filters": {"sort": "newest", "page": 1, "page_size": 8}}'},
         call,
         {"type": "function_call_output", "call_id": "call-test", "output": "[]"},
     ]
@@ -158,7 +158,7 @@ def test_tool_continuation_keeps_all_previous_rounds_in_context(tmp_path):
     assert all("previous_response_id" not in request for request in requests[1:])
     state_context = {
         "role": "system",
-        "content": 'Current structured conversation state: {"sort": "newest", "page": 1, "page_size": 8}',
+        "content": 'Current structured conversation state: {"filters": {"sort": "newest", "page": 1, "page_size": 8}}',
     }
     assert requests[1]["input"] == [
         {"role": "user", "content": "Xin chào"},
