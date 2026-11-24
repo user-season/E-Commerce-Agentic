@@ -16,7 +16,8 @@ from app.domain.errors import DatasetNotFound, StorageUnavailable, TrainingJobNo
 
 def _evaluation_details(artifact: Document) -> Document | None:
     fields = (
-        "metrics", "split_boundary_at", "train_order_count", "test_order_count",
+        "metrics", "baselines", "catalog_coverage", "split_boundary_at",
+        "train_order_count", "test_order_count",
         "evaluated_interactions", "evaluated_users", "unevaluable_interactions",
         "catalog_snapshot_at", "k",
     )

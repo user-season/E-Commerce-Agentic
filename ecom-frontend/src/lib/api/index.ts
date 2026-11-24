@@ -23,6 +23,8 @@ export type {
   TrainingJobRead,
   DatasetExtractionCreate,
   DatasetExtractionRead,
+  RecommendationModelSummary,
+  ActiveDeploymentRead,
 } from "./services/adminService";
 export type { SellerApplicationRead, ShopRead } from "./services/sellerService";
 export type { AddressRead } from "./services/usersService";

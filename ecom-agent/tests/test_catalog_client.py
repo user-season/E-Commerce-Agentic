@@ -5,7 +5,7 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from app.domain.chat import SearchProductsArgs
+from app.domain.chat import RecommendationsArgs, SearchProductsArgs
 from app.infrastructure.catalog_client import (
     CatalogClient,
     CatalogNotFound,
@@ -173,5 +173,59 @@ def test_catalog_client_distinguishes_not_found_and_client_errors():
                 await catalog.get_product_detail("bad")
         finally:
             await client.aclose()
+
+    asyncio.run(scenario())
+
+
+def test_catalog_client_fetches_personal_and_similar_recommendations():
+    product_id = "8dc95357-5e32-4bcc-9f00-bc7cad8fbdbf"
+
+    async def scenario():
+        seen = []
+        product_payload = {
+            "id": product_id,
+            "name": "Phone X",
+            "slug": "phone-x",
+            "category_id": "5d2d187c-bc5c-42c3-9fa1-c6be6aee91ef",
+            "min_price": "1500000",
+            "average_rating": 4.5,
+            "review_count": 8,
+            "sold_count": 12,
+            "thumbnail_url": None,
+            "selected_variant": {"id": "f6a3434a-84e4-47b4-8c8e-c1f19ce918ad", "price": "1500000", "available_quantity": 2},
+        }
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            seen.append((request.method, request.url.path, request.headers.get("authorization")))
+            return httpx.Response(200, json={
+                "model_version": "rec-v1",
+                "strategy": "hybrid",
+                "items": [{
+                    "product_id": product_id,
+                    "score": 0.9,
+                    "reasons": ["frequently_bought_together"],
+                    "product": product_payload,
+                }],
+            })
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        catalog = CatalogClient(client, "http://backend/api/v1")
+        try:
+            personal = await catalog.get_recommendations(
+                RecommendationsArgs(mode="personal", limit=4),
+                access_token="jwt-token-123",
+            )
+            similar = await catalog.get_recommendations(
+                RecommendationsArgs(mode="similar", seed_product_ids=[product_id], limit=4),
+            )
+        finally:
+            await client.aclose()
+
+        assert personal.items[0].product.name == "Phone X"
+        assert similar.strategy == "hybrid"
+        assert seen == [
+            ("GET", "/api/v1/recommendations/customer/me", "Bearer jwt-token-123"),
+            ("POST", "/api/v1/recommendations/items", None),
+        ]
 
     asyncio.run(scenario())

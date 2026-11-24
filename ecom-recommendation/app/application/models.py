@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import threading
+import time
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -16,11 +18,52 @@ from app.domain.errors import (
 )
 
 ARTIFACT_SCHEMA_VERSION = 1
+DEFAULT_ARTIFACT_CACHE_TTL_SECONDS = 60.0
+
+
+class ArtifactCache:
+    """Thread-safe short-lived cache for the validated active recommendation artifact."""
+
+    def __init__(self, ttl_seconds: float = DEFAULT_ARTIFACT_CACHE_TTL_SECONDS):
+        self._ttl_seconds = ttl_seconds
+        self._lock = threading.Lock()
+        self._version: str | None = None
+        self._artifact: Document | None = None
+        self._expires_at: float = 0.0
+
+    def get(self, model_version: str) -> Document | None:
+        with self._lock:
+            if (
+                self._version == model_version
+                and self._artifact is not None
+                and time.monotonic() < self._expires_at
+            ):
+                return self._artifact
+            return None
+
+    def set(self, model_version: str, artifact: Document) -> None:
+        with self._lock:
+            self._version = model_version
+            self._artifact = artifact
+            self._expires_at = time.monotonic() + self._ttl_seconds
+
+    def invalidate(self, model_version: str | None = None) -> None:
+        with self._lock:
+            if model_version is None or self._version == model_version:
+                self._version = None
+                self._artifact = None
+                self._expires_at = 0.0
 
 
 class Models:
-    def __init__(self, repository: TrainingRepository):
+    def __init__(
+        self,
+        repository: TrainingRepository,
+        *,
+        artifact_cache: ArtifactCache | None = None,
+    ):
         self.repository = repository
+        self._artifact_cache = artifact_cache
 
     def list(self) -> list[Document]:
         summaries = []
@@ -59,9 +102,11 @@ class Models:
             self.repository.save_active_deployment(deployment)
         except OSError as exc:
             raise StorageUnavailable from exc
+        if self._artifact_cache is not None:
+            self._artifact_cache.set(model_version, artifact)
         return deployment
 
-    def active(self) -> Document:
+    def _load_active_artifact(self, *, use_cache: bool) -> tuple[Document, Document]:
         deployment = self.repository.get_active_deployment()
         if not isinstance(deployment, dict):
             raise ActiveModelUnavailable
@@ -72,13 +117,27 @@ class Models:
             _validate_model_version(version)
         except ModelNotFound as exc:
             raise ActiveModelUnavailable from exc
+        if use_cache and self._artifact_cache is not None:
+            cached = self._artifact_cache.get(version)
+            if cached is not None:
+                return deployment, cached
         artifact = self.repository.get_artifact(version)
         if artifact is None:
+            if self._artifact_cache is not None:
+                self._artifact_cache.invalidate(version)
             raise ActiveModelUnavailable
         try:
             self._validate(artifact, version)
         except ModelArtifactInvalid as exc:
+            if self._artifact_cache is not None:
+                self._artifact_cache.invalidate(version)
             raise ActiveModelUnavailable from exc
+        if self._artifact_cache is not None:
+            self._artifact_cache.set(version, artifact)
+        return deployment, artifact
+
+    def active(self) -> Document:
+        deployment, artifact = self._load_active_artifact(use_cache=False)
         return {
             **deployment,
             "evaluation_status": artifact.get("evaluation_status", "not_evaluated"),
@@ -87,12 +146,8 @@ class Models:
     def recommend(
         self, seed_product_ids: list[str], exclude_product_ids: list[str], limit: int
     ) -> Document:
-        deployment = self.active()
-        version = deployment["model_version"]
-        artifact = self.repository.get_artifact(str(version))
-        if artifact is None:
-            raise ActiveModelUnavailable
-
+        deployment, artifact = self._load_active_artifact(use_cache=True)
+        version = str(deployment["model_version"])
         ranked = rank_recommendations(artifact, seed_product_ids, exclude_product_ids, limit)
         return {"model_version": version, **ranked}
 

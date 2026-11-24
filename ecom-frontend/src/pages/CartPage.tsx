@@ -1,14 +1,75 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ArrowRight, ChevronRight, ShoppingBag } from "lucide-react";
 import { useCart } from "../features/cart/hooks/useCart";
 import { calculateCartTotals } from "../features/cart/utils/cartTotals";
 import { CartItemRow } from "../features/cart/components/CartItemRow";
 import { CartSummary } from "../features/cart/components/CartSummary";
+import { useMarketplace } from "../app/providers/MarketplaceProvider";
+import { mapListingSummary } from "../app/providers/marketplaceCatalog";
+import { ProductCard } from "../components/product/ProductCard";
+import { recommendationService } from "../lib/api";
+import type { Product } from "../data/store";
+
+function CartRecommendations({ productIds }: { productIds: string[] }) {
+  const { categoryNamesById } = useMarketplace();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [strategy, setStrategy] = useState<string>("");
+  const seedKey = productIds.join(",");
+
+  useEffect(() => {
+    if (!seedKey) {
+      setProducts([]);
+      return;
+    }
+    const ids = seedKey.split(",");
+    let active = true;
+    recommendationService.getItemRecommendations(ids, ids, 4)
+      .then((data) => {
+        if (!active) return;
+        const categoryMap = new Map(Object.entries(categoryNamesById));
+        setStrategy(data.strategy);
+        setProducts(
+          data.items.slice(0, 4).map(({ product }) => mapListingSummary(product, categoryMap)),
+        );
+      })
+      .catch(() => {
+        if (active) setProducts([]);
+      });
+    return () => { active = false; };
+  }, [seedKey, categoryNamesById]);
+
+  if (!products.length) return null;
+
+  const heading = strategy === "popularity_fallback"
+    ? "Có thể bạn quan tâm"
+    : "Gợi ý mua kèm cho giỏ hàng";
+
+  return (
+    <section className="section" aria-labelledby="cart-recommended-title">
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">MUA KÈM</span>
+          <h2 id="cart-recommended-title">{heading}</h2>
+        </div>
+      </div>
+      <div className="product-grid">
+        {products.map((product) => (
+          <ProductCard key={product.id} product={product} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function CartPage() {
   const navigate = useNavigate();
   const { cartLines, setQuantity, clearCart, prepareCheckout, cartError, cartLoading, isServerCart, refreshCart } = useCart();
   const [selected, setSelected] = useState<string[] | null>(null);
+  const cartProductIds = useMemo(
+    () => Array.from(new Set(cartLines.map((line) => String(line.product.id)))),
+    [cartLines],
+  );
   const selectedKeys =
     selected === null
       ? cartLines.map((l) => l.key)
@@ -99,6 +160,7 @@ export default function CartPage() {
           <CartSummary totals={totals} onCheckout={checkout} />
         </div>
       )}
+      {cartProductIds.length > 0 && <CartRecommendations productIds={cartProductIds} />}
     </main>
   );
 }

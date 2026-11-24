@@ -104,6 +104,7 @@ def test_search_tool_attributes_use_strict_compatible_fixed_shape():
         "search", "category_id", "shop_id", "min_price", "max_price", "min_rating",
         "min_sold", "brand", "attributes", "in_stock",
     ]
+    assert properties["clear_filters"]["description"]
     assert "shop_id" in properties
     assert "clear_filters" in SEARCH_TOOL["parameters"]["required"]
     assert "propertyNames" not in attributes
@@ -172,12 +173,16 @@ async def _assert_chat_service_rejects_invalid_attribute_entries():
             "page_size": 8,
         }
         responses = FakeResponses([json.dumps(response_args)])
+        catalog = FakeCatalog()
         service = ChatService(
             settings=settings, openai=SimpleNamespace(responses=responses),
-            catalog=FakeCatalog(), store=FakeStore(),
+            catalog=catalog, store=FakeStore(),
         )
-        with pytest.raises(ValueError):
-            await service.send(uuid4(), "Tìm sản phẩm", None)
+        await service.send(uuid4(), "Tìm sản phẩm", None)
+
+        assert catalog.searches == []
+        tool_output = json.loads(responses.inputs[1][-1]["output"])
+        assert tool_output["error"] == "invalid_arguments"
 
 
 async def _assert_chat_service_searches_catalog_and_persists_turn():
@@ -290,32 +295,107 @@ def test_chat_service_reset_clears_criteria_and_preserves_sort_and_page_size():
     ))
 
 
-def test_chat_service_rejects_conflicting_and_unknown_filter_clears():
-    asyncio.run(_assert_chat_service_rejects_filter_clears())
+def test_chat_service_normalizes_overlapping_clear_filters_with_new_value():
+    shop_id = uuid4()
+    asyncio.run(_assert_chat_service_filter_update(
+        initial=SearchProductsArgs(search="Samsung", brand="Samsung", max_price=20_000_000),
+        arguments={
+            "search": "iPhone",
+            "shop_id": str(shop_id),
+            "clear_filters": ["search", "brand"],
+            "page": 1,
+        },
+        expected={
+            "search": "iPhone",
+            "shop_id": shop_id,
+            "brand": None,
+            "max_price": 20_000_000,
+            "page": 1,
+        },
+    ))
 
 
-async def _assert_chat_service_rejects_filter_clears():
+def test_chat_service_recovers_from_invalid_tool_arguments():
+    asyncio.run(_assert_chat_service_recovers_from_invalid_tool_arguments())
+
+
+async def _assert_chat_service_recovers_from_invalid_tool_arguments():
     settings = Settings(
         OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
     )
-    for arguments in (
-        {"search": "phone", "clear_filters": ["search"]},
-        {"clear_filters": ["sort"]},
-    ):
-        tool_arguments = {
+    valid_args = json.dumps({
+        "search": "iPhone", "shop_id": None, "category_id": None, "min_price": None,
+        "max_price": None, "min_rating": None, "min_sold": None, "brand": None,
+        "attributes": None, "in_stock": None, "sort": "newest", "page": 1,
+        "page_size": 8, "clear_filters": ["max_price"],
+    })
+    invalid_cases = (
+        json.dumps({
             "search": None, "category_id": None, "min_price": None, "max_price": None,
             "min_rating": None, "min_sold": None, "brand": None, "attributes": None,
             "in_stock": None, "sort": "newest", "page": 1, "page_size": 8,
+            "clear_filters": ["sort"],
+        }),
+        json.dumps({
+            "search": None, "category_id": None, "min_price": 200, "max_price": None,
+            "min_rating": None, "min_sold": None, "brand": None, "attributes": None,
+            "in_stock": None, "sort": "newest", "page": 1, "page_size": 8,
             "clear_filters": [],
-            **arguments,
-        }
+        }),
+        "{not-valid-json",
+    )
+
+    class RecoveryResponses:
+        def __init__(self, first_arguments: str):
+            self.calls = 0
+            self.inputs = []
+            self.first_arguments = first_arguments
+
+        @asynccontextmanager
+        async def stream(self, **kwargs):
+            self.inputs.append(kwargs["input"])
+            yield SimpleNamespace(get_final_response=self.final_response)
+
+        async def final_response(self):
+            self.calls += 1
+            if self.calls == 1:
+                return SimpleNamespace(id="resp-1", output=[ResponseFunctionToolCall(
+                    type="function_call", name="search_products", call_id="call-1",
+                    arguments=self.first_arguments,
+                )], output_text="", status="completed")
+            if self.calls == 2:
+                return SimpleNamespace(id="resp-2", output=[ResponseFunctionToolCall(
+                    type="function_call", name="search_products", call_id="call-2",
+                    arguments=valid_args,
+                )], output_text="", status="completed")
+            return SimpleNamespace(
+                id="resp-3", output=[],
+                output_text=json.dumps({"answer": "Đã tìm thấy iPhone.", "product_ids": [str(FAKE_PRODUCT_ID)]}),
+                status="completed",
+            )
+
+    for bad_arguments in invalid_cases:
+        conversation_id, owner_id = uuid4(), uuid4()
+        initial_state = ConversationState(filters=SearchProductsArgs(max_price=100))
+        responses = RecoveryResponses(bad_arguments)
+        catalog = FakeCatalog()
+        store = FakeStore(state=initial_state)
         service = ChatService(
             settings=settings,
-            openai=SimpleNamespace(responses=FakeResponses([json.dumps(tool_arguments)])),
-            catalog=FakeCatalog(), store=FakeStore(),
+            openai=SimpleNamespace(responses=responses),
+            catalog=catalog,
+            store=store,
         )
-        with pytest.raises(ValueError):
-            await service.send(uuid4(), "Update filters", None)
+
+        result = await service.send(owner_id, "Tìm iPhone", conversation_id)
+
+        first_tool_output = json.loads(responses.inputs[1][-1]["output"])
+        assert first_tool_output["error"] == "invalid_arguments"
+        assert len(catalog.searches) == 1
+        assert catalog.searches[0].search == "iPhone"
+        assert catalog.searches[0].max_price is None
+        assert result.answer == "Đã tìm thấy iPhone."
+        assert result.products == [FAKE_PRODUCT]
 
 
 async def _assert_chat_service_filter_update(initial, arguments, expected):

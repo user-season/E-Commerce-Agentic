@@ -69,6 +69,23 @@ def test_co_purchase_rejects_invalid_neighbor_and_basket_limits():
         compute_co_purchase([], max_neighbors=-1)
     with pytest.raises(ValueError, match="max_basket_size must be positive"):
         compute_co_purchase([], max_basket_size=0)
+    with pytest.raises(ValueError, match="min_pair_count must be positive"):
+        compute_co_purchase([], min_pair_count=0)
+
+
+def test_co_purchase_filters_pairs_below_min_pair_count():
+    order_count, neighbors = compute_co_purchase([
+        {"order_id": "o1", "product_id": "a"},
+        {"order_id": "o1", "product_id": "b"},
+        {"order_id": "o2", "product_id": "a"},
+        {"order_id": "o2", "product_id": "b"},
+        {"order_id": "o3", "product_id": "a"},
+        {"order_id": "o3", "product_id": "c"},
+    ], min_pair_count=2)
+
+    assert order_count == 3
+    assert [row["product_id"] for row in neighbors["a"]] == ["b"]
+    assert "c" not in neighbors
 
 
 def test_co_purchase_rejects_oversized_basket_instead_of_silently_truncating():

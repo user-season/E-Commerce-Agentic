@@ -2,10 +2,8 @@
  * Admin service – Quản trị viên điều hành hệ thống:
  * Dashboard, người dùng, gian hàng, duyệt người bán, kiểm duyệt sản phẩm, nhật ký.
  */
-import { apiGet, apiPatch, apiPost } from "../client";
-import { API_BASE_URL } from "../config";
-import { tokenStore } from "../tokenStore";
-import { throwIfNotOk } from "../errors";
+import { apiGet, apiPatch, apiPost, apiPut } from "../client";
+import { ApiError } from "../errors";
 
 export interface AdminDashboard {
   users: number;
@@ -82,9 +80,24 @@ export interface TrainingJobCreate {
 
 export interface TrainingJobEvent {
   stage: string;
-  status: string;
+  status?: string;
   at: string;
   message?: string;
+}
+
+export interface RecommendationModelSummary {
+  model_version: string;
+  dataset_id: string;
+  computed_at: string;
+  artifact_schema_version: number;
+  evaluation_status: string;
+}
+
+export interface ActiveDeploymentRead {
+  model_version: string;
+  previous_model_version: string | null;
+  activated_at: string | null;
+  evaluation_status: string;
 }
 
 export interface TrainingJobRead {
@@ -126,28 +139,12 @@ export function createDatasetExtraction(payload: DatasetExtractionCreate): Promi
   return apiPost<DatasetExtractionRead>(datasetExtractionsPath, payload);
 }
 
-export function listDatasetExtractions(page = 1, pageSize = 20): Promise<DatasetExtractionRead[]> {
-  return apiGet<DatasetExtractionRead[]>(datasetExtractionsPath, { params: { page, page_size: pageSize } });
+export function listDatasetExtractions(limit = 50): Promise<DatasetExtractionRead[]> {
+  return apiGet<DatasetExtractionRead[]>(datasetExtractionsPath, { params: { limit } });
 }
 
 export function getDatasetExtraction(jobId: string): Promise<DatasetExtractionRead> {
   return apiGet<DatasetExtractionRead>(`${datasetExtractionsPath}/${jobId}`);
-}
-
-export async function downloadDatasetExtraction(jobId: string): Promise<void> {
-  const token = tokenStore.get();
-  const response = await fetch(
-    `${API_BASE_URL.replace(/\/$/, "")}/${datasetExtractionsPath.replace(/^\//, "")}/${jobId}/download`,
-    { headers: token ? { Authorization: `Bearer ${token}` } : {} },
-  );
-  await throwIfNotOk(response);
-  const file = await response.blob();
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${jobId}.json`;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 const trainingJobsPath = "/admin/recommendation/training-jobs";
@@ -156,12 +153,39 @@ export function createTrainingJob(payload: TrainingJobCreate): Promise<TrainingJ
   return apiPost<TrainingJobRead>(trainingJobsPath, payload);
 }
 
-export function listTrainingJobs(page = 1, pageSize = 20): Promise<TrainingJobRead[]> {
-  return apiGet<TrainingJobRead[]>(trainingJobsPath, { params: { page, page_size: pageSize } });
+export function listTrainingJobs(limit = 50): Promise<TrainingJobRead[]> {
+  return apiGet<TrainingJobRead[]>(trainingJobsPath, { params: { limit } });
 }
 
 export function getTrainingJob(jobId: string): Promise<TrainingJobRead> {
   return apiGet<TrainingJobRead>(`${trainingJobsPath}/${jobId}`);
+}
+
+export function listRecommendationModels(): Promise<RecommendationModelSummary[]> {
+  return apiGet<RecommendationModelSummary[]>("/admin/recommendation/models");
+}
+
+export function getRecommendationModel(modelVersion: string): Promise<RecommendationModelSummary> {
+  return apiGet<RecommendationModelSummary>(
+    `/admin/recommendation/models/${encodeURIComponent(modelVersion)}`,
+  );
+}
+
+export async function getActiveRecommendationDeployment(): Promise<ActiveDeploymentRead | null> {
+  try {
+    return await apiGet<ActiveDeploymentRead>("/admin/recommendation/deployments/active");
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export function activateRecommendationModel(modelVersion: string): Promise<ActiveDeploymentRead> {
+  return apiPut<ActiveDeploymentRead>("/admin/recommendation/deployments/active", {
+    model_version: modelVersion,
+  });
 }
 
 /** Lấy số liệu thống kê Dashboard Admin */

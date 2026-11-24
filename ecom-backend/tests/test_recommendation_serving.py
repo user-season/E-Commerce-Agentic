@@ -168,3 +168,93 @@ def test_customer_recommendation_empty_recommendation_result_uses_popularity_fal
 
 def test_customer_recommendation_requires_authentication(client):
     assert client.get("/api/v1/recommendations/customer/me").status_code == 401
+
+
+def test_customer_recommendation_hydrates_real_sold_count(client, db, monkeypatch):
+    _, customer = register(client, "recommendation-sold-count@example.com")
+    popular = make_catalog_order(db, status="DELIVERED")
+    db.commit()
+
+    response = client.get("/api/v1/recommendations/customer/me", headers=customer)
+
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert len(items) == 1
+    assert items[0]["product_id"] == str(popular["product"].id)
+    assert items[0]["product"]["sold_count"] == 2
+
+
+def test_customer_recommendation_caps_remote_seeds_and_exclusions_and_orders_most_recent(db, monkeypatch):
+    from app.modules.recommendation import recommendation_service
+
+    user_id = uuid4()
+    purchased = [str(uuid4()) for _ in range(120)]
+    extra_excludes = [uuid4() for _ in range(420)]
+    monkeypatch.setattr(
+        recommendation_service,
+        "delivered_product_history",
+        lambda session, uid: purchased,
+    )
+    candidate = make_catalog_order(db, status="DELIVERED")
+    db.commit()
+
+    captured = {}
+
+    class FakeGateway:
+        def recommend(self, seed_product_ids, exclude_product_ids, limit):
+            captured["seeds"] = seed_product_ids
+            captured["excludes"] = exclude_product_ids
+            return {
+                "model_version": "rec-v1",
+                "strategy": "hybrid",
+                "items": [
+                    {"product_id": purchased[115], "score": 0.99, "reasons": ["frequently_bought_together"]},
+                    {"product_id": str(candidate["product"].id), "score": 0.8, "reasons": ["similar_content"]},
+                ],
+            }
+
+    result = recommendation_service.recommend_for_user(
+        db,
+        user_id,
+        exclude_product_ids=extra_excludes,
+        limit=5,
+        gateway=FakeGateway(),
+    )
+
+    assert len(captured["seeds"]) == 100
+    assert captured["seeds"] == purchased[:100]
+    assert len(captured["excludes"]) == 500
+    assert [item["product_id"] for item in result["items"]] == [candidate["product"].id]
+    assert result["items"][0]["product"]["sold_count"] == 2
+
+
+def test_public_product_and_item_recommendations_work_without_auth(client, db, monkeypatch):
+    seed = make_catalog_order(db, status="DELIVERED")
+    candidate = make_catalog_order(db, status="DELIVERED")
+    db.commit()
+    seed_id = seed["product"].id
+    candidate_id = candidate["product"].id
+
+    def handler(request):
+        return httpx.Response(200, json={
+            "model_version": "rec-v1",
+            "strategy": "hybrid",
+            "items": [
+                {"product_id": str(seed_id), "score": 0.99, "reasons": ["frequently_bought_together"]},
+                {"product_id": str(candidate_id), "score": 0.75, "reasons": ["frequently_bought_together"]},
+            ],
+        })
+
+    install_recommendation_transport(monkeypatch, handler)
+
+    pdp_response = client.get(f"/api/v1/recommendations/products/{seed_id}?limit=4")
+    cart_response = client.post(
+        "/api/v1/recommendations/items",
+        json={"seed_product_ids": [str(seed_id)], "exclude_product_ids": [], "limit": 4},
+    )
+
+    assert pdp_response.status_code == 200, pdp_response.text
+    assert cart_response.status_code == 200, cart_response.text
+    assert [item["product_id"] for item in pdp_response.json()["items"]] == [str(candidate_id)]
+    assert [item["product_id"] for item in cart_response.json()["items"]] == [str(candidate_id)]
+    assert pdp_response.json()["strategy"] == "hybrid"

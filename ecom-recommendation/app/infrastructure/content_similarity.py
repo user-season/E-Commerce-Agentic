@@ -23,7 +23,7 @@ def compute_content_neighbors(
         return content
 
     try:
-        matrix = TfidfVectorizer().fit_transform(documents)
+        matrix = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True).fit_transform(documents)
     except ValueError as error:
         if "empty vocabulary" in str(error):
             return content
@@ -52,7 +52,24 @@ def compute_content_neighbors(
 
 
 def _document(row: Document) -> str:
-    parts = [row.get("name", ""), row.get("description") or "", row.get("brand_name") or ""]
-    parts.extend(row.get("category_path", []))
-    parts.extend(f"{key} {value}" for key, value in sorted(row.get("attributes", {}).items()))
-    return " ".join(str(part) for part in parts if part).casefold()
+    name = str(row.get("name") or "").strip()
+    description = str(row.get("description") or "").strip()
+    brand = str(row.get("brand_name") or "").strip()
+    categories = [str(item).strip() for item in row.get("category_path", []) if str(item).strip()]
+    attributes = [
+        f"{key} {value}".strip()
+        for key, value in sorted(row.get("attributes", {}).items())
+        if str(key).strip() or str(value).strip()
+    ]
+    parts: list[str] = []
+    if name:
+        parts.extend([name, name, name])
+    if brand:
+        parts.extend([brand, brand])
+    if categories:
+        parts.extend(categories * 2)
+    if attributes:
+        parts.extend(attributes * 2)
+    if description:
+        parts.append(description)
+    return " ".join(parts).casefold()

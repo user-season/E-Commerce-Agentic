@@ -1,4 +1,4 @@
-import { apiGet } from '../client';
+import { apiGet, apiPost } from '../client';
 import type { PublicProductRead } from './catalogService';
 
 export interface RecommendationItem {
@@ -14,8 +14,26 @@ export interface CustomerRecommendations {
   items: RecommendationItem[];
 }
 
-export function getCustomerRecommendations(): Promise<CustomerRecommendations> {
+export function getCustomerRecommendations(limit = 8): Promise<CustomerRecommendations> {
   return apiGet<CustomerRecommendations>('/recommendations/customer/me', {
-    params: { limit: 8 },
+    params: { limit },
+  });
+}
+
+export function getProductRecommendations(productId: string, limit = 4): Promise<CustomerRecommendations> {
+  return apiGet<CustomerRecommendations>(`/recommendations/products/${encodeURIComponent(productId)}`, {
+    params: { limit },
+  });
+}
+
+export function getItemRecommendations(
+  seedProductIds: string[],
+  excludeProductIds: string[] = [],
+  limit = 4,
+): Promise<CustomerRecommendations> {
+  return apiPost<CustomerRecommendations>('/recommendations/items', {
+    seed_product_ids: seedProductIds,
+    exclude_product_ids: excludeProductIds,
+    limit,
   });
 }

@@ -63,7 +63,7 @@ export function OrdersPage() {
       ) : !orders.length ? (
         <Empty
           title="Bạn chưa đặt đơn hàng nào"
-          detail="Các đơn hàng COD đã tạo sẽ xuất hiện tại đây."
+          detail="Các đơn đã tạo sẽ xuất hiện tại đây."
         />
       ) : (
         <div className="workspace-stack">

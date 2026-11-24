@@ -1,6 +1,6 @@
 """Leakage-safe chronological evaluation for personalized recommendations."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from math import log2
 from typing import Any
@@ -39,9 +39,14 @@ def chronological_order_split(
 
 
 def evaluate_model(
-    purchases: list[Document], artifact: Document, catalog_snapshot_at: str, *, k: int = 10,
+    purchases: list[Document],
+    artifact: Document,
+    catalog_snapshot_at: str,
+    *,
+    k: int = 10,
+    catalog_size: int | None = None,
 ) -> Document:
-    _, test, boundary = chronological_order_split(purchases)
+    train, test, boundary = chronological_order_split(purchases)
     orders: dict[str, dict[str, Any]] = {}
     for row in purchases:
         order_id = str(row["order_id"])
@@ -54,6 +59,15 @@ def evaluate_model(
             raise ValueError("Every order must have one user_id and purchased_at timestamp")
         order["products"].add(str(row["product_id"]))
 
+    train_popularity_counts: Counter[str] = Counter()
+    for row in train:
+        quantity = row.get("quantity", 1)
+        train_popularity_counts[str(row["product_id"])] += int(quantity) if isinstance(quantity, int) and quantity > 0 else 1
+    popular_ranking = [
+        product_id
+        for product_id, _ in sorted(train_popularity_counts.items(), key=lambda item: (-item[1], item[0]))
+    ]
+
     test_order_ids = {str(row["order_id"]) for row in test}
     history: dict[str, list[tuple[datetime, str]]] = defaultdict(list)
     for order in orders.values():
@@ -61,7 +75,13 @@ def evaluate_model(
             (order["purchased_at"], product_id) for product_id in order["products"]
         )
 
-    event_metrics = []
+    strategy_events: dict[str, list[dict[str, float]]] = {
+        "hybrid": [],
+        "co_purchase_only": [],
+        "content_only": [],
+        "popularity": [],
+    }
+    recommended_catalog: set[str] = set()
     evaluated_users = set()
     unevaluable = 0
     test_orders = sorted(
@@ -75,25 +95,43 @@ def evaluate_model(
         if not seeds:
             unevaluable += 1
             continue
+        seed_set = set(seeds)
         relevant = order["products"]
-        result = rank_recommendations(artifact, seeds, seeds, k)
-        ranked = [item["product_id"] for item in result["items"]]
-        hits = [position for position, product_id in enumerate(ranked) if product_id in relevant]
-        event_metrics.append({
-            "hit_rate": float(bool(hits)),
-            "recall": len(hits) / len(relevant),
-            "ndcg": _ndcg(hits, len(relevant), k),
-        })
+
+        for mode in ("hybrid", "co_purchase_only", "content_only"):
+            result = rank_recommendations(artifact, seeds, seeds, k, mode=mode)
+            ranked = [item["product_id"] for item in result["items"]]
+            if mode == "hybrid":
+                recommended_catalog.update(ranked)
+            strategy_events[mode].append(_score_ranking(ranked, relevant, k))
+
+        pop_ranked = [product_id for product_id in popular_ranking if product_id not in seed_set][:k]
+        strategy_events["popularity"].append(_score_ranking(pop_ranked, relevant, k))
         evaluated_users.add(user_id)
 
-    count = len(event_metrics)
+    count = len(strategy_events["hybrid"])
+    eligible_catalog_count = (
+        catalog_size
+        if catalog_size is not None
+        else len(
+            set(artifact.get("co_purchase_neighbors", {}).keys())
+            | set(artifact.get("content_neighbors", {}).keys())
+        )
+    )
+    catalog_coverage = (
+        len(recommended_catalog) / eligible_catalog_count
+        if count and eligible_catalog_count > 0
+        else None
+    )
+    baselines = {
+        strategy: _summarize_events(events, k)
+        for strategy, events in strategy_events.items()
+    }
     return {
         "evaluation_status": "evaluated" if count else "not_evaluated",
-        "metrics": {
-            f"hit_rate_at_{k}": _mean([item["hit_rate"] for item in event_metrics]) if count else None,
-            f"recall_at_{k}": _mean([item["recall"] for item in event_metrics]) if count else None,
-            f"ndcg_at_{k}": _mean([item["ndcg"] for item in event_metrics]) if count else None,
-        },
+        "metrics": baselines["hybrid"],
+        "baselines": baselines,
+        "catalog_coverage": catalog_coverage,
         "split_boundary_at": boundary,
         "train_order_count": len({str(row["order_id"]) for row in purchases}) - len(test_order_ids),
         "test_order_count": len(test_order_ids),
@@ -102,6 +140,29 @@ def evaluate_model(
         "unevaluable_interactions": unevaluable,
         "catalog_snapshot_at": _iso(_parse_time(catalog_snapshot_at)),
         "k": k,
+    }
+
+
+def _score_ranking(ranked: list[str], relevant: set[str], k: int) -> dict[str, float]:
+    hits = [position for position, product_id in enumerate(ranked) if product_id in relevant]
+    return {
+        "hit_rate": float(bool(hits)),
+        "recall": len(hits) / len(relevant),
+        "ndcg": _ndcg(hits, len(relevant), k),
+    }
+
+
+def _summarize_events(events: list[dict[str, float]], k: int) -> dict[str, float | None]:
+    if not events:
+        return {
+            f"hit_rate_at_{k}": None,
+            f"recall_at_{k}": None,
+            f"ndcg_at_{k}": None,
+        }
+    return {
+        f"hit_rate_at_{k}": _mean([item["hit_rate"] for item in events]),
+        f"recall_at_{k}": _mean([item["recall"] for item in events]),
+        f"ndcg_at_{k}": _mean([item["ndcg"] for item in events]),
     }
 
 

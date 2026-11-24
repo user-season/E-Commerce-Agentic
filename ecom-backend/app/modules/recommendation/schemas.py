@@ -79,6 +79,14 @@ class RecommendationRequest(BaseModel):
     limit: int = Field(default=10, ge=1, le=100)
 
 
+class ItemRecommendationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    seed_product_ids: list[UUID] = Field(min_length=1, max_length=100)
+    exclude_product_ids: list[UUID] = Field(default_factory=list, max_length=500)
+    limit: int = Field(default=8, ge=1, le=50)
+
+
 class RecommendationItem(BaseModel):
     product_id: UUID
     score: float = Field(ge=0, le=1)

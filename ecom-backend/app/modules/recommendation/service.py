@@ -247,45 +247,50 @@ def run_training_job(job_id: UUID) -> None:
         _fail_training_job(job_id, str(exc))
 
 
-def refresh_training_job(job_id: UUID) -> None:
-    with SessionLocal() as db:
-        job = db.get(TrainingJob, job_id)
-        if job is None or job.status in {"succeeded", "failed"} or not job.worker_id:
-            return
-        remote_id = job.worker_id
+def sync_training_job(db: Session, job: TrainingJob) -> TrainingJob:
+    if job.status in {"succeeded", "failed"} or not job.worker_id:
+        return job
+    remote_id = job.worker_id
     try:
         result = RecommendationClient().get_training_job(remote_id)
     except RecommendationServiceError as exc:
-        with SessionLocal() as db:
-            job = db.get(TrainingJob, job_id)
-            if job is not None:
-                job.error = str(exc)[:2000]
-                job.heartbeat_at = datetime.now(UTC)
-                _append_event(job, "polling", str(exc)[:500])
-                db.commit()
-        return
+        job.error = str(exc)[:2000]
+        job.heartbeat_at = datetime.now(UTC)
+        _append_event(job, "polling", str(exc)[:500])
+        db.commit()
+        return job
+
+    remote_status = result["status"]
+    job.heartbeat_at = datetime.now(UTC)
+    job.result = _training_result(remote_id, result)
+    if remote_status == "succeeded":
+        job.status = "succeeded"
+        job.stage = "completed"
+        job.error = None
+        job.finished_at = datetime.now(UTC)
+        _append_event(job, "completed", "Recommendation training completed")
+    elif remote_status == "failed":
+        job.status = "failed"
+        job.stage = "failed"
+        job.error = _safe_remote_error(result.get("error"))
+        job.finished_at = datetime.now(UTC)
+        _append_event(job, "failed", "Recommendation training failed")
+    else:
+        job.error = None
+        last_stage = job.events[-1].get("stage") if job.events else None
+        job.stage = remote_status
+        if last_stage != remote_status:
+            _append_event(job, remote_status, "Training is still in progress")
+    db.commit()
+    return job
+
+
+def refresh_training_job(job_id: UUID) -> None:
     with SessionLocal() as db:
         job = db.get(TrainingJob, job_id)
         if job is None:
             return
-        remote_status = result["status"]
-        job.heartbeat_at = datetime.now(UTC)
-        job.result = _training_result(remote_id, result)
-        if remote_status == "succeeded":
-            job.status = "succeeded"
-            job.stage = "completed"
-            job.error = None
-            job.finished_at = datetime.now(UTC)
-            _append_event(job, "completed", "Recommendation training completed")
-        elif remote_status == "failed":
-            job.status = "failed"
-            job.stage = "failed"
-            job.error = _safe_remote_error(result.get("error"))
-            job.finished_at = datetime.now(UTC)
-            _append_event(job, "failed", "Recommendation training failed")
-        else:
-            _append_event(job, remote_status, "Training is still in progress")
-        db.commit()
+        sync_training_job(db, job)
 
 
 def _fail_extraction_job(job_id: UUID, message: str) -> None:
@@ -318,7 +323,12 @@ def _fail_training_job(job_id: UUID, message: str) -> None:
 
 def _append_event(job: DatasetExtractionJob | TrainingJob, stage: str, message: str) -> None:
     events = list(job.events or [])
-    events.append({"at": _iso(datetime.now(UTC)), "stage": stage, "message": message})
+    events.append({
+        "at": _iso(datetime.now(UTC)),
+        "stage": stage,
+        "status": job.status,
+        "message": message,
+    })
     job.events = events[-100:]
 
 

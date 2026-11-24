@@ -17,6 +17,8 @@ from app.domain.chat import (
     ProductDetail,
     PublicReview,
     RecentItem,
+    RecommendationResult,
+    RecommendedProductItem,
     ReviewPage,
     ShopCard,
     ShopPage,
@@ -96,6 +98,7 @@ class FakeCatalog:
         self.review_calls = []
         self.shop_calls = []
         self.metadata_calls = []
+        self.recommendation_calls = []
 
     async def search(self, args):
         self.search_calls.append(args)
@@ -126,19 +129,34 @@ class FakeCatalog:
         self.metadata_calls.append(kind)
         return CatalogMetadata(categories=[{"id": "cat-1", "name": "Điện thoại"}], brands=[{"name": "Samsung"}])
 
+    async def get_recommendations(self, args, *, access_token=None):
+        self.recommendation_calls.append((args, access_token))
+        return RecommendationResult(
+            model_version="rec-v1",
+            strategy="hybrid",
+            items=[RecommendedProductItem(
+                product_id=PRODUCT_ID,
+                score=0.92,
+                reasons=["frequently_bought_together"],
+                product=PRODUCT,
+            )],
+        )
+
 
 def _settings():
     return Settings(OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:")
 
 
-def _run(tool_name, arguments, selection, *, catalog=None, state=None):
+def _run(tool_name, arguments, selection, *, catalog=None, state=None, access_token=None):
     responses = FakeResponses(tool_name, arguments, selection)
     store = FakeStore(state)
     catalog = catalog or FakeCatalog()
     service = ChatService(
         settings=_settings(), openai=SimpleNamespace(responses=responses), catalog=catalog, store=store,
     )
-    result = asyncio.run(service.send(uuid4(), "Tìm thông tin", None if state is None else uuid4()))
+    result = asyncio.run(
+        service.send(uuid4(), "Tìm thông tin", None if state is None else uuid4(), access_token=access_token)
+    )
     return result, responses, catalog, store
 
 
@@ -322,3 +340,20 @@ def test_max_tool_rounds_forces_final_synthesis_instead_of_crashing():
     result = asyncio.run(service.send(uuid4(), "Xem danh mục", None))
     assert result.answer == "Tổng hợp kết quả."
     assert responses.calls[-1]["tool_choice"] == "none"
+
+
+def test_get_recommendations_tool_forwards_token_and_grounds_products():
+    result, responses, catalog, store = _run(
+        "get_recommendations",
+        {"mode": "personal", "seed_product_ids": None, "limit": 5},
+        {"answer": "Gợi ý Galaxy Phone cho bạn.", "product_ids": [str(PRODUCT_ID)], "shop_ids": []},
+        access_token="user-jwt",
+    )
+
+    assert len(catalog.recommendation_calls) == 1
+    args, token = catalog.recommendation_calls[0]
+    assert args.mode == "personal" and args.limit == 5
+    assert token == "user-jwt"
+    assert result.products == [PRODUCT]
+    assert store.saved[0][2].result_ids == [PRODUCT_ID]
+    assert "frequently_bought_together" in responses.inputs[1]["input"][-1]["output"]

@@ -97,7 +97,7 @@ def test_chat_endpoint_passes_authenticated_request_to_service():
         "comparison": [],
         "shops": [],
     }
-    service.send.assert_awaited_once_with(user_id, "Xin chào", conversation_id)
+    service.send.assert_awaited_once_with(user_id, "Xin chào", conversation_id, access_token=token)
 
 
 def test_chat_endpoint_maps_unfinished_response_to_service_unavailable():

@@ -330,6 +330,19 @@ def recommendation_products(db: Session, product_ids: list[UUID]) -> dict[UUID, 
         .group_by(ProductReview.product_id)
         .subquery()
     )
+    sold_stats = (
+        select(
+            OrderItem.product_id.label("product_id"),
+            func.sum(OrderItem.quantity).label("sold_count"),
+        )
+        .join(ShopOrder, ShopOrder.id == OrderItem.shop_order_id)
+        .where(
+            ShopOrder.status == "DELIVERED",
+            OrderItem.product_id.in_(unique_ids),
+        )
+        .group_by(OrderItem.product_id)
+        .subquery()
+    )
     rows = db.execute(
         select(
             Product,
@@ -337,11 +350,13 @@ def recommendation_products(db: Session, product_ids: list[UUID]) -> dict[UUID, 
             Brand.name.label("brand_name"),
             func.coalesce(rating_stats.c.average_rating, 0).label("average_rating"),
             func.coalesce(rating_stats.c.review_count, 0).label("review_count"),
+            func.coalesce(sold_stats.c.sold_count, 0).label("sold_count"),
         )
         .join(Shop, Shop.id == Product.shop_id)
         .join(Category, Category.id == Product.category_id)
         .outerjoin(Brand, Brand.id == Product.brand_id)
         .outerjoin(rating_stats, rating_stats.c.product_id == Product.id)
+        .outerjoin(sold_stats, sold_stats.c.product_id == Product.id)
         .where(
             Product.id.in_(unique_ids),
             Product.status == "approved",
@@ -388,7 +403,7 @@ def recommendation_products(db: Session, product_ids: list[UUID]) -> dict[UUID, 
             "min_price": min(variant.price for variant in variants),
             "average_rating": float(row.average_rating),
             "review_count": int(row.review_count),
-            "sold_count": 0,
+            "sold_count": int(row.sold_count),
             "thumbnail_url": thumbnails.get(product.id),
             "selected_variant": selected_variant,
             "created_at": product.created_at.isoformat() if product.created_at else None,

@@ -86,6 +86,11 @@ def test_evaluation_reports_known_hit_recall_and_ndcg_values():
     assert result["metrics"]["hit_rate_at_10"] == 1.0
     assert result["metrics"]["recall_at_10"] == 0.5
     assert result["metrics"]["ndcg_at_10"] == pytest.approx((1 / 1.584962500721156) / (1 + 1 / 1.584962500721156))
+    assert result["baselines"]["hybrid"] == result["metrics"]
+    assert result["baselines"]["co_purchase_only"] == result["metrics"]
+    assert result["baselines"]["content_only"]["hit_rate_at_10"] == 0.0
+    assert result["baselines"]["popularity"]["hit_rate_at_10"] == 0.0
+    assert result["catalog_coverage"] is not None
 
 
 def test_evaluation_does_not_use_a_users_future_test_interaction_as_a_seed():

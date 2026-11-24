@@ -39,14 +39,32 @@ def dataset_with_orders(products_by_order):
     }
 
 
-def test_trainer_does_not_learn_co_purchase_from_held_out_order():
+def test_trainer_evaluates_without_leakage_and_refits_full_serving_artifact():
+    # First 4 orders contain (A, B); last 2 held-out orders contain (A, C).
+    # Evaluation must NOT leak (A, C) into co-purchase metrics, while the final
+    # serving artifact refits on all 6 orders (and keeps (A, C) since pair_count == 2).
+    artifact, _ = build_recommendation_artifact(
+        dataset_with_orders([[PRODUCT_A, PRODUCT_B]] * 4 + [[PRODUCT_A, PRODUCT_C]] * 2), uuid4()
+    )
+
+    assert artifact["train_order_count"] == 4
+    assert artifact["test_order_count"] == 2
+    assert artifact["order_count"] == 6
+    assert artifact["baselines"]["co_purchase_only"]["hit_rate_at_10"] == 0.0
+    assert PRODUCT_C in {neighbor["product_id"] for neighbor in artifact["co_purchase_neighbors"][PRODUCT_A]}
+    assert artifact["catalog_snapshot_at"] == SNAPSHOT_AT
+    assert set(artifact["baselines"]) == {"hybrid", "co_purchase_only", "content_only", "popularity"}
+    assert artifact["catalog_coverage"] is not None
+
+
+def test_trainer_filters_single_occurrence_co_purchase_noise_when_enough_orders():
     artifact, _ = build_recommendation_artifact(
         dataset_with_orders([[PRODUCT_A, PRODUCT_B]] * 4 + [[PRODUCT_A, PRODUCT_C]]), uuid4()
     )
 
-    assert artifact["order_count"] == 4
+    assert artifact["order_count"] == 5
+    assert PRODUCT_B in {neighbor["product_id"] for neighbor in artifact["co_purchase_neighbors"][PRODUCT_A]}
     assert PRODUCT_C not in {neighbor["product_id"] for neighbor in artifact["co_purchase_neighbors"][PRODUCT_A]}
-    assert artifact["catalog_snapshot_at"] == SNAPSHOT_AT
 
 
 def test_trainer_rejects_legacy_dataset_without_user_id():

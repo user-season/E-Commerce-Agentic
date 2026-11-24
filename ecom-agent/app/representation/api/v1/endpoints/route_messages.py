@@ -73,13 +73,19 @@ async def send_message(
     payload: ChatRequest,
     request: Request,
     user_id: Annotated[UUID, Depends(authenticated_user)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     settings: Annotated[Settings, Depends(get_settings)],
 ):
     if not _get_rate_limiter(request, settings).allow(user_id):
         raise HTTPException(status_code=429, detail="Too many requests, please try again later")
     service: ChatService = request.app.state.chat_service
     try:
-        return await service.send(user_id, payload.message, payload.conversation_id)
+        return await service.send(
+            user_id,
+            payload.message,
+            payload.conversation_id,
+            access_token=credentials.credentials if credentials else None,
+        )
     except ConversationNotFound:
         raise HTTPException(status_code=404, detail="Conversation not found") from None
     except (ValueError, TypeError) as exc:

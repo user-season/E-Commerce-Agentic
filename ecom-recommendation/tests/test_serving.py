@@ -172,3 +172,56 @@ def test_active_deployment_is_restored_from_storage(tmp_path, monkeypatch):
     assert restored.status_code == 200
     assert restored.json()["model_version"] == "rec-test"
 
+
+def test_recommend_caches_validated_active_artifact_and_refreshes_on_activation(tmp_path, monkeypatch):
+    from app.application.models import ArtifactCache, Models
+    from app.infrastructure.training_store import TrainingStore
+
+    seed_artifact(tmp_path, monkeypatch, model_version="rec-v1")
+    seed_artifact(tmp_path, monkeypatch, model_version="rec-v2")
+    store = TrainingStore(tmp_path)
+    artifact_reads = 0
+    original_get_artifact = store.get_artifact
+
+    def counted_get_artifact(version: str):
+        nonlocal artifact_reads
+        artifact_reads += 1
+        return original_get_artifact(version)
+
+    monkeypatch.setattr(store, "get_artifact", counted_get_artifact)
+    models = Models(store, artifact_cache=ArtifactCache(ttl_seconds=60.0))
+
+    models.activate("rec-v1")
+    assert artifact_reads == 1
+
+    first = models.recommend([SEED_A], [], 3)
+    second = models.recommend([SEED_A], [], 3)
+    assert first["model_version"] == "rec-v1"
+    assert second["model_version"] == "rec-v1"
+    assert artifact_reads == 1
+
+    models.activate("rec-v2")
+    assert artifact_reads == 2
+
+    third = models.recommend([SEED_A], [], 3)
+    assert third["model_version"] == "rec-v2"
+    assert artifact_reads == 2
+
+
+def test_bootstrap_reuses_stores_per_config_and_isolates_across_dirs(tmp_path, monkeypatch):
+    from app.bootstrap import _stores, clear_store_caches
+
+    clear_store_caches()
+    dir_a = tmp_path / "a"
+    dir_b = tmp_path / "b"
+    monkeypatch.setenv("ARTIFACT_DIR", str(dir_a))
+    stores_a1 = _stores()
+    stores_a2 = _stores()
+    assert stores_a1[0] is stores_a2[0]
+    assert stores_a1[1] is stores_a2[1]
+
+    monkeypatch.setenv("ARTIFACT_DIR", str(dir_b))
+    stores_b = _stores()
+    assert stores_b[0] is not stores_a1[0]
+    assert stores_b[1] is not stores_a1[1]
+

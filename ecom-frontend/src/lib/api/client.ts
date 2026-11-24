@@ -109,6 +109,9 @@ export const apiGet = <T>(path: string, options?: RequestOptions) =>
 export const apiPost = <T>(path: string, data?: unknown, options?: RequestOptions) =>
   request<T>("POST", path, { ...options, data });
 
+export const apiPut = <T>(path: string, data?: unknown, options?: RequestOptions) =>
+  request<T>("PUT", path, { ...options, data });
+
 export const apiPatch = <T>(path: string, data?: unknown, options?: RequestOptions) =>
   request<T>("PATCH", path, { ...options, data });
 

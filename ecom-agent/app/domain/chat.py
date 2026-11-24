@@ -95,6 +95,20 @@ class CatalogMetadataArgs(BaseModel):
     kind: Literal["all", "categories", "brands"] = "all"
 
 
+class RecommendationsArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["personal", "similar"] = "personal"
+    seed_product_ids: list[UUID] | None = Field(default=None, max_length=20)
+    limit: int = Field(default=6, ge=1, le=20, strict=True)
+
+    @model_validator(mode="after")
+    def validate_mode_seeds(self) -> "RecommendationsArgs":
+        if self.mode == "similar" and not self.seed_product_ids:
+            raise ValueError("seed_product_ids is required when mode is 'similar'")
+        return self
+
+
 class PageMeta(BaseModel):
     page: int
     page_size: int
@@ -208,6 +222,19 @@ class ShopPage(PageMeta):
 class CatalogMetadata(BaseModel):
     categories: list[dict[str, Any]] = Field(default_factory=list)
     brands: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class RecommendedProductItem(BaseModel):
+    product_id: UUID
+    score: float
+    reasons: list[str] = Field(default_factory=list)
+    product: ProductCard
+
+
+class RecommendationResult(BaseModel):
+    model_version: str | None = None
+    strategy: str
+    items: list[RecommendedProductItem] = Field(default_factory=list)
 
 
 class ChatResponse(BaseModel):

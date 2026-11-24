@@ -3,22 +3,29 @@
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.catalog import repository as catalog_repository
 from app.modules.recommendation.client import RecommendationClient, RecommendationServiceError
 from app.modules.orders.models import Order, OrderItem, ShopOrder
 
+MAX_RECOMMENDATION_SEEDS = 100
+MAX_RECOMMENDATION_EXCLUSIONS = 500
 
-def delivered_product_history(db: Session, user_id: UUID) -> list[str]:
-    rows = db.scalars(
+
+def delivered_product_history(db: Session, user_id: UUID, *, limit: int | None = None) -> list[str]:
+    query = (
         select(OrderItem.product_id)
         .join(ShopOrder, ShopOrder.id == OrderItem.shop_order_id)
         .join(Order, Order.id == ShopOrder.order_id)
         .where(Order.user_id == user_id, ShopOrder.status == "DELIVERED")
-        .distinct()
-    ).all()
+        .group_by(OrderItem.product_id)
+        .order_by(func.max(Order.created_at).desc(), OrderItem.product_id.asc())
+    )
+    if limit is not None:
+        query = query.limit(limit)
+    rows = db.scalars(query).all()
     return [str(product_id) for product_id in rows]
 
 
@@ -30,18 +37,59 @@ def recommend_for_user(
     limit: int,
     gateway: RecommendationClient | None = None,
 ) -> dict[str, Any]:
-    seed_ids = delivered_product_history(db, user_id)
-    exclusions = list(dict.fromkeys(seed_ids + [str(product_id) for product_id in exclude_product_ids]))
+    purchased_ids = delivered_product_history(db, user_id)
+    seed_ids = purchased_ids[:MAX_RECOMMENDATION_SEEDS]
+    all_exclusions = list(dict.fromkeys(purchased_ids + [str(product_id) for product_id in exclude_product_ids]))
     if not seed_ids:
-        return _popularity_fallback(db, exclusions, limit)
+        return _popularity_fallback(db, all_exclusions, limit)
+    return _recommend_from_seeds(
+        db,
+        seed_ids=seed_ids,
+        all_exclusions=all_exclusions,
+        limit=limit,
+        gateway=gateway,
+    )
 
+
+def recommend_for_items(
+    db: Session,
+    seed_product_ids: list[UUID],
+    *,
+    exclude_product_ids: list[UUID] | None = None,
+    limit: int,
+    gateway: RecommendationClient | None = None,
+) -> dict[str, Any]:
+    seed_strs = list(dict.fromkeys(str(product_id) for product_id in seed_product_ids))[:MAX_RECOMMENDATION_SEEDS]
+    extra_excludes = [str(product_id) for product_id in (exclude_product_ids or [])]
+    all_exclusions = list(dict.fromkeys(seed_strs + extra_excludes))
+    if not seed_strs:
+        return _popularity_fallback(db, all_exclusions, limit)
+    return _recommend_from_seeds(
+        db,
+        seed_ids=seed_strs,
+        all_exclusions=all_exclusions,
+        limit=limit,
+        gateway=gateway,
+    )
+
+
+def _recommend_from_seeds(
+    db: Session,
+    *,
+    seed_ids: list[str],
+    all_exclusions: list[str],
+    limit: int,
+    gateway: RecommendationClient | None = None,
+) -> dict[str, Any]:
+    excluded_set = set(all_exclusions)
+    remote_exclusions = all_exclusions[:MAX_RECOMMENDATION_EXCLUSIONS]
     try:
-        result = (gateway or RecommendationClient()).recommend(seed_ids, exclusions, min(limit * 3, 100))
+        result = (gateway or RecommendationClient()).recommend(seed_ids, remote_exclusions, min(limit * 3, 100))
     except RecommendationServiceError:
-        return _popularity_fallback(db, exclusions, limit)
+        return _popularity_fallback(db, all_exclusions, limit)
 
     candidate_ids = []
-    seen = set(exclusions)
+    seen = set(excluded_set)
     for item in result.get("items", []):
         product_id = _parse_uuid(item.get("product_id"))
         if product_id is None or str(product_id) in seen:
@@ -51,13 +99,20 @@ def recommend_for_user(
 
     hydrated = catalog_repository.recommendation_products(db, candidate_ids)
     output = []
+    emitted: set[UUID] = set()
     for item in result.get("items", []):
         product_id = _parse_uuid(item.get("product_id"))
-        if product_id is None or str(product_id) in exclusions or product_id not in hydrated:
+        if (
+            product_id is None
+            or str(product_id) in excluded_set
+            or product_id in emitted
+            or product_id not in hydrated
+        ):
             continue
         product = hydrated[product_id]
         if not _has_current_stock(product):
             continue
+        emitted.add(product_id)
         output.append({
             "product_id": product_id,
             "score": item.get("score", 0.0),
@@ -67,7 +122,7 @@ def recommend_for_user(
         if len(output) >= limit:
             break
     if not output:
-        return _popularity_fallback(db, exclusions, limit)
+        return _popularity_fallback(db, all_exclusions, limit)
     return {
         "model_version": result.get("model_version"),
         "strategy": result.get("strategy", "hybrid"),

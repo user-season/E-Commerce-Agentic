@@ -10,7 +10,10 @@ from app.api.deps import DB, AdminUser, CurrentUser
 from app.core.config import get_settings
 from app.modules.recommendation.client import RecommendationClient, RecommendationServiceError
 from app.modules.recommendation.models import DatasetExtractionJob, TrainingJob
-from app.modules.recommendation.recommendation_service import recommend_for_user
+from app.modules.recommendation.recommendation_service import (
+    recommend_for_items,
+    recommend_for_user,
+)
 from app.modules.recommendation.repository import (
     extraction_jobs_for_user,
     get_extraction_job,
@@ -20,13 +23,18 @@ from app.modules.recommendation.repository import (
 from app.modules.recommendation.schemas import (
     ActiveDeploymentRead,
     DatasetExtractionCreate,
+    ItemRecommendationRequest,
     RecommendationJobRead,
     ModelActivationRequest,
     ModelSummary,
     RecommendationResponse,
     TrainingJobCreate,
 )
-from app.modules.recommendation.service import refresh_training_job, run_extraction_job, run_training_job
+from app.modules.recommendation.service import (
+    run_extraction_job,
+    run_training_job,
+    sync_training_job,
+)
 
 router = APIRouter(prefix="/admin/recommendation", tags=["Recommendation administration"])
 customer_router = APIRouter(prefix="/recommendations", tags=["Recommendations"])
@@ -109,13 +117,16 @@ def list_training_jobs(
     admin: AdminUser,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[RecommendationJobRead]:
-    return [RecommendationJobRead.from_orm_job(job) for job in training_jobs_for_user(db, admin.id, limit=limit)]
+    jobs = training_jobs_for_user(db, admin.id, limit=limit)
+    for job in jobs:
+        if job.worker_id and job.status in {"queued", "running"}:
+            sync_training_job(db, job)
+    return [RecommendationJobRead.from_orm_job(job) for job in jobs]
 
 
 @router.get("/training-jobs/{job_id}", response_model=RecommendationJobRead)
 def read_training_job(
     job_id: UUID,
-    background_tasks: BackgroundTasks,
     db: DB,
     admin: AdminUser,
 ) -> RecommendationJobRead:
@@ -123,7 +134,7 @@ def read_training_job(
     if job is None or job.requested_by != admin.id:
         raise HTTPException(status_code=404, detail={"code": "training_job_not_found"})
     if job.worker_id and job.status in {"queued", "running"}:
-        background_tasks.add_task(refresh_training_job, job.id)
+        sync_training_job(db, job)
     return RecommendationJobRead.from_orm_job(job)
 
 
@@ -192,6 +203,36 @@ def get_my_recommendations(
             user.id,
             exclude_product_ids=exclude_product_ids or [],
             limit=limit,
+        )
+        return RecommendationResponse.model_validate(result)
+    except ValidationError as exc:
+        raise HTTPException(status_code=502, detail={"code": "recommendation_invalid_response"}) from exc
+
+
+@customer_router.get("/products/{product_id}", response_model=RecommendationResponse)
+def get_product_recommendations(
+    product_id: UUID,
+    db: DB,
+    limit: Annotated[int, Query(ge=1, le=50)] = 8,
+) -> RecommendationResponse:
+    try:
+        result = recommend_for_items(db, [product_id], limit=limit)
+        return RecommendationResponse.model_validate(result)
+    except ValidationError as exc:
+        raise HTTPException(status_code=502, detail={"code": "recommendation_invalid_response"}) from exc
+
+
+@customer_router.post("/items", response_model=RecommendationResponse)
+def post_item_recommendations(
+    payload: ItemRecommendationRequest,
+    db: DB,
+) -> RecommendationResponse:
+    try:
+        result = recommend_for_items(
+            db,
+            payload.seed_product_ids,
+            exclude_product_ids=payload.exclude_product_ids,
+            limit=payload.limit,
         )
         return RecommendationResponse.model_validate(result)
     except ValidationError as exc:
