@@ -1,213 +1,231 @@
-import json
-import sqlite3
-from pathlib import Path
+import asyncio
+import logging
+from typing import Any
 from uuid import UUID
 
+import httpx
 from pydantic import ValidationError
 
 from app.domain.chat import (
+    ChatMode,
     ConversationDetail,
     ConversationState,
     ConversationSummary,
     StoredMessage,
 )
 
+logger = logging.getLogger(__name__)
+_RETRYABLE_STATUS_CODES = frozenset({502, 503, 504})
 
-class ConversationStore:
-    def __init__(self, path: Path):
-        self.path = path
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
-            if str(self.path) != ":memory:":
-                connection.execute("PRAGMA journal_mode = WAL")
-            connection.execute("""
-                CREATE TABLE IF NOT EXISTS conversations (
-                    id TEXT PRIMARY KEY,
-                    owner_id TEXT NOT NULL,
-                    state TEXT NOT NULL DEFAULT '{}',
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+class ConversationStoreUnavailable(RuntimeError):
+    """Raised when the remote conversation storage backend cannot be reached or rejects the service."""
+
+
+class BackendConversationStore:
+    """Async conversation store backed by ecom-backend's PostgreSQL REST API."""
+
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        base_url: str,
+        *,
+        api_key: str,
+        max_retries: int = 1,
+    ):
+        self.client = client
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.max_retries = max(0, max_retries)
+
+    def _headers(self, access_token: str | None, *, include_agent_key: bool = False) -> dict[str, str]:
+        if not access_token:
+            raise ConversationStoreUnavailable("Conversation storage requires an authenticated user token")
+        headers = {"Authorization": f"Bearer {access_token}"}
+        if include_agent_key:
+            headers["X-Agent-API-Key"] = self.api_key
+        return headers
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        json_body: dict[str, Any] | None = None,
+        headers: dict[str, str],
+        allow_404: bool = False,
+        expect_json: bool = True,
+    ) -> Any:
+        attempts = (self.max_retries + 1) if method.upper() == "GET" else 1
+        last_exc: Exception | None = None
+        for attempt in range(attempts):
+            try:
+                response = await self.client.request(
+                    method,
+                    f"{self.base_url}{path}",
+                    params=params,
+                    json=json_body,
+                    headers=headers,
                 )
-            """)
-            connection.execute("""
-                CREATE TABLE IF NOT EXISTS messages (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    conversation_id TEXT NOT NULL REFERENCES conversations(id),
-                    role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
-                    content TEXT NOT NULL,
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )
-            """)
-            columns = {row["name"] for row in connection.execute("PRAGMA table_info(conversations)")}
-            if "state" not in columns:
-                connection.execute("ALTER TABLE conversations ADD COLUMN state TEXT NOT NULL DEFAULT '{}' ")
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS ix_messages_conversation ON messages(conversation_id, id)"
-            )
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS ix_conversations_owner ON conversations(owner_id, created_at)"
-            )
+                if response.status_code == 404 and allow_404:
+                    return None
+                if response.status_code == 409:
+                    raise RuntimeError("Conversation ID collision")
+                response.raise_for_status()
+                if not expect_json or response.status_code == 204:
+                    return True
+                return response.json()
+            except httpx.HTTPStatusError as exc:
+                status_code = exc.response.status_code
+                last_exc = exc
+                if status_code not in _RETRYABLE_STATUS_CODES or attempt + 1 >= attempts:
+                    raise ConversationStoreUnavailable(
+                        f"Conversation store rejected request (HTTP {status_code})"
+                    ) from exc
+            except (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError) as exc:
+                last_exc = exc
+                if attempt + 1 >= attempts:
+                    raise ConversationStoreUnavailable("Conversation store is unreachable") from exc
+            except (httpx.HTTPError, ValueError, TypeError) as exc:
+                raise ConversationStoreUnavailable("Conversation store returned an invalid response") from exc
+            await asyncio.sleep(0.05 * (attempt + 1))
+        raise ConversationStoreUnavailable("Conversation store unavailable") from last_exc
 
-    def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, timeout=5)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA busy_timeout = 5000")
-        connection.execute("PRAGMA foreign_keys = ON")
-        return connection
-
-    def history(
-        self, conversation_id: UUID, owner_id: UUID, limit: int
-    ) -> list[StoredMessage] | None:
-        with self._connect() as connection:
-            conversation = connection.execute(
-                "SELECT id FROM conversations WHERE id = ? AND owner_id = ?",
-                (str(conversation_id), str(owner_id)),
-            ).fetchone()
-            if conversation is None:
-                return None
-            rows = connection.execute(
-                "SELECT role, content, created_at FROM messages "
-                "WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
-                (str(conversation_id), limit),
-            ).fetchall()
-        return [
-            StoredMessage(role=row["role"], content=row["content"], created_at=row["created_at"])
-            for row in reversed(rows)
-        ]
-
-    def create(self, conversation_id: UUID, owner_id: UUID) -> None:
-        with self._connect() as connection:
-            connection.execute(
-                "INSERT INTO conversations(id, owner_id) VALUES (?, ?)",
-                (str(conversation_id), str(owner_id)),
-            )
-
-    def delete_empty(self, conversation_id: UUID, owner_id: UUID) -> None:
-        with self._connect() as connection:
-            connection.execute(
-                "DELETE FROM conversations WHERE id = ? AND owner_id = ? "
-                "AND NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = ?)",
-                (str(conversation_id), str(owner_id), str(conversation_id)),
-            )
-
-    def load_state(self, conversation_id: UUID, owner_id: UUID) -> ConversationState | None:
-        with self._connect() as connection:
-            row = connection.execute(
-                "SELECT state FROM conversations WHERE id = ? AND owner_id = ?",
-                (str(conversation_id), str(owner_id)),
-            ).fetchone()
-        if row is None:
+    async def load_context(
+        self,
+        conversation_id: UUID,
+        owner_id: UUID,
+        limit: int,
+        *,
+        mode: ChatMode = "customer",
+        access_token: str | None = None,
+    ) -> tuple[list[StoredMessage], ConversationState] | None:
+        del owner_id  # Owner is enforced by backend via the authenticated user's JWT.
+        payload = await self._request(
+            "GET",
+            f"/assistant/conversations/{conversation_id}/context",
+            params={"mode": mode, "limit": limit},
+            headers=self._headers(access_token, include_agent_key=True),
+            allow_404=True,
+        )
+        if payload is None:
             return None
+        messages = [StoredMessage.model_validate(item) for item in payload.get("messages", [])]
+        raw_state = payload.get("state")
         try:
-            return ConversationState.model_validate_json(row["state"])
-        except (ValidationError, ValueError, TypeError):
-            return ConversationState()
-
-    def save_turn(
-        self, conversation_id: UUID, owner_id: UUID, user_message: str, answer: str,
-        state: ConversationState | None = None,
-    ) -> None:
-        state_json = json.dumps((state or ConversationState()).model_dump(mode="json"))
-        with self._connect() as connection:
-            owner = connection.execute(
-                "SELECT 1 FROM conversations WHERE id = ? AND owner_id = ?",
-                (str(conversation_id), str(owner_id)),
-            ).fetchone()
-            if owner is None:
-                raise PermissionError("Conversation not found")
-            connection.executemany(
-                "INSERT INTO messages(conversation_id, role, content) VALUES (?, ?, ?)",
-                [(str(conversation_id), "user", user_message), (str(conversation_id), "assistant", answer)],
-            )
-            connection.execute(
-                "UPDATE conversations SET state = ? WHERE id = ? AND owner_id = ?",
-                (state_json, str(conversation_id), str(owner_id)),
-            )
-
-    def list_conversations(self, owner_id: UUID, limit: int = 20) -> list[ConversationSummary]:
-        bounded_limit = max(1, min(limit, 100))
-        with self._connect() as connection:
-            rows = connection.execute(
-                """
-                SELECT
-                    c.id,
-                    c.created_at,
-                    COUNT(m.id) AS message_count,
-                    COALESCE(MAX(m.created_at), c.created_at) AS updated_at,
-                    COALESCE(
-                        (
-                            SELECT m2.content
-                            FROM messages m2
-                            WHERE m2.conversation_id = c.id AND m2.role = 'user'
-                            ORDER BY m2.id ASC
-                            LIMIT 1
-                        ),
-                        'Cuộc trò chuyện mới'
-                    ) AS first_user_message
-                FROM conversations c
-                LEFT JOIN messages m ON m.conversation_id = c.id
-                WHERE c.owner_id = ?
-                GROUP BY c.id
-                HAVING COUNT(m.id) > 0
-                ORDER BY COALESCE(MAX(m.id), 0) DESC, c.created_at DESC
-                LIMIT ?
-                """,
-                (str(owner_id), bounded_limit),
-            ).fetchall()
-        return [
-            ConversationSummary(
-                id=UUID(row["id"]),
-                title=str(row["first_user_message"]).strip()[:80] or "Cuộc trò chuyện mới",
-                message_count=int(row["message_count"]),
-                created_at=row["created_at"],
-                updated_at=row["updated_at"],
-            )
-            for row in rows
-        ]
-
-    def get_conversation(
-        self, conversation_id: UUID, owner_id: UUID, message_limit: int = 100,
-    ) -> ConversationDetail | None:
-        bounded_limit = max(1, min(message_limit, 200))
-        with self._connect() as connection:
-            conv = connection.execute(
-                "SELECT id, state, created_at FROM conversations WHERE id = ? AND owner_id = ?",
-                (str(conversation_id), str(owner_id)),
-            ).fetchone()
-            if conv is None:
-                return None
-            rows = connection.execute(
-                "SELECT role, content, created_at FROM messages "
-                "WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
-                (str(conversation_id), bounded_limit),
-            ).fetchall()
-        try:
-            state = ConversationState.model_validate_json(conv["state"])
+            state = ConversationState.model_validate(raw_state if isinstance(raw_state, dict) else {})
         except (ValidationError, ValueError, TypeError):
             state = ConversationState()
-        return ConversationDetail(
-            id=UUID(conv["id"]),
-            messages=[
-                StoredMessage(role=row["role"], content=row["content"], created_at=row["created_at"])
-                for row in reversed(rows)
-            ],
-            applied_filters=state.model_filters(),
-            created_at=conv["created_at"],
-        )
+        return messages, state
 
-    def delete_conversation(self, conversation_id: UUID, owner_id: UUID) -> bool:
-        with self._connect() as connection:
-            owner = connection.execute(
-                "SELECT 1 FROM conversations WHERE id = ? AND owner_id = ?",
-                (str(conversation_id), str(owner_id)),
-            ).fetchone()
-            if owner is None:
-                return False
-            connection.execute(
-                "DELETE FROM messages WHERE conversation_id = ?",
-                (str(conversation_id),),
+    async def save_turn(
+        self,
+        conversation_id: UUID,
+        owner_id: UUID,
+        user_message: str,
+        answer: str,
+        state: ConversationState | None = None,
+        *,
+        mode: ChatMode = "customer",
+        access_token: str | None = None,
+        expect_existing: bool = False,
+        telemetry: dict[str, Any] | None = None,
+    ) -> None:
+        del owner_id  # Owner is enforced by backend via the authenticated user's JWT.
+        body: dict[str, Any] = {
+            "mode": mode,
+            "user_message": user_message,
+            "assistant_message": answer,
+            "state": (state or ConversationState()).model_dump(mode="json"),
+            "expect_existing": expect_existing,
+        }
+        if telemetry is not None:
+            body["telemetry"] = telemetry
+        result = await self._request(
+            "POST",
+            f"/assistant/conversations/{conversation_id}/turns",
+            json_body=body,
+            headers=self._headers(access_token, include_agent_key=True),
+            allow_404=True,
+        )
+        if result is None:
+            raise PermissionError("Conversation not found")
+
+    async def record_telemetry(
+        self,
+        telemetry: dict[str, Any],
+        *,
+        access_token: str | None = None,
+    ) -> None:
+        """Best-effort telemetry reporting for failed/timed-out turns; never raises."""
+        if not access_token:
+            return
+        try:
+            response = await self.client.request(
+                "POST",
+                f"{self.base_url}/assistant/telemetry/turns",
+                json=telemetry,
+                headers=self._headers(access_token, include_agent_key=True),
+                timeout=3.0,
             )
-            connection.execute(
-                "DELETE FROM conversations WHERE id = ? AND owner_id = ?",
-                (str(conversation_id), str(owner_id)),
-            )
-            return True
+            response.raise_for_status()
+        except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+            logger.warning("Best-effort AI telemetry export failed: %s", type(exc).__name__)
+
+    async def list_conversations(
+        self,
+        owner_id: UUID,
+        limit: int = 20,
+        mode: ChatMode = "customer",
+        *,
+        access_token: str | None = None,
+    ) -> list[ConversationSummary]:
+        del owner_id
+        payload = await self._request(
+            "GET",
+            "/assistant/conversations",
+            params={"mode": mode, "limit": max(1, min(limit, 50))},
+            headers=self._headers(access_token),
+        )
+        return [ConversationSummary.model_validate(item) for item in payload]
+
+    async def get_conversation(
+        self,
+        conversation_id: UUID,
+        owner_id: UUID,
+        message_limit: int = 100,
+        mode: ChatMode = "customer",
+        *,
+        access_token: str | None = None,
+    ) -> ConversationDetail | None:
+        del owner_id
+        payload = await self._request(
+            "GET",
+            f"/assistant/conversations/{conversation_id}",
+            params={"mode": mode, "limit": max(1, min(message_limit, 200))},
+            headers=self._headers(access_token),
+            allow_404=True,
+        )
+        if payload is None:
+            return None
+        return ConversationDetail.model_validate(payload)
+
+    async def delete_conversation(
+        self,
+        conversation_id: UUID,
+        owner_id: UUID,
+        mode: ChatMode = "customer",
+        *,
+        access_token: str | None = None,
+    ) -> bool:
+        del owner_id
+        result = await self._request(
+            "DELETE",
+            f"/assistant/conversations/{conversation_id}",
+            params={"mode": mode},
+            headers=self._headers(access_token),
+            allow_404=True,
+            expect_json=False,
+        )
+        return bool(result)

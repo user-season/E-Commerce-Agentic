@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Boxes, ClipboardCheck, Cpu, ShoppingBag, Store, Users } from "lucide-react";
+import { ArrowRight, Bot, Boxes, ClipboardCheck, Cpu, ShoppingBag, Store, Users } from "lucide-react";
 import { Link } from "react-router";
 import { adminService, type AdminDashboard } from "../../lib/api";
 import { Metric, PageHeading } from "../../features/marketplace/components/WorkspaceLayout";
@@ -65,6 +65,16 @@ export default function AdminOverviewPage() {
               value={metrics.pending_products}
               subtitle="Cần quản trị viên phê duyệt"
             />
+            <Metric
+              label="Lượt hỏi AI (7 ngày)"
+              value={metrics.ai_turns_7d ?? 0}
+              subtitle={`Tỷ lệ lỗi: ${((metrics.ai_error_rate_7d ?? 0) * 100).toFixed(1)}%`}
+            />
+            <Metric
+              label="Phiên hội thoại AI"
+              value={metrics.ai_conversations ?? 0}
+              subtitle="Tổng số phiên ghi nhận trong DB"
+            />
           </div>
         </>
       ) : (
@@ -110,6 +120,11 @@ export default function AdminOverviewPage() {
           <Link className="admin-command-card" to="/admin/recommendation">
             <span className="admin-command-icon"><Cpu size={19} /></span>
             <span><strong>Recommendation</strong><small>Dataset, huấn luyện và trạng thái mô hình</small></span>
+            <ArrowRight size={17} />
+          </Link>
+          <Link className="admin-command-card" to="/admin/ai-analytics">
+            <span className="admin-command-icon"><Bot size={19} /></span>
+            <span><strong>Thống kê AI Assistant</strong><small>Lượt hỏi, độ trễ, token và tỷ lệ lỗi (chỉ số liệu)</small></span>
             <ArrowRight size={17} />
           </Link>
         </div>

@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -80,3 +81,36 @@ class MemberInvite(BaseModel):
 
 class RejectRequest(BaseModel):
     reason: str = Field(min_length=4, max_length=1000)
+
+
+class TopSellingProductRead(BaseModel):
+    product_id: UUID
+    product_name: str
+    units_sold: int
+    revenue: Decimal
+
+
+class LowRatedProductRead(BaseModel):
+    product_id: UUID
+    product_name: str
+    average_rating: float
+    review_count: int
+
+
+class SellerAnalyticsRead(BaseModel):
+    shop_id: UUID
+    shop_name: str
+    status: str
+    is_on_vacation: bool
+    period_days: int
+    revenue_delivered: Decimal
+    revenue_in_progress: Decimal
+    total_orders: int
+    orders_by_status: dict[str, int]
+    cancellation_rate: float
+    products_by_status: dict[str, int]
+    low_stock_variant_count: int
+    average_rating: float
+    review_count: int
+    top_products: list[TopSellingProductRead] = Field(default_factory=list)
+    lowest_rated_products: list[LowRatedProductRead] = Field(default_factory=list)

@@ -23,6 +23,10 @@ class Settings(BaseSettings):
         default=SecretStr(""),
         validation_alias=AliasChoices("RECOMMENDATION_API_KEY"),
     )
+    AGENT_API_KEY: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("AGENT_API_KEY"),
+    )
     RECOMMENDATION_TIMEOUT_SECONDS: float = Field(
         default=20.0, gt=0, le=300,
         validation_alias=AliasChoices("RECOMMENDATION_TIMEOUT_SECONDS"),
@@ -65,4 +69,6 @@ def get_settings() -> Settings:
             raise RuntimeError("Set a secure DATABASE_URL before starting production")
         if not settings.RECOMMENDATION_API_KEY.get_secret_value():
             raise RuntimeError("Set RECOMMENDATION_API_KEY before starting production")
+        if not settings.AGENT_API_KEY.get_secret_value():
+            raise RuntimeError("Set AGENT_API_KEY before starting production")
     return settings

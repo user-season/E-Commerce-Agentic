@@ -62,14 +62,8 @@ class FakeStore:
         self.saved = []
         self.state = state
 
-    def history(self, conversation_id, owner_id, limit):
-        return None if self.state is None else []
-
-    def load_state(self, conversation_id, owner_id):
-        return self.state
-
-    def create(self, conversation_id, owner_id):
-        pass
+    def load_context(self, conversation_id, owner_id, limit):
+        return None if self.state is None else ([], self.state)
 
     def save_turn(self, conversation_id, owner_id, message, answer, state=None):
         self.saved.append((conversation_id, owner_id, message, answer, state))
@@ -132,7 +126,7 @@ def test_chat_service_converts_attribute_entries_to_catalog_mapping():
 
 async def _assert_chat_service_converts_attribute_entries_to_catalog_mapping():
     settings = Settings(
-        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret"
     )
     tool_arguments = (
         '{"search":null,"category_id":null,"min_price":null,"max_price":null,'
@@ -157,7 +151,7 @@ def test_chat_service_rejects_invalid_attribute_entries():
 
 async def _assert_chat_service_rejects_invalid_attribute_entries():
     settings = Settings(
-        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret"
     )
     for attributes in (
         [{"key": "color", "value": "đen"}, {"key": "color", "value": "trắng"}],
@@ -186,7 +180,7 @@ async def _assert_chat_service_rejects_invalid_attribute_entries():
 
 async def _assert_chat_service_searches_catalog_and_persists_turn():
     settings = Settings(
-        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret"
     )
     responses = FakeResponses(selection_arguments={
         "answer": "Phone X là lựa chọn phù hợp.", "product_ids": [str(FAKE_PRODUCT_ID)],
@@ -212,7 +206,7 @@ async def _assert_chat_service_searches_catalog_and_persists_turn():
 
 async def _assert_chat_service_returns_only_model_selected_catalog_products():
     settings = Settings(
-        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret"
     )
     responses = FakeResponses(selection_arguments={
         "answer": "Phone Y phù hợp.", "product_ids": [str(FAKE_PRODUCT_2.id)],
@@ -230,7 +224,7 @@ async def _assert_chat_service_returns_only_model_selected_catalog_products():
 
 async def _assert_chat_service_discards_unmatched_product_ids():
     settings = Settings(
-        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret"
     )
     responses = FakeResponses(selection_arguments={
         "product_ids": [str(FAKE_PRODUCT_ID), str(FAKE_PRODUCT_NOT_SEARCHED)],
@@ -247,7 +241,7 @@ async def _assert_chat_service_discards_unmatched_product_ids():
 
 async def _assert_chat_service_returns_no_cards_when_model_selects_none():
     settings = Settings(
-        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret"
     )
     responses = FakeResponses(selection_arguments={"product_ids": []})
     service = ChatService(
@@ -320,7 +314,7 @@ def test_chat_service_recovers_from_invalid_tool_arguments():
 
 async def _assert_chat_service_recovers_from_invalid_tool_arguments():
     settings = Settings(
-        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret"
     )
     valid_args = json.dumps({
         "search": "iPhone", "shop_id": None, "category_id": None, "min_price": None,
@@ -399,7 +393,7 @@ async def _assert_chat_service_recovers_from_invalid_tool_arguments():
 
 async def _assert_chat_service_filter_update(initial, arguments, expected):
     settings = Settings(
-        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret"
     )
     tool_arguments = {
         "search": None, "category_id": None, "min_price": None, "max_price": None,
@@ -427,7 +421,7 @@ async def _assert_chat_service_filter_update(initial, arguments, expected):
 
 async def _assert_chat_service_retains_filters():
     settings = Settings(
-        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:"
+        OPENAI_API_KEY="test-key", JWT_SECRET="test-secret"
     )
     conversation_id, owner_id = uuid4(), uuid4()
     tool_arguments = (

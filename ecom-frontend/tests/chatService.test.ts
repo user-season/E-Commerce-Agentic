@@ -159,4 +159,37 @@ describe("chatService streaming and conversation history", () => {
     await deleteConversation("c1");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+  it("forwards seller mode on message, stream, and conversation history endpoints", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ ...response, mode: "seller" }))
+      .mockResolvedValueOnce(jsonResponse([]))
+      .mockResolvedValueOnce(
+        jsonResponse({ id: "s1", mode: "seller", messages: [], created_at: "t" }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await sendMessage("Kiểm tra tồn kho", undefined, "seller");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({
+      message: "Kiểm tra tồn kho",
+      mode: "seller",
+    });
+
+    await listConversations(15, "seller");
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "http://localhost:5173/agent/api/v1/chat/conversations?limit=15&mode=seller",
+    );
+
+    await getConversation("s1", "seller");
+    expect(fetchMock.mock.calls[2][0]).toBe(
+      "http://localhost:5173/agent/api/v1/chat/conversations/s1?mode=seller",
+    );
+
+    await deleteConversation("s1", "seller");
+    expect(fetchMock.mock.calls[3][0]).toBe(
+      "http://localhost:5173/agent/api/v1/chat/conversations/s1?mode=seller",
+    );
+  });
 });

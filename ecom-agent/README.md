@@ -68,7 +68,7 @@ Frontend -> ecom-agent: xác thực + quyền hội thoại + nạp ngữ cảnh
 - **Backend commerce:** sở hữu view, định nghĩa nghiệp vụ, SQL validator/executor và API dữ liệu riêng. Agent không có kết nối DB commerce trực tiếp. Query boundary là khả năng nội bộ được xác thực, không phải endpoint chạy SQL tùy ý cho trình duyệt.
 - **Database:** cưỡng chế quyền thật; validator và prompt không thay thế quyền DB. Dùng pool/kết nối riêng cho truy vấn assistant, không tái sử dụng tài khoản application có quyền ghi.
 - **Frontend:** dựng product/shop cards từ dữ liệu có kiểu và ID đã kiểm tra, không thực thi SQL, HTML hay JavaScript do model sinh.
-- **Lưu hội thoại:** tiếp tục SQLite cho một instance; chỉ chuyển sang lưu trữ dùng chung khi chạy nhiều instance. Không chuyển agent vào backend hoặc đổi nơi lưu hội thoại chỉ để thêm Text-to-SQL.
+- **Lưu hội thoại:** backend sở hữu dữ liệu hội thoại trong PostgreSQL; agent truy cập qua API có xác thực, không dùng database cục bộ.
 
 ### 4. Lớp dữ liệu công khai có ý nghĩa nghiệp vụ
 
@@ -144,7 +144,7 @@ Phần **Design proposal** phía dưới là tài liệu lịch sử. Nếu mâu
 
 - Thay “không cung cấp công cụ SQL” bằng “chỉ Text-to-SQL đọc công khai qua boundary, validator và role giới hạn”; SQL tùy ý, shell, Python và URL tùy ý vẫn bị cấm.
 - Giữ service `ecom-agent`, không chuyển orchestration vào module assistant trong backend. Backend sở hữu luật nghiệp vụ, dữ liệu và boundary thực thi.
-- Giữ SDK/tool-calling và SQLite hiện tại theo phạm vi triển khai; sơ đồ Clean Architecture nhiều lớp bên dưới không phải yêu cầu tạo đủ các file/abstraction.
+- Giữ SDK/tool-calling; hội thoại được lưu trong PostgreSQL qua backend API. Sơ đồ Clean Architecture nhiều lớp bên dưới không phải yêu cầu tạo đủ các file/abstraction.
 - Customer bổ sung cửa hàng, truy vấn linh hoạt và các nhóm dữ liệu đọc; không chỉ sản phẩm. Seller analytics, danh sách tool cũ và lịch 4 tuần không phải cam kết triển khai hiện tại.
 
 ## Run the customer chat service
@@ -179,7 +179,7 @@ OPENAI_API_KEY=your-openai-api-key
 OPENAI_MODEL=your-model-name
 BACKEND_API_URL=http://localhost:8000/api/v1
 JWT_SECRET=the-same-secret-used-by-ecom-backend
-CONVERSATION_DB_PATH=./data/conversations.sqlite3
+AGENT_API_KEY=the-same-internal-agent-api-key-used-by-ecom-backend
 ```
 
 Run with `uvicorn app.main:app --host 0.0.0.0 --port 8002`. The endpoint is `POST /api/v1/chat/messages` and requires `Authorization: Bearer <backend access token>`:
@@ -190,7 +190,7 @@ Run with `uvicorn app.main:app --host 0.0.0.0 --port 8002`. The endpoint is `POS
 
 The response contains `conversation_id`, `answer`, and backend-sourced `products`; pass the returned conversation ID on subsequent messages. Invalid or foreign conversation IDs are rejected. The service validates JWT signature/type/expiry but does not query the backend to detect accounts disabled after token issuance.
 
-Conversations are stored in SQLite at `CONVERSATION_DB_PATH`. Persist that file across restarts; this local store is suitable for a single service instance, not horizontal scaling. A multi-instance deployment needs shared transactional storage. Keep `.env.agent` and the database private; never commit keys or the database.
+Conversations are stored in PostgreSQL by ecom-backend. The agent accesses conversation data through the authenticated backend API and does not use a local conversation database. Configure the same `AGENT_API_KEY` in both services. Keep `.env.agent` private; never commit keys.
 
 Run tests with `pytest` and lint with `ruff check app tests` from this directory. OpenAI and backend integrations are not called by the deterministic tests.
 

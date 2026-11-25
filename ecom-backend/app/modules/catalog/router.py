@@ -131,9 +131,21 @@ def create_product(payload: schemas.ProductCreate, db: DB, user: CurrentUser):
 
 
 @router.get("/seller/shops/{shop_id}/products", response_model=list[schemas.ProductRead])
-def seller_products(shop_id: UUID, db: DB, user: CurrentUser):
+def seller_products(
+    shop_id: UUID,
+    db: DB,
+    user: CurrentUser,
+    status: str | None = Query(default=None, pattern="^(draft|pending|approved|rejected)$"),
+    search: str | None = Query(default=None, max_length=100),
+):
     ensure_shop_access(db, user, shop_id)
-    return db.scalars(select(Product).where(Product.shop_id == shop_id)).all()
+    query = select(Product).where(Product.shop_id == shop_id)
+    if status is not None:
+        query = query.where(Product.status == status)
+    term = (search or "").strip()
+    if term:
+        query = query.where(Product.name.icontains(term, autoescape=True))
+    return db.scalars(query.order_by(Product.created_at.desc(), Product.id)).all()
 
 
 @router.get("/seller/products/{product_id}", response_model=schemas.SellerProductDetail)

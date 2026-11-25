@@ -38,6 +38,8 @@ function renderWidget() {
 beforeEach(() => {
   seam.isOpen = false;
   seam.auth = { user: null, isAuthenticated: false };
+  seam.location = { pathname: "/", search: "" };
+  seam.messages = [];
 });
 
 describe("ChatWidget accessibility", () => {
@@ -146,5 +148,22 @@ describe("ChatWidget accessibility", () => {
     }];
     const shopMarkup = renderWidget();
     expect(shopMarkup).toContain("Tạm nghỉ bán");
+  });
+
+  it("switches to Seller Assistant mode with seller quick prompts on /seller routes", () => {
+    seam.auth = { user: { id: "seller-1" }, isAuthenticated: true };
+    seam.location = { pathname: "/seller/orders", search: "" };
+    seam.isOpen = true;
+    seam.messages = [];
+
+    const markup = renderWidget();
+
+    expect(markup).toContain('aria-label="Trợ lý người bán"');
+    expect(markup).toContain("Trợ lý người bán");
+    expect(markup).toContain("Hỗ trợ đơn hàng, tồn kho, doanh thu");
+    expect(markup).toContain("Tổng quan doanh thu &amp; đơn hàng 30 ngày qua");
+    expect(markup).toContain("Kiểm tra sản phẩm sắp hết hàng");
+    expect(markup).toContain('aria-label="Đóng trợ lý người bán"');
+    expect(markup).not.toContain("Sản phẩm bán chạy nhất");
   });
 });

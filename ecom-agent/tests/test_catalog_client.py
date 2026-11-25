@@ -98,6 +98,14 @@ def test_catalog_client_supports_detail_reviews_shops_and_metadata():
                 return httpx.Response(200, json={
                     "items": [], "page": 1, "page_size": 5, "total": 0, "total_pages": 0,
                 })
+            if request.url.path.endswith("/shops/28c95357-5e32-4bcc-9f00-bc7cad8fbdbf"):
+                return httpx.Response(200, json={
+                    "id": "28c95357-5e32-4bcc-9f00-bc7cad8fbdbf",
+                    "name": "Phone Shop",
+                    "slug": "phone-shop",
+                    "status": "active",
+                    "is_on_vacation": False,
+                })
             if request.url.path.endswith("/categories") or request.url.path.endswith("/brands"):
                 return httpx.Response(200, json=[])
             raise AssertionError(f"Unexpected request: {request.url}")
@@ -107,17 +115,20 @@ def test_catalog_client_supports_detail_reviews_shops_and_metadata():
         detail = await catalog.get_product_detail(product_id)
         reviews = await catalog.get_product_reviews(product_id, page=1, page_size=5)
         shops = await catalog.search_shops({"brand": "Samsung", "page": 1, "page_size": 5})
+        shop_detail = await catalog.get_shop_detail("28c95357-5e32-4bcc-9f00-bc7cad8fbdbf")
         metadata = await catalog.get_catalog_metadata("all")
         await client.aclose()
 
         assert detail.name == "Phone X"
         assert reviews.average_rating == 4.5 and reviews.review_count == 8
         assert shops.total == 0
+        assert shop_detail.name == "Phone Shop"
         assert metadata.categories == [] and metadata.brands == []
         assert requested == [
             ("GET", f"/api/v1/products/{product_id}"),
             ("GET", f"/api/v1/reviews/product/{product_id}/summary"),
             ("GET", "/api/v1/shops/search"),
+            ("GET", "/api/v1/shops/28c95357-5e32-4bcc-9f00-bc7cad8fbdbf"),
             ("GET", "/api/v1/categories"),
             ("GET", "/api/v1/brands"),
         ]

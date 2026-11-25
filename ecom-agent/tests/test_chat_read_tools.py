@@ -74,14 +74,8 @@ class FakeStore:
         self.state = state
         self.saved = []
 
-    def history(self, conversation_id, owner_id, limit):
-        return None if self.state is None else []
-
-    def load_state(self, conversation_id, owner_id):
-        return self.state
-
-    def create(self, conversation_id, owner_id):
-        pass
+    def load_context(self, conversation_id, owner_id, limit):
+        return None if self.state is None else ([], self.state)
 
     def save_turn(self, conversation_id, owner_id, message, answer, state):
         self.saved.append((message, answer, state))
@@ -144,7 +138,7 @@ class FakeCatalog:
 
 
 def _settings():
-    return Settings(OPENAI_API_KEY="test-key", JWT_SECRET="test-secret", CONVERSATION_DB_PATH=":memory:")
+    return Settings(OPENAI_API_KEY="test-key", JWT_SECRET="test-secret")
 
 
 def _run(tool_name, arguments, selection, *, catalog=None, state=None, access_token=None):
@@ -330,7 +324,7 @@ def test_max_tool_rounds_forces_final_synthesis_instead_of_crashing():
 
     settings = Settings(
         OPENAI_API_KEY="test-key", JWT_SECRET="test-secret",
-        CONVERSATION_DB_PATH=":memory:", MAX_TOOL_ROUNDS=1,
+        MAX_TOOL_ROUNDS=1,
     )
     responses = LoopingResponses()
     service = ChatService(

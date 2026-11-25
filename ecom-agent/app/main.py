@@ -7,7 +7,7 @@ from openai import AsyncOpenAI
 from app.application.chat_service import ChatService
 from app.core.config import get_settings
 from app.infrastructure.catalog_client import CatalogClient
-from app.infrastructure.conversation_store import ConversationStore
+from app.infrastructure.conversation_store import BackendConversationStore
 from app.infrastructure.llm_gateway import OpenAIResponsesGateway
 from app.infrastructure.telemetry import (
     CompositeTraceExporter,
@@ -29,7 +29,12 @@ async def lifespan(app: FastAPI):
         timeout=settings.OPENAI_TIMEOUT_SECONDS,
         max_retries=1,
     )
-    store = ConversationStore(settings.CONVERSATION_DB_PATH)
+    store = BackendConversationStore(
+        http_client,
+        settings.BACKEND_API_URL,
+        api_key=settings.AGENT_API_KEY.get_secret_value(),
+        max_retries=settings.BACKEND_MAX_RETRIES,
+    )
     exporters: list[TraceExporter] = [LoggingTraceExporter()]
     if settings.TRACE_LOG_PATH is not None:
         exporters.append(JsonlTraceExporter(settings.TRACE_LOG_PATH))

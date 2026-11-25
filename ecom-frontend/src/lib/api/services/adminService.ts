@@ -2,7 +2,7 @@
  * Admin service – Quản trị viên điều hành hệ thống:
  * Dashboard, người dùng, gian hàng, duyệt người bán, kiểm duyệt sản phẩm, nhật ký.
  */
-import { apiGet, apiPatch, apiPost, apiPut } from "../client";
+import { apiDownloadBlob, apiGet, apiPatch, apiPost, apiPut } from "../client";
 import { ApiError } from "../errors";
 
 export interface AdminDashboard {
@@ -11,6 +11,9 @@ export interface AdminDashboard {
   products: number;
   orders: number;
   pending_products: number;
+  ai_turns_7d?: number;
+  ai_conversations?: number;
+  ai_error_rate_7d?: number;
 }
 
 export interface AdminOrderRead {
@@ -67,11 +70,140 @@ export interface ProductModerationItem {
 export interface AuditLogRead {
   id: string;
   actor_id: string;
+  actor_email: string | null;
+  actor_name: string | null;
   action: string;
   entity_type: string;
   entity_id: string;
-  metadata?: Record<string, unknown>;
-  created_at?: string;
+  detail: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AuditLogPage {
+  items: AuditLogRead[];
+  page: number;
+  page_size: number;
+  total: number;
+  available_actions: string[];
+  available_entity_types: string[];
+}
+
+export interface AuditLogQuery {
+  page?: number;
+  page_size?: number;
+  action?: string;
+  entity_type?: string;
+  actor_search?: string;
+  entity_id?: string;
+  date_from?: string;
+  date_to?: string;
+}
+
+export type AiModeFilter = "all" | "customer" | "seller";
+export type AiStatusFilter = "all" | "ok" | "error";
+
+export interface AiModeBreakdown {
+  turns: number;
+  ok_turns: number;
+  error_turns: number;
+  active_users: number;
+}
+
+export interface AiDailyPoint {
+  date: string;
+  total_turns: number;
+  customer_turns: number;
+  seller_turns: number;
+  error_turns: number;
+  avg_latency_ms: number;
+  total_tokens: number;
+}
+
+export interface AiToolUsageItem {
+  tool_name: string;
+  call_count: number;
+}
+
+export interface AiErrorCountItem {
+  error_type: string;
+  count: number;
+}
+
+export interface AiModelPromptItem {
+  model: string;
+  prompt_version: string;
+  turns: number;
+  error_turns: number;
+  avg_latency_ms: number;
+  total_tokens: number;
+}
+
+export interface AdminAiOverview {
+  days: number;
+  mode: AiModeFilter;
+  generated_at: string;
+  total_turns: number;
+  ok_turns: number;
+  error_turns: number;
+  error_rate: number;
+  active_users: number;
+  total_conversations: number;
+  total_messages: number;
+  avg_turns_per_conversation: number;
+  latency_avg_ms: number;
+  latency_p50_ms: number;
+  latency_p95_ms: number;
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  cache_hit_rate: number;
+  avg_tool_rounds: number;
+  total_tool_calls: number;
+  total_tool_errors: number;
+  tool_error_rate: number;
+  by_mode: Record<string, AiModeBreakdown>;
+  daily_series: AiDailyPoint[];
+  tool_usage: AiToolUsageItem[];
+  errors_by_type: AiErrorCountItem[];
+  by_model_prompt: AiModelPromptItem[];
+}
+
+export interface AdminAiTurnRead {
+  id: string;
+  trace_id: string;
+  mode: "customer" | "seller";
+  status: "ok" | "error";
+  error_type: string | null;
+  model: string;
+  prompt_version: string;
+  duration_ms: number;
+  tool_rounds: number;
+  tools_used: string[];
+  tool_errors: number;
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  products_returned: number;
+  shops_returned: number;
+  created_at: string;
+}
+
+export interface AdminAiTurnPage {
+  items: AdminAiTurnRead[];
+  page: number;
+  page_size: number;
+  total: number;
+  available_error_types: string[];
+}
+
+export interface AdminAiTurnsQuery {
+  page?: number;
+  page_size?: number;
+  mode?: AiModeFilter;
+  status?: AiStatusFilter;
+  error_type?: string;
+  date_from?: string;
+  date_to?: string;
 }
 
 export interface TrainingJobCreate {
@@ -233,9 +365,54 @@ export async function moderateProduct(productId: string, decision: "approved" | 
   return apiPost(`/admin/products/${productId}/moderate`, { decision, reason });
 }
 
-/** Lấy nhật ký kiểm toán hệ thống */
-export async function listAuditLogs(): Promise<AuditLogRead[]> {
-  return apiGet<AuditLogRead[]>("/admin/audit-logs");
+/** Lấy nhật ký kiểm toán hệ thống có lọc và phân trang */
+export async function listAuditLogs(query: AuditLogQuery = {}): Promise<AuditLogPage> {
+  return apiGet<AuditLogPage>("/admin/audit-logs", {
+    params: {
+      page: query.page ?? 1,
+      page_size: query.page_size ?? 30,
+      action: query.action || undefined,
+      entity_type: query.entity_type || undefined,
+      actor_search: query.actor_search || undefined,
+      entity_id: query.entity_id || undefined,
+      date_from: query.date_from || undefined,
+      date_to: query.date_to || undefined,
+    },
+  });
+}
+
+/** Xuất nhật ký kiểm toán ra file CSV (có ghi nhận audit.exported) */
+export async function exportAuditLogsCsv(query: Omit<AuditLogQuery, "page" | "page_size"> = {}): Promise<Blob> {
+  return apiDownloadBlob("/admin/audit-logs/export", {
+    params: {
+      action: query.action || undefined,
+      entity_type: query.entity_type || undefined,
+      actor_search: query.actor_search || undefined,
+      entity_id: query.entity_id || undefined,
+      date_from: query.date_from || undefined,
+      date_to: query.date_to || undefined,
+    },
+  });
+}
+
+/** Lấy thống kê tổng quan lượt hỏi & hiệu năng AI Assistant (chỉ số liệu, không xem nội dung chat) */
+export async function getAiOverview(days: 1 | 7 | 30 | 90 = 7, mode: AiModeFilter = "all"): Promise<AdminAiOverview> {
+  return apiGet<AdminAiOverview>("/admin/ai/overview", { params: { days, mode } });
+}
+
+/** Lấy danh sách telemetry từng lượt gọi AI (chỉ số liệu vận hành) */
+export async function listAiTurns(query: AdminAiTurnsQuery = {}): Promise<AdminAiTurnPage> {
+  return apiGet<AdminAiTurnPage>("/admin/ai/turns", {
+    params: {
+      page: query.page ?? 1,
+      page_size: query.page_size ?? 30,
+      mode: query.mode ?? "all",
+      status: query.status ?? "all",
+      error_type: query.error_type || undefined,
+      date_from: query.date_from || undefined,
+      date_to: query.date_to || undefined,
+    },
+  });
 }
 
 export async function listOrders(page = 1, pageSize = 30): Promise<AdminOrderPage> {

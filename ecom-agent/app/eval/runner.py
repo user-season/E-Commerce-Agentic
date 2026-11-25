@@ -167,7 +167,7 @@ def _percentile(sorted_values: list[float], ratio: float) -> float:
 
 
 def summarize_traces(trace_path: Path) -> dict[str, Any]:
-    """Compute MLOps observability metrics from a JSONL file produced by JsonlTraceExporter."""
+    """Compute Recommender observability metrics from a JSONL file produced by JsonlTraceExporter."""
     if not trace_path.exists():
         raise FileNotFoundError(f"Trace file not found: {trace_path}")
 
@@ -239,14 +239,37 @@ def summarize_traces(trace_path: Path) -> dict[str, Any]:
     }
 
 
+def _load_traces_by_conversation(trace_path: Path | None) -> dict[str, list[dict[str, Any]]]:
+    if trace_path is None or not trace_path.exists():
+        return {}
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for raw_line in trace_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        conv_id = record.get("conversation_id")
+        if isinstance(conv_id, str) and conv_id:
+            grouped.setdefault(conv_id, []).append(record)
+    return grouped
+
+
 async def run_live_eval(
     base_url: str,
     access_token: str,
     dataset_path: Path = DEFAULT_DATASET_PATH,
     *,
     timeout_seconds: float = 95.0,
+    trace_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Execute every multi-turn scenario against a running ecom-agent instance."""
+    """Execute every multi-turn scenario against a running ecom-agent instance.
+
+    When trace_path points to the agent's JSONL trace log (TRACE_LOG_PATH), also verifies
+    expected_tools per case and aggregates tool selection accuracy and token usage.
+    """
     cases = load_eval_dataset(dataset_path)
     endpoint = f"{base_url.rstrip('/')}/chat/messages"
     headers = {"Authorization": f"Bearer {access_token}"}
@@ -304,9 +327,42 @@ async def run_live_eval(
                     "shops_count": len(last_payload.get("shops", [])),
                     "has_clarification": bool(last_payload.get("clarification")),
                     "comparison_count": len(last_payload.get("comparison", [])),
+                    "expected_tools": list(case.get("expected_tools", [])),
                 },
                 failures=failures,
             ))
+
+    traces_by_conv = _load_traces_by_conversation(trace_path)
+    tool_eval_total = 0
+    tool_eval_passed = 0
+    total_input_tokens = 0
+    total_output_tokens = 0
+    total_cached_tokens = 0
+    total_tool_errors = 0
+
+    if traces_by_conv:
+        for item in results:
+            conv_id = item.details.get("conversation_id")
+            conv_traces = traces_by_conv.get(conv_id, []) if isinstance(conv_id, str) else []
+            if not conv_traces:
+                continue
+            observed_tools: list[str] = []
+            for rec in conv_traces:
+                observed_tools.extend(str(t) for t in rec.get("tools_used", []))
+                total_input_tokens += int(rec.get("input_tokens", 0))
+                total_output_tokens += int(rec.get("output_tokens", 0))
+                total_cached_tokens += int(rec.get("cached_tokens", 0))
+                total_tool_errors += int(rec.get("tool_errors", 0))
+            item.details["observed_tools"] = observed_tools
+            expected_tools = item.details.get("expected_tools") or []
+            if expected_tools:
+                tool_eval_total += 1
+                missing_tools = [t for t in expected_tools if t not in observed_tools]
+                if missing_tools:
+                    item.failures.append(f"missing expected tools in trace: {missing_tools}")
+                    item.passed = False
+                else:
+                    tool_eval_passed += 1
 
     passed_count = sum(1 for item in results if item.passed)
     sorted_lat = sorted(latencies)
@@ -320,7 +376,7 @@ async def run_live_eval(
         cat: round(category_passed[cat] / total, 4)
         for cat, total in sorted(category_totals.items())
     }
-    return {
+    report: dict[str, Any] = {
         "mode": "live",
         "prompt_version": get_settings().PROMPT_VERSION,
         "total_cases": len(results),
@@ -341,6 +397,22 @@ async def run_live_eval(
             for item in results
         ],
     }
+    if traces_by_conv:
+        report["trace_metrics"] = {
+            "tool_eval_cases": tool_eval_total,
+            "tool_eval_passed": tool_eval_passed,
+            "tool_selection_accuracy": (
+                round(tool_eval_passed / tool_eval_total, 4) if tool_eval_total else None
+            ),
+            "tool_errors": total_tool_errors,
+            "input_tokens": total_input_tokens,
+            "output_tokens": total_output_tokens,
+            "cached_tokens": total_cached_tokens,
+            "cache_hit_rate": (
+                round(total_cached_tokens / total_input_tokens, 4) if total_input_tokens else 0.0
+            ),
+        }
+    return report
 
 
 def main() -> int:
@@ -364,7 +436,9 @@ def main() -> int:
     else:
         if not args.token.strip():
             raise SystemExit("--token is required in live mode")
-        report = asyncio.run(run_live_eval(args.base_url, args.token, args.dataset))
+        report = asyncio.run(
+            run_live_eval(args.base_url, args.token, args.dataset, trace_path=args.trace_file)
+        )
         exit_code = 0 if report.get("pass_rate", 0) == 1.0 else 1
 
     rendered = json.dumps(report, ensure_ascii=False, indent=2)

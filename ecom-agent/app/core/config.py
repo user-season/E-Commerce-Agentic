@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     BACKEND_API_URL: str = ""
     JWT_SECRET: SecretStr = Field(default=SecretStr(""))
-    CONVERSATION_DB_PATH: Path = Path("./data/conversations.sqlite3")
+    AGENT_API_KEY: SecretStr = Field(default=SecretStr(""))
     TRACE_LOG_PATH: Path | None = None
     BACKEND_TIMEOUT_SECONDS: float = Field(default=10, gt=0, le=60)
     BACKEND_MAX_RETRIES: int = Field(default=1, ge=0, le=5)
@@ -31,16 +31,14 @@ class Settings(BaseSettings):
     RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
 
     def validate_runtime(self) -> None:
-        missing = [
-            name
-            for name, value in (
-                ("OPENAI_API_KEY", self.OPENAI_API_KEY.get_secret_value()),
-                ("OPENAI_MODEL", self.OPENAI_MODEL),
-                ("BACKEND_API_URL", self.BACKEND_API_URL),
-                ("JWT_SECRET", self.JWT_SECRET.get_secret_value()),
-            )
-            if not value.strip()
+        required = [
+            ("OPENAI_API_KEY", self.OPENAI_API_KEY.get_secret_value()),
+            ("OPENAI_MODEL", self.OPENAI_MODEL),
+            ("BACKEND_API_URL", self.BACKEND_API_URL),
+            ("JWT_SECRET", self.JWT_SECRET.get_secret_value()),
+            ("AGENT_API_KEY", self.AGENT_API_KEY.get_secret_value()),
         ]
+        missing = [name for name, value in required if not value.strip()]
         if missing:
             raise RuntimeError(f"Missing required runtime settings: {', '.join(missing)}")
 

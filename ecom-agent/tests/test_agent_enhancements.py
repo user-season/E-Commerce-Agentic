@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import httpx
 import jwt
 import pytest
+from fake_conversation_store import FakeConversationStore as ConversationStore
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from openai.types.responses import ResponseFunctionToolCall
@@ -30,7 +31,6 @@ from app.domain.chat import (
 )
 from app.eval.runner import run_offline_audit
 from app.infrastructure.catalog_client import CatalogClient, CatalogUnavailable
-from app.infrastructure.conversation_store import ConversationStore
 from app.representation.api.v1.v1_routes import router
 
 PRODUCT_1_ID = UUID("00000000-0000-0000-0000-000000000101")
@@ -151,13 +151,12 @@ def _settings(**overrides):
         OPENAI_API_KEY="test-key",
         OPENAI_MODEL="test-model",
         JWT_SECRET="test-secret-with-at-least-32-bytes-long",
-        CONVERSATION_DB_PATH=":memory:",
         **overrides,
     )
 
 
 def test_reset_filters_and_auto_page_reset_in_search_products(tmp_path):
-    store = ConversationStore(tmp_path / "chat.sqlite3")
+    store = ConversationStore()
     owner_id, conv_id = uuid4(), uuid4()
     store.create(conv_id, owner_id)
     initial_state = ConversationState(
@@ -216,7 +215,7 @@ def test_reset_filters_and_auto_page_reset_in_search_products(tmp_path):
 
 
 def test_parallel_read_tools_and_detail_compaction_and_selected_variant(tmp_path):
-    store = ConversationStore(tmp_path / "chat.sqlite3")
+    store = ConversationStore()
     catalog = RichFakeCatalog()
     responses = SequenceResponses([
         (
@@ -263,7 +262,7 @@ def test_parallel_read_tools_and_detail_compaction_and_selected_variant(tmp_path
 
 
 def test_personal_read_tools_and_policy_tool(tmp_path):
-    store = ConversationStore(tmp_path / "chat.sqlite3")
+    store = ConversationStore()
     catalog = RichFakeCatalog()
     responses = SequenceResponses([
         (
@@ -315,7 +314,7 @@ def test_personal_read_tools_and_policy_tool(tmp_path):
 
 
 def test_turn_timeout_aborts_without_saving_empty_conversation(tmp_path):
-    store = ConversationStore(tmp_path / "chat.sqlite3")
+    store = ConversationStore()
 
     class SlowResponses:
         @asynccontextmanager
@@ -384,7 +383,7 @@ def _access_token(secret: str, user_id: UUID) -> str:
 
 
 def test_conversation_history_and_sse_stream_endpoints(tmp_path):
-    store = ConversationStore(tmp_path / "chat.sqlite3")
+    store = ConversationStore()
     catalog = RichFakeCatalog()
     responses = SequenceResponses([
         (

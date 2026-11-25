@@ -18,6 +18,7 @@ from app.modules.auth.auth_models import RefreshSession
 from app.modules.access.models import Role, UserRole
 from app.modules.auth import auth_repository
 from app.modules.auth.auth_schemas import LoginRequest, RegisterRequest, TokenResponse
+from app.modules.sellers.seller_models import Shop, ShopMember
 from app.modules.users.user_models import User
 
 
@@ -121,5 +122,17 @@ def _as_utc(value: datetime) -> datetime:
 
 
 def get_user_roles(db: Session, user_id: UUID) -> list[str]:
-    role_codes = auth_repository.get_role_codes(db, user_id)
+    role_codes = list(auth_repository.get_role_codes(db, user_id))
+    if "SELLER" not in role_codes:
+        has_shop_access = (
+            db.scalar(select(Shop.id).where(Shop.owner_id == user_id).limit(1)) is not None
+            or db.scalar(
+                select(ShopMember.id)
+                .where(ShopMember.user_id == user_id, ShopMember.status == "active")
+                .limit(1)
+            )
+            is not None
+        )
+        if has_shop_access:
+            role_codes.append("SELLER")
     return role_codes or ["CUSTOMER"]

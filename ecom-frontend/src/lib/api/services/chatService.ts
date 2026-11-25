@@ -2,6 +2,8 @@ import { apiDelete, apiGet, apiPost, refreshAccessToken } from "../client";
 import { ApiError, throwIfNotOk } from "../errors";
 import { tokenStore } from "../tokenStore";
 
+export type ChatMode = "customer" | "seller";
+
 export interface ChatShop {
   id: string;
   name: string;
@@ -28,6 +30,7 @@ export interface ChatProduct {
 
 export interface ChatResponse {
   conversation_id: string;
+  mode?: ChatMode;
   answer: string;
   products: ChatProduct[];
   shops: ChatShop[];
@@ -45,6 +48,7 @@ export interface ChatStatusEvent {
 
 export interface ConversationSummary {
   id: string;
+  mode?: ChatMode;
   title: string;
   message_count: number;
   created_at: string;
@@ -59,6 +63,7 @@ export interface StoredChatMessage {
 
 export interface ConversationDetail {
   id: string;
+  mode?: ChatMode;
   messages: StoredChatMessage[];
   applied_filters?: Record<string, unknown>;
   created_at: string;
@@ -71,11 +76,13 @@ function agentUrl(path: string): string {
 export async function sendMessage(
   message: string,
   conversationId?: string,
+  mode: ChatMode = "customer",
 ): Promise<ChatResponse> {
   return apiPost<ChatResponse>(
     agentUrl("/chat/messages"),
     {
       message,
+      ...(mode === "seller" ? { mode } : {}),
       ...(conversationId ? { conversation_id: conversationId } : {}),
     },
   );
@@ -102,10 +109,12 @@ export async function sendMessageStream(
   conversationId: string | undefined,
   onStatus?: (status: ChatStatusEvent) => void,
   onDelta?: (delta: string) => void,
+  mode: ChatMode = "customer",
 ): Promise<ChatResponse> {
   const url = agentUrl("/chat/messages/stream");
   const body = JSON.stringify({
     message,
+    ...(mode === "seller" ? { mode } : {}),
     ...(conversationId ? { conversation_id: conversationId } : {}),
   });
 
@@ -195,16 +204,29 @@ export async function sendMessageStream(
   return finalResult;
 }
 
-export async function listConversations(limit = 20): Promise<ConversationSummary[]> {
+export async function listConversations(
+  limit = 20,
+  mode: ChatMode = "customer",
+): Promise<ConversationSummary[]> {
   return apiGet<ConversationSummary[]>(agentUrl("/chat/conversations"), {
-    params: { limit },
+    params: { limit, mode },
   });
 }
 
-export async function getConversation(conversationId: string): Promise<ConversationDetail> {
-  return apiGet<ConversationDetail>(agentUrl(`/chat/conversations/${conversationId}`));
+export async function getConversation(
+  conversationId: string,
+  mode: ChatMode = "customer",
+): Promise<ConversationDetail> {
+  return apiGet<ConversationDetail>(agentUrl(`/chat/conversations/${conversationId}`), {
+    params: { mode },
+  });
 }
 
-export async function deleteConversation(conversationId: string): Promise<void> {
-  return apiDelete(agentUrl(`/chat/conversations/${conversationId}`));
+export async function deleteConversation(
+  conversationId: string,
+  mode: ChatMode = "customer",
+): Promise<void> {
+  return apiDelete(agentUrl(`/chat/conversations/${conversationId}`), {
+    params: { mode },
+  });
 }

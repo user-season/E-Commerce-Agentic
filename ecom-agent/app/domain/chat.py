@@ -5,11 +5,15 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
+ChatMode = Literal["customer", "seller"]
+
+
 class ChatRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     message: str = Field(min_length=1, max_length=4000)
     conversation_id: UUID | None = None
+    mode: ChatMode = "customer"
 
     @field_validator("message")
     @classmethod
@@ -81,6 +85,20 @@ class ProductDetailArgs(BaseModel):
     product_id: UUID
 
 
+class CompareProductsArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_ids: list[UUID] = Field(min_length=2, max_length=5)
+
+    @field_validator("product_ids")
+    @classmethod
+    def require_at_least_two_unique_products(cls, value: list[UUID]) -> list[UUID]:
+        unique = list(dict.fromkeys(value))
+        if len(unique) < 2:
+            raise ValueError("product_ids must contain at least 2 distinct product IDs")
+        return unique
+
+
 class ProductReviewsArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -133,6 +151,9 @@ class ConversationState(BaseModel):
     selected_product_id: UUID | None = None
     selected_variant_id: UUID | None = None
     pending_clarification: str | None = Field(default=None, max_length=300)
+    active_shop_id: UUID | None = None
+    recent_seller_products: list[RecentItem] = Field(default_factory=list, max_length=20)
+    recent_seller_orders: list[RecentItem] = Field(default_factory=list, max_length=20)
 
     def model_filters(self) -> dict[str, Any]:
         return self.filters.model_dump(mode="json", exclude_none=True)
@@ -155,6 +176,18 @@ class ConversationState(BaseModel):
             context["selected_variant_id"] = str(self.selected_variant_id)
         if self.pending_clarification:
             context["pending_clarification"] = self.pending_clarification
+        if self.active_shop_id is not None:
+            context["active_shop_id"] = str(self.active_shop_id)
+        if self.recent_seller_products:
+            context["recent_seller_products"] = [
+                {"position": index, "id": str(item.id), "name": item.name}
+                for index, item in enumerate(self.recent_seller_products, 1)
+            ]
+        if self.recent_seller_orders:
+            context["recent_seller_orders"] = [
+                {"position": index, "id": str(item.id), "name": item.name}
+                for index, item in enumerate(self.recent_seller_orders, 1)
+            ]
         return context
 
     def merge_filters(
@@ -253,6 +286,7 @@ class RecommendationResult(BaseModel):
 
 class ChatResponse(BaseModel):
     conversation_id: UUID
+    mode: ChatMode = "customer"
     answer: str
     products: list[ProductCard] = Field(default_factory=list)
     shops: list[ShopCard] = Field(default_factory=list)
@@ -362,6 +396,7 @@ class StoredMessage(BaseModel):
 
 class ConversationSummary(BaseModel):
     id: UUID
+    mode: ChatMode = "customer"
     title: str
     message_count: int
     created_at: str
@@ -370,6 +405,209 @@ class ConversationSummary(BaseModel):
 
 class ConversationDetail(BaseModel):
     id: UUID
+    mode: ChatMode = "customer"
     messages: list[StoredMessage] = Field(default_factory=list)
     applied_filters: dict[str, Any] = Field(default_factory=dict)
     created_at: str
+
+
+class SellerShopSummary(BaseModel):
+    id: UUID
+    owner_id: UUID
+    name: str
+    slug: str
+    description: str | None = None
+    status: str
+    is_on_vacation: bool = False
+
+
+class SellerApplicationSummary(BaseModel):
+    id: UUID
+    shop_name: str
+    slug: str
+    business_type: str
+    status: str
+    rejection_reason: str | None = None
+    reviewed_at: str | None = None
+    created_at: str | None = None
+
+
+class SellerProductsArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shop_id: UUID
+    status: Literal["draft", "pending", "approved", "rejected"] | None = None
+    search: str | None = Field(default=None, max_length=100)
+
+
+class SellerProductSummary(BaseModel):
+    id: UUID
+    shop_id: UUID
+    category_id: UUID
+    brand_id: UUID | None = None
+    name: str
+    slug: str
+    description: str | None = None
+    status: str
+
+
+class SellerVariantSummary(BaseModel):
+    id: UUID
+    sku: str
+    price: Decimal
+    attributes: dict[str, Any] = Field(default_factory=dict)
+    is_active: bool = True
+    quantity_on_hand: int = 0
+    quantity_reserved: int = 0
+    available_quantity: int = 0
+
+
+class SellerProductDetailSummary(SellerProductSummary):
+    variants: list[SellerVariantSummary] = Field(default_factory=list)
+    images: list[dict[str, Any]] = Field(default_factory=list)
+    rejection_reason: str | None = None
+
+
+class SellerLowStockArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shop_id: UUID
+    threshold: int = Field(default=5, ge=0, le=1000, strict=True)
+    limit: int = Field(default=20, ge=1, le=50, strict=True)
+
+
+class LowStockVariantItem(BaseModel):
+    product_id: UUID
+    product_name: str
+    product_status: str
+    variant_id: UUID
+    sku: str
+    attributes: dict[str, str] = Field(default_factory=dict)
+    price: Decimal
+    quantity_on_hand: int
+    quantity_reserved: int
+    available_quantity: int
+
+
+class SellerOrdersArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shop_id: UUID
+    status: Literal["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"] | None = None
+    page: int = Field(default=1, ge=1, strict=True)
+    page_size: int = Field(default=10, ge=1, le=20, strict=True)
+
+
+class SanitizedSellerOrderItem(BaseModel):
+    product_id: UUID
+    product_name: str
+    sku_snapshot: str
+    attributes_snapshot: dict[str, Any] = Field(default_factory=dict)
+    unit_price: Decimal
+    quantity: int
+    total_amount: Decimal
+
+
+class SanitizedSellerOrder(BaseModel):
+    id: UUID
+    order_id: UUID
+    order_number: str
+    status: str
+    subtotal_amount: Decimal
+    customer_name: str
+    shipping_region: dict[str, str] = Field(default_factory=dict)
+    items: list[SanitizedSellerOrderItem] = Field(default_factory=list)
+
+
+class SanitizedSellerOrderPage(PageMeta):
+    items: list[SanitizedSellerOrder] = Field(default_factory=list)
+
+
+class SellerAnalyticsArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shop_id: UUID
+    days: int = Field(default=30, ge=1, le=365, strict=True)
+    low_stock_threshold: int = Field(default=5, ge=0, le=1000, strict=True)
+
+
+class TopSellingProductSummary(BaseModel):
+    product_id: UUID
+    product_name: str
+    units_sold: int
+    revenue: Decimal
+
+
+class LowRatedProductSummary(BaseModel):
+    product_id: UUID
+    product_name: str
+    average_rating: float
+    review_count: int
+
+
+class SellerAnalyticsSummary(BaseModel):
+    shop_id: UUID
+    shop_name: str
+    status: str
+    is_on_vacation: bool = False
+    period_days: int
+    revenue_delivered: Decimal
+    revenue_in_progress: Decimal
+    total_orders: int
+    orders_by_status: dict[str, int] = Field(default_factory=dict)
+    cancellation_rate: float
+    products_by_status: dict[str, int] = Field(default_factory=dict)
+    low_stock_variant_count: int
+    average_rating: float
+    review_count: int
+    top_products: list[TopSellingProductSummary] = Field(default_factory=list)
+    lowest_rated_products: list[LowRatedProductSummary] = Field(default_factory=list)
+
+
+class SellerConversationsArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shop_id: UUID
+    limit: int = Field(default=10, ge=1, le=20, strict=True)
+    offset: int = Field(default=0, ge=0, strict=True)
+
+
+class SellerConversationMessagesArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    conversation_id: UUID
+    limit: int = Field(default=20, ge=1, le=50, strict=True)
+
+
+class SanitizedShopMessage(BaseModel):
+    id: UUID
+    sender_role: Literal["customer", "shop"]
+    sender_name: str
+    body: str
+    created_at: str
+
+
+class SanitizedShopConversation(BaseModel):
+    id: UUID
+    shop_id: UUID
+    shop_name: str
+    customer_name: str
+    messages: list[SanitizedShopMessage] = Field(default_factory=list)
+
+
+class SellerPolicyArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    topic: Literal[
+        "all",
+        "seller_onboarding",
+        "product_moderation",
+        "order_fulfillment",
+        "shop_vacation",
+        "shipping",
+        "returns",
+        "cancellation",
+        "payment",
+        "warranty",
+        "privacy",
+    ] = "all"

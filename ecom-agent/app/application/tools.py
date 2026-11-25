@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any, Literal
 from uuid import UUID
@@ -19,6 +20,7 @@ from app.domain.chat import (
     CatalogMetadataArgs,
     CatalogPage,
     CheckoutQuoteArgs,
+    CompareProductsArgs,
     MyOrdersArgs,
     OrderDetailArgs,
     ProductDetail,
@@ -27,16 +29,23 @@ from app.domain.chat import (
     RecentItem,
     RecommendationsArgs,
     SearchProductsArgs,
+    ShopCard,
     ShopPage,
     ShopSearchArgs,
     StorePolicyArgs,
 )
 from app.domain.policies import lookup_store_policy
+from app.infrastructure.catalog_client import (
+    CatalogNotFound,
+    CatalogRequestError,
+    CatalogUnavailable,
+)
 
 logger = logging.getLogger(__name__)
 
 _MAX_DESCRIPTION_CHARS = 800
 _MAX_IMAGES_IN_PROMPT = 3
+_MAX_HYDRATE_ITEMS = 8
 
 ClearableFilter = Literal[
     "search",
@@ -121,6 +130,16 @@ class ProductDetailToolSchema(BaseModel):
     product_id: str = Field(min_length=1, max_length=36)
 
 
+class CompareProductsToolSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_ids: list[str] = Field(
+        min_length=2,
+        max_length=5,
+        description="2 to 5 verified product IDs to fetch fresh details for and compare side-by-side.",
+    )
+
+
 class ProductReviewsToolSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -177,6 +196,26 @@ def _compact_product_detail(detail: ProductDetail) -> dict[str, Any]:
     return payload
 
 
+def _comparison_row(detail: ProductDetail) -> dict[str, Any]:
+    variant = detail.selected_variant or {}
+    row: dict[str, Any] = {
+        "id": str(detail.id),
+        "name": detail.name,
+        "shop_name": detail.shop_name,
+        "price": str(variant.get("price", detail.min_price)),
+        "average_rating": detail.average_rating,
+        "review_count": detail.review_count,
+        "sold_count": detail.sold_count,
+    }
+    if variant.get("sku"):
+        row["sku"] = variant["sku"]
+    if "available_quantity" in variant:
+        row["available_quantity"] = variant["available_quantity"]
+    if variant.get("attributes"):
+        row["attributes"] = variant["attributes"]
+    return row
+
+
 def _map_tool_attributes(arguments: dict[str, Any], tool_name: str) -> dict[str, Any]:
     entries = arguments.get("attributes")
     if entries is None:
@@ -193,6 +232,68 @@ def _map_tool_attributes(arguments: dict[str, Any], tool_name: str) -> dict[str,
     if len(keys) != len(set(keys)):
         raise ToolArgumentError(f"Duplicate {tool_name} attribute keys")
     return {**arguments, "attributes": {entry["key"]: entry["value"] for entry in entries}}
+
+
+async def _hydrate_products(
+    catalog: Any,
+    product_ids: list[UUID],
+    *,
+    limit: int = _MAX_HYDRATE_ITEMS,
+) -> tuple[list[ProductDetail], list[UUID]]:
+    """Fetch public details for product IDs concurrently, skipping unavailable/missing entries."""
+    if not product_ids or not hasattr(catalog, "get_product_detail"):
+        return [], []
+    targets = list(dict.fromkeys(product_ids))[:limit]
+
+    async def _fetch_one(pid: UUID) -> ProductDetail | None:
+        try:
+            detail = await catalog.get_product_detail(str(pid))
+        except (CatalogNotFound, CatalogRequestError, CatalogUnavailable):
+            return None
+        if detail.id != pid:
+            return None
+        return detail
+
+    results = await asyncio.gather(*(_fetch_one(pid) for pid in targets))
+    found: list[ProductDetail] = []
+    missing: list[UUID] = []
+    for pid, detail in zip(targets, results):
+        if detail is not None:
+            found.append(detail)
+        else:
+            missing.append(pid)
+    return found, missing
+
+
+async def _hydrate_shops(
+    catalog: Any,
+    shop_ids: list[UUID],
+    *,
+    limit: int = _MAX_HYDRATE_ITEMS,
+) -> tuple[list[ShopCard], list[UUID]]:
+    """Fetch public details for shop IDs concurrently, skipping inactive/missing shops."""
+    if not shop_ids or not hasattr(catalog, "get_shop_detail"):
+        return [], []
+    targets = list(dict.fromkeys(shop_ids))[:limit]
+
+    async def _fetch_one(sid: UUID) -> ShopCard | None:
+        try:
+            shop = await catalog.get_shop_detail(str(sid))
+        except (CatalogNotFound, CatalogRequestError, CatalogUnavailable):
+            return None
+        if shop.id != sid:
+            return None
+        return shop
+
+    results = await asyncio.gather(*(_fetch_one(sid) for sid in targets))
+    found: list[ShopCard] = []
+    missing: list[UUID] = []
+    for sid, shop in zip(targets, results):
+        if shop is not None:
+            found.append(shop)
+        else:
+            missing.append(sid)
+    return found, missing
 
 
 async def _handle_search_products(arguments: dict[str, Any], ctx: ToolContext) -> str:
@@ -251,6 +352,29 @@ async def _handle_get_product_detail(arguments: dict[str, Any], ctx: ToolContext
         "selected_variant_id": selected_variant_id,
     })
     return serialize_tool_output(_compact_product_detail(detail))
+
+
+async def _handle_compare_products(arguments: dict[str, Any], ctx: ToolContext) -> str:
+    args = CompareProductsArgs.model_validate(arguments)
+    details, missing = await _hydrate_products(ctx.catalog, args.product_ids, limit=5)
+    for detail in details:
+        ctx.products[detail.id] = detail
+    rows = [_comparison_row(detail) for detail in details]
+    attr_keys: list[str] = []
+    seen_keys: set[str] = set()
+    for row in rows:
+        attrs = row.get("attributes")
+        if isinstance(attrs, dict):
+            for key in attrs:
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    attr_keys.append(str(key))
+    return serialize_tool_output({
+        "comparable": len(rows) >= 2,
+        "items": rows,
+        "attribute_keys": attr_keys,
+        "missing_product_ids": [str(pid) for pid in missing],
+    })
 
 
 async def _handle_get_product_reviews(arguments: dict[str, Any], ctx: ToolContext) -> str:
@@ -335,7 +459,41 @@ async def _handle_get_my_wishlist(arguments: dict[str, Any], ctx: ToolContext) -
     if arguments:
         raise ToolArgumentError("get_my_wishlist takes no arguments")
     product_ids = await ctx.catalog.get_wishlist(access_token=ctx.access_token)
-    return serialize_tool_output({"product_ids": [str(pid) for pid in product_ids]})
+    details, missing = await _hydrate_products(ctx.catalog, product_ids)
+    for detail in details:
+        ctx.products[detail.id] = detail
+    if details:
+        ctx.state = ctx.state.model_copy(update={
+            "result_ids": [detail.id for detail in details[:20]],
+            "recent_products": [
+                RecentItem(id=detail.id, name=detail.name) for detail in details[:20]
+            ],
+        })
+    return serialize_tool_output({
+        "total": len(product_ids),
+        "product_ids": [str(pid) for pid in product_ids],
+        "items": [_compact_product_detail(detail) for detail in details],
+        "unavailable_product_ids": [str(pid) for pid in missing],
+    })
+
+
+async def _handle_get_my_followed_shops(arguments: dict[str, Any], ctx: ToolContext) -> str:
+    if arguments:
+        raise ToolArgumentError("get_my_followed_shops takes no arguments")
+    shop_ids = await ctx.catalog.get_followed_shops(access_token=ctx.access_token)
+    shops, missing = await _hydrate_shops(ctx.catalog, shop_ids)
+    for shop in shops:
+        ctx.shops[shop.id] = shop
+    if shops:
+        ctx.state = ctx.state.model_copy(update={
+            "recent_shops": [RecentItem(id=shop.id, name=shop.name) for shop in shops[:20]],
+        })
+    return serialize_tool_output({
+        "total": len(shop_ids),
+        "shop_ids": [str(sid) for sid in shop_ids],
+        "items": [shop.model_dump(mode="json") for shop in shops],
+        "unavailable_shop_ids": [str(sid) for sid in missing],
+    })
 
 
 async def _handle_get_store_policy(arguments: dict[str, Any], ctx: ToolContext) -> str:
@@ -361,6 +519,17 @@ def build_default_tool_registry() -> ToolRegistry:
             args_model=ProductDetailToolSchema,
             handler=_handle_get_product_detail,
             status_message="Đang xem chi tiết và tồn kho sản phẩm…",
+            parallel_safe=True,
+        ),
+        ToolSpec(
+            name="compare_products",
+            description=(
+                "Fetch fresh details and build a normalized side-by-side comparison for 2 to 5 verified product IDs. "
+                "Prefer this tool whenever the customer asks to compare multiple products."
+            ),
+            args_model=CompareProductsToolSchema,
+            handler=_handle_compare_products,
+            status_message="Đang đối chiếu thông số và giá các sản phẩm…",
             parallel_safe=True,
         ),
         ToolSpec(
@@ -444,10 +613,18 @@ def build_default_tool_registry() -> ToolRegistry:
         ),
         ToolSpec(
             name="get_my_wishlist",
-            description="List product IDs in the authenticated customer's wishlist.",
+            description="List and hydrate products saved in the authenticated customer's wishlist.",
             args_model=None,
             handler=_handle_get_my_wishlist,
             status_message="Đang xem danh sách yêu thích…",
+            parallel_safe=True,
+        ),
+        ToolSpec(
+            name="get_my_followed_shops",
+            description="List active shops followed by the authenticated customer.",
+            args_model=None,
+            handler=_handle_get_my_followed_shops,
+            status_message="Đang xem danh sách cửa hàng bạn đang theo dõi…",
             parallel_safe=True,
         ),
         ToolSpec(

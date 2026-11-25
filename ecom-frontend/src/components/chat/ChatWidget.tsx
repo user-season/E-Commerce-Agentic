@@ -9,6 +9,7 @@ import {
   listConversations,
   sendMessage,
   sendMessageStream,
+  type ChatMode,
   type ChatProduct,
   type ChatShop,
   type ConversationSummary,
@@ -26,11 +27,17 @@ type ChatMessage = {
 };
 
 const MAX_MESSAGE_LENGTH = 4000;
-const QUICK_PROMPTS = [
+const CUSTOMER_QUICK_PROMPTS = [
   "Sản phẩm bán chạy nhất",
   "Kiểm tra giỏ hàng của tôi",
   "Đơn hàng gần nhất của tôi",
   "Chính sách đổi trả",
+];
+const SELLER_QUICK_PROMPTS = [
+  "Tổng quan doanh thu & đơn hàng 30 ngày qua",
+  "Kiểm tra sản phẩm sắp hết hàng",
+  "Đơn hàng đang chờ xác nhận của shop",
+  "Sản phẩm nào đang bị từ chối hoặc chờ duyệt?",
 ];
 
 const filterLabels: Record<string, string> = {
@@ -83,6 +90,16 @@ export function ChatWidget() {
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const chatMode: ChatMode = location.pathname.startsWith("/seller") ? "seller" : "customer";
+  const isSellerMode = chatMode === "seller";
+  const assistantTitle = isSellerMode ? "Trợ lý người bán" : "Trợ lý mua sắm";
+  const assistantSubtitle = isSellerMode
+    ? "Hỗ trợ đơn hàng, tồn kho, doanh thu & hộp thư"
+    : "Hỗ trợ tìm sản phẩm, đơn hàng & chính sách";
+  const welcomeMessage = isSellerMode
+    ? "Xin chào! Tôi có thể hỗ trợ gì cho gian hàng của bạn?"
+    : "Xin chào! Bạn đang tìm sản phẩm nào?";
+  const quickPrompts = isSellerMode ? SELLER_QUICK_PROMPTS : CUSTOMER_QUICK_PROMPTS;
   // Keep first 3 useState slots stable (isOpen=0, input=1, messages=2).
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -96,6 +113,7 @@ export function ChatWidget() {
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [streamingAnswer, setStreamingAnswer] = useState("");
   const requestVersion = useRef(0);
+  const previousMode = useRef<ChatMode>(chatMode);
   const nextMessageId = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
@@ -130,18 +148,32 @@ export function ChatWidget() {
     };
   }, []);
 
+  useEffect(() => {
+    if (previousMode.current === chatMode) return;
+    previousMode.current = chatMode;
+    requestVersion.current += 1;
+    setConversationId(undefined);
+    setMessages([]);
+    setConversations([]);
+    setShowHistory(false);
+    setError(null);
+    setIsSending(false);
+    setStreamingAnswer("");
+    setStatusMessage("Trợ lý đang trả lời…");
+  }, [chatMode]);
+
   const refreshConversations = useCallback(async () => {
     if (!auth.isAuthenticated || typeof listConversations !== "function") return;
     setIsLoadingHistory(true);
     try {
-      const items = await listConversations(20);
+      const items = await listConversations(20, chatMode);
       setConversations(items);
     } catch {
       // Keep chat usable even if history fetch fails transiently.
     } finally {
       setIsLoadingHistory(false);
     }
-  }, [auth.isAuthenticated]);
+  }, [auth.isAuthenticated, chatMode]);
 
   const startNewConversation = useCallback(() => {
     requestVersion.current += 1;
@@ -159,7 +191,7 @@ export function ChatWidget() {
     setError(null);
     setIsLoadingHistory(true);
     try {
-      const detail = await getConversation(id);
+      const detail = await getConversation(id, chatMode);
       setConversationId(detail.id);
       setMessages(
         detail.messages.map((item) => ({
@@ -174,12 +206,12 @@ export function ChatWidget() {
     } finally {
       setIsLoadingHistory(false);
     }
-  }, []);
+  }, [chatMode]);
 
   const handleDeleteConversation = useCallback(async (id: string) => {
     if (typeof deleteConversation !== "function") return;
     try {
-      await deleteConversation(id);
+      await deleteConversation(id, chatMode);
       setConversations((prev) => prev.filter((item) => item.id !== id));
       if (conversationId === id) {
         setConversationId(undefined);
@@ -188,7 +220,7 @@ export function ChatWidget() {
     } catch {
       setError("Không thể xóa cuộc trò chuyện.");
     }
-  }, [conversationId]);
+  }, [chatMode, conversationId]);
 
   const toggleHistory = useCallback(() => {
     setShowHistory((open) => {
@@ -232,8 +264,9 @@ export function ChatWidget() {
                   setStreamingAnswer((prev) => prev + delta);
                 }
               },
+              chatMode,
             )
-          : await sendMessage(message, previousConversationId);
+          : await sendMessage(message, previousConversationId, chatMode);
       if (version !== requestVersion.current) return;
       setStreamingAnswer("");
       setConversationId(response.conversation_id);
@@ -277,12 +310,12 @@ export function ChatWidget() {
   return (
     <div className="chat-widget">
       {isOpen && (
-        <section id="chat-panel" className="chat-panel" aria-label="Trợ lý mua sắm">
+        <section id="chat-panel" className="chat-panel" aria-label={assistantTitle}>
           <header className="chat-header">
             <span className="chat-avatar" aria-hidden="true"><Bot size={20} /></span>
             <div className="chat-heading">
-              <strong>Trợ lý mua sắm</strong>
-              <span>Hỗ trợ tìm sản phẩm, đơn hàng & chính sách</span>
+              <strong>{assistantTitle}</strong>
+              <span>{assistantSubtitle}</span>
             </div>
             {auth.isAuthenticated && (
               <>
@@ -375,9 +408,9 @@ export function ChatWidget() {
               <>
                 {messages.length === 0 && (
                   <div className="chat-welcome">
-                    <p>Xin chào! Bạn đang tìm sản phẩm nào?</p>
+                    <p>{welcomeMessage}</p>
                     <div className="chat-quick-prompts" aria-label="Gợi ý câu hỏi nhanh">
-                      {QUICK_PROMPTS.map((prompt) => (
+                      {quickPrompts.map((prompt) => (
                         <button
                           key={prompt}
                           type="button"
@@ -505,7 +538,7 @@ export function ChatWidget() {
       <button
         className="chat-launcher"
         type="button"
-        aria-label={isOpen ? "Đóng trợ lý mua sắm" : "Mở trợ lý mua sắm"}
+        aria-label={isOpen ? `Đóng ${assistantTitle.toLowerCase()}` : `Mở ${assistantTitle.toLowerCase()}`}
         aria-expanded={isOpen}
         aria-controls={isOpen ? "chat-panel" : undefined}
         ref={launcherRef}

@@ -13,13 +13,31 @@ from app.domain.chat import (
     CheckoutQuoteArgs,
     CheckoutQuoteSummary,
     CustomerAddress,
+    LowStockVariantItem,
     MyOrdersArgs,
     OrderPage,
     ProductDetail,
     RecommendationResult,
     RecommendationsArgs,
     ReviewPage,
+    SanitizedSellerOrder,
+    SanitizedSellerOrderItem,
+    SanitizedSellerOrderPage,
+    SanitizedShopConversation,
+    SanitizedShopMessage,
     SearchProductsArgs,
+    SellerAnalyticsArgs,
+    SellerAnalyticsSummary,
+    SellerApplicationSummary,
+    SellerConversationMessagesArgs,
+    SellerConversationsArgs,
+    SellerLowStockArgs,
+    SellerOrdersArgs,
+    SellerProductDetailSummary,
+    SellerProductsArgs,
+    SellerProductSummary,
+    SellerShopSummary,
+    ShopCard,
     ShopPage,
     ShopSearchArgs,
 )
@@ -57,7 +75,7 @@ class CatalogClient:
 
     def _auth_headers(self, access_token: str | None, feature: str) -> dict[str, str]:
         if not access_token:
-            raise CatalogRequestError(f"{feature} requires an authenticated customer token")
+            raise CatalogRequestError(f"{feature} requires an authenticated user token")
         return {"Authorization": f"Bearer {access_token}"}
 
     async def _request(
@@ -125,6 +143,9 @@ class CatalogClient:
 
     async def get_product_detail(self, product_id: str) -> ProductDetail:
         return ProductDetail.model_validate(await self._get(f"/products/{product_id}"))
+
+    async def get_shop_detail(self, shop_id: str) -> ShopCard:
+        return ShopCard.model_validate(await self._get(f"/shops/{shop_id}"))
 
     async def get_product_reviews(
         self, product_id: str, *, page: int = 1, page_size: int = 5,
@@ -266,3 +287,220 @@ class CatalogClient:
         if not isinstance(payload, list):
             raise CatalogUnavailable("Invalid followed shops response")
         return [UUID(str(item)) for item in payload]
+
+    # ─── Seller read-only endpoints (with PII sanitization) ──────────────────
+
+    @staticmethod
+    def _sanitize_region(address: Any) -> dict[str, str]:
+        if not isinstance(address, dict):
+            return {}
+        return {
+            key: str(address[key])
+            for key in ("province", "district", "ward")
+            if address.get(key)
+        }
+
+    @staticmethod
+    def _truncate_text(text: Any, limit: int) -> str:
+        raw = str(text or "").strip()
+        return raw if len(raw) <= limit else raw[:limit].rstrip() + "…"
+
+    async def get_my_shops(self, *, access_token: str | None = None) -> list[SellerShopSummary]:
+        headers = self._auth_headers(access_token, "Seller shops lookup")
+        payload = await self._get("/seller/shops", headers=headers)
+        if not isinstance(payload, list):
+            raise CatalogUnavailable("Invalid seller shops response")
+        return [SellerShopSummary.model_validate(item) for item in payload]
+
+    async def get_my_seller_applications(
+        self, *, access_token: str | None = None,
+    ) -> list[SellerApplicationSummary]:
+        headers = self._auth_headers(access_token, "Seller applications lookup")
+        payload = await self._get("/seller-applications/me", headers=headers)
+        if not isinstance(payload, list):
+            raise CatalogUnavailable("Invalid seller applications response")
+        return [SellerApplicationSummary.model_validate(item) for item in payload]
+
+    async def get_seller_analytics(
+        self,
+        args: SellerAnalyticsArgs,
+        *,
+        access_token: str | None = None,
+    ) -> SellerAnalyticsSummary:
+        headers = self._auth_headers(access_token, "Seller analytics lookup")
+        payload = await self._get(
+            f"/seller/shops/{args.shop_id}/analytics",
+            params={"days": args.days, "low_stock_threshold": args.low_stock_threshold},
+            headers=headers,
+        )
+        return SellerAnalyticsSummary.model_validate(payload)
+
+    async def get_seller_products(
+        self,
+        args: SellerProductsArgs,
+        *,
+        access_token: str | None = None,
+    ) -> list[SellerProductSummary]:
+        headers = self._auth_headers(access_token, "Seller products lookup")
+        params: dict[str, Any] = {}
+        if args.status is not None:
+            params["status"] = args.status
+        if args.search:
+            params["search"] = args.search
+        payload = await self._get(
+            f"/seller/shops/{args.shop_id}/products",
+            params=params or None,
+            headers=headers,
+        )
+        if not isinstance(payload, list):
+            raise CatalogUnavailable("Invalid seller products response")
+        return [SellerProductSummary.model_validate(item) for item in payload]
+
+    async def get_seller_product_detail(
+        self,
+        product_id: str,
+        *,
+        access_token: str | None = None,
+    ) -> SellerProductDetailSummary:
+        headers = self._auth_headers(access_token, "Seller product detail lookup")
+        payload = await self._get(f"/seller/products/{product_id}", headers=headers)
+        detail = SellerProductDetailSummary.model_validate(payload)
+        if detail.description and len(detail.description) > 800:
+            detail = detail.model_copy(
+                update={"description": self._truncate_text(detail.description, 800)},
+            )
+        if len(detail.images) > 3:
+            detail = detail.model_copy(update={"images": detail.images[:3]})
+        return detail
+
+    async def get_seller_low_stock(
+        self,
+        args: SellerLowStockArgs,
+        *,
+        access_token: str | None = None,
+    ) -> list[LowStockVariantItem]:
+        headers = self._auth_headers(access_token, "Seller low-stock lookup")
+        payload = await self._get(
+            f"/seller/inventory/shops/{args.shop_id}/low-stock",
+            params={"threshold": args.threshold, "limit": args.limit},
+            headers=headers,
+        )
+        if not isinstance(payload, list):
+            raise CatalogUnavailable("Invalid low-stock response")
+        return [LowStockVariantItem.model_validate(item) for item in payload]
+
+    async def get_seller_orders(
+        self,
+        args: SellerOrdersArgs,
+        *,
+        access_token: str | None = None,
+    ) -> SanitizedSellerOrderPage:
+        headers = self._auth_headers(access_token, "Seller orders lookup")
+        params: dict[str, Any] = {"page": args.page, "page_size": args.page_size}
+        if args.status is not None:
+            params["status"] = args.status
+        payload = await self._get(
+            f"/seller/shops/{args.shop_id}/orders",
+            params=params,
+            headers=headers,
+        )
+        if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
+            raise CatalogUnavailable("Invalid seller orders response")
+        sanitized_items: list[SanitizedSellerOrder] = []
+        for raw in payload["items"]:
+            if not isinstance(raw, dict):
+                continue
+            sanitized_items.append(
+                SanitizedSellerOrder(
+                    id=UUID(str(raw["id"])),
+                    order_id=UUID(str(raw["order_id"])),
+                    order_number=str(raw.get("order_number", "")),
+                    status=str(raw.get("status", "")),
+                    subtotal_amount=raw["subtotal_amount"],
+                    customer_name=str(raw.get("customer_name") or "Khách hàng"),
+                    shipping_region=self._sanitize_region(raw.get("shipping_address")),
+                    items=[
+                        SanitizedSellerOrderItem.model_validate(line)
+                        for line in (raw.get("items") or [])
+                    ],
+                )
+            )
+        return SanitizedSellerOrderPage(
+            items=sanitized_items,
+            page=int(payload["page"]),
+            page_size=int(payload["page_size"]),
+            total=int(payload["total"]),
+            total_pages=int(payload["total_pages"]),
+        )
+
+    async def get_seller_conversations(
+        self,
+        args: SellerConversationsArgs,
+        *,
+        access_token: str | None = None,
+    ) -> list[SanitizedShopConversation]:
+        headers = self._auth_headers(access_token, "Seller inbox lookup")
+        payload = await self._get(
+            f"/seller/shops/{args.shop_id}/messages/conversations",
+            params={"limit": args.limit, "offset": args.offset},
+            headers=headers,
+        )
+        if not isinstance(payload, list):
+            raise CatalogUnavailable("Invalid seller conversations response")
+        conversations: list[SanitizedShopConversation] = []
+        for raw in payload:
+            if not isinstance(raw, dict):
+                continue
+            customer_id = str(raw.get("customer_id", ""))
+            raw_messages = raw.get("messages") or []
+            recent_messages = raw_messages[-10:] if isinstance(raw_messages, list) else []
+            conversations.append(
+                SanitizedShopConversation(
+                    id=UUID(str(raw["id"])),
+                    shop_id=UUID(str(raw["shop_id"])),
+                    shop_name=str(raw.get("shop_name") or ""),
+                    customer_name=str(raw.get("customer_name") or "Khách hàng"),
+                    messages=[
+                        SanitizedShopMessage(
+                            id=UUID(str(msg["id"])),
+                            sender_role="customer" if str(msg.get("sender_id", "")) == customer_id else "shop",
+                            sender_name=str(msg.get("sender_name") or ""),
+                            body=self._truncate_text(msg.get("body"), 500),
+                            created_at=str(msg.get("created_at") or ""),
+                        )
+                        for msg in recent_messages
+                        if isinstance(msg, dict)
+                    ],
+                )
+            )
+        return conversations
+
+    async def get_conversation_messages(
+        self,
+        args: SellerConversationMessagesArgs,
+        *,
+        access_token: str | None = None,
+        customer_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        headers = self._auth_headers(access_token, "Conversation messages lookup")
+        payload = await self._get(
+            f"/messages/conversations/{args.conversation_id}/messages",
+            params={"limit": args.limit},
+            headers=headers,
+        )
+        if not isinstance(payload, list):
+            raise CatalogUnavailable("Invalid conversation messages response")
+        messages: list[dict[str, Any]] = []
+        for msg in payload:
+            if not isinstance(msg, dict):
+                continue
+            entry: dict[str, Any] = {
+                "id": str(msg["id"]),
+                "sender_name": str(msg.get("sender_name") or ""),
+                "body": self._truncate_text(msg.get("body"), 600),
+                "created_at": str(msg.get("created_at") or ""),
+            }
+            if customer_id is not None:
+                entry["sender_role"] = "customer" if str(msg.get("sender_id", "")) == customer_id else "shop"
+            messages.append(entry)
+        return messages

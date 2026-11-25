@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.core.config import Settings
+from app.infrastructure.conversation_store import BackendConversationStore
 
 
 def test_lifespan_uses_configured_openai_api_base(tmp_path, monkeypatch):
@@ -17,16 +18,17 @@ def test_lifespan_uses_configured_openai_api_base(tmp_path, monkeypatch):
         OPENAI_MODEL="test-model",
         BACKEND_API_URL="http://backend/api/v1",
         JWT_SECRET="test-secret",
-        CONVERSATION_DB_PATH=tmp_path / "conversations.sqlite3",
+        AGENT_API_KEY="test-agent-key",
     )
     openai_client = SimpleNamespace(close=AsyncMock())
     openai_factory = Mock(return_value=openai_client)
     monkeypatch.setattr(main, "get_settings", lambda: settings)
     monkeypatch.setattr(main, "AsyncOpenAI", openai_factory)
+    app = FastAPI()
 
     async def run_lifespan():
-        async with main.lifespan(FastAPI()):
-            pass
+        async with main.lifespan(app):
+            assert isinstance(app.state.chat_service.store, BackendConversationStore)
 
     asyncio.run(run_lifespan())
 

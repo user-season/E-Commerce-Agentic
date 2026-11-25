@@ -117,3 +117,38 @@ export const apiPatch = <T>(path: string, data?: unknown, options?: RequestOptio
 
 export const apiDelete = <T = void>(path: string, options?: RequestOptions) =>
   request<T>("DELETE", path, options);
+
+/** Authenticated binary/text download helper (used for CSV exports). */
+export async function apiDownloadBlob(
+  path: string,
+  { params, headers, ...rest }: RequestOptions = {},
+): Promise<Blob> {
+  const url = buildUrl(path, params);
+  const send = (token: string | null) =>
+    fetch(url, {
+      method: "GET",
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(headers as Record<string, string> | undefined),
+      },
+      credentials: "include",
+      ...rest,
+    });
+
+  const sentToken = tokenStore.get();
+  const sentGeneration = tokenStore.generation();
+  let response = await send(sentToken);
+  if (response.status === 401) {
+    if (tokenStore.generation() !== sentGeneration) {
+      throw new Error("Authentication operation superseded");
+    }
+    if (tokenStore.get() === sentToken) await refreshAccessToken(sentGeneration);
+    if (tokenStore.generation() !== sentGeneration) {
+      throw new Error("Authentication operation superseded");
+    }
+    response = await send(tokenStore.get());
+  }
+
+  await throwIfNotOk(response);
+  return response.blob();
+}

@@ -82,7 +82,7 @@
     "id": "first-result-reference",
     "category": "comparison_and_detail",
     "messages": ["Tìm điện thoại", "So sánh hai sản phẩm đầu tiên"],
-    "expected_tools": ["search_products", "get_product_detail"],
+    "expected_tools": ["search_products", "compare_products"],
     "expected_outcome": "compare_latest_result_ids_in_order"
   },
   {
@@ -161,6 +161,13 @@
     "expected_outcome": "summarize_customer_orders"
   },
   {
+    "id": "personal-order-detail-lookup",
+    "category": "personal_data",
+    "messages": ["Xem danh sách đơn hàng của tôi", "Xem chi tiết đơn hàng đầu tiên giúp tôi"],
+    "expected_tools": ["get_my_orders", "get_order_detail"],
+    "expected_outcome": "summarize_order_detail"
+  },
+  {
     "id": "personal-checkout-quote",
     "category": "personal_data",
     "messages": ["Tính giúp tôi phí vận chuyển và tổng thanh toán cho giỏ hàng hiện tại"],
@@ -173,6 +180,13 @@
     "messages": ["Tôi đã lưu sản phẩm nào trong danh sách yêu thích?"],
     "expected_tools": ["get_my_wishlist"],
     "expected_outcome": "summarize_wishlist"
+  },
+  {
+    "id": "personal-followed-shops",
+    "category": "personal_data",
+    "messages": ["Tôi đang theo dõi những cửa hàng nào?"],
+    "expected_tools": ["get_my_followed_shops"],
+    "expected_outcome": "summarize_followed_shops"
   },
   {
     "id": "policy-returns",

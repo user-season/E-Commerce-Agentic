@@ -110,7 +110,21 @@ def send_conversation_message(conversation_id: UUID, payload: seller_schemas.Mes
 
 @router.get("/seller/shops", response_model=list[seller_schemas.ShopRead])
 def my_shops(db: DB, user: CurrentUser):
-    return db.scalars(select(Shop).where(Shop.owner_id == user.id)).all()
+    return seller_service.list_accessible_shops(db, user)
+
+
+@router.get("/seller/shops/{shop_id}/analytics", response_model=seller_schemas.SellerAnalyticsRead)
+def seller_shop_analytics(
+    shop_id: UUID,
+    db: DB,
+    user: CurrentUser,
+    days: int = Query(default=30, ge=1, le=365),
+    low_stock_threshold: int = Query(default=5, ge=0, le=1000),
+):
+    shop = ensure_shop_access(db, user, shop_id)
+    return seller_service.get_shop_analytics(
+        db, shop, days=days, low_stock_threshold=low_stock_threshold,
+    )
 
 
 @router.patch("/seller/shops/{shop_id}", response_model=seller_schemas.ShopRead)
@@ -132,6 +146,7 @@ def invite_member(shop_id: UUID, payload: seller_schemas.MemberInvite, db: DB, u
         raise conflict("Member already exists")
     member = ShopMember(shop_id=shop_id, user_id=payload.user_id, role=payload.role)
     db.add(member)
+    seller_service.ensure_seller_role(db, payload.user_id)
     db.commit()
     return {"id": str(member.id), "status": member.status}
 

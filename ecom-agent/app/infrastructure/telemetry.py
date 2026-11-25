@@ -1,4 +1,4 @@
-"""Lightweight structured span tracing and JSONL trace export for MLOps observability."""
+"""Lightweight structured span tracing and JSONL trace export for Recommender observability."""
 
 from __future__ import annotations
 
@@ -50,11 +50,13 @@ class TurnTrace:
         conversation_id: str,
         prompt_version: str,
         model: str,
+        mode: str = "customer",
     ) -> None:
         self.trace_id = uuid4().hex
         self.conversation_id = conversation_id
         self.prompt_version = prompt_version
         self.model = model
+        self.mode = mode
         self.timestamp = datetime.now(UTC).isoformat()
         self._turn_start = time.monotonic()
         self.spans: list[SpanRecord] = []
@@ -104,6 +106,7 @@ class TurnTrace:
             "trace_id": self.trace_id,
             "timestamp": self.timestamp,
             "conversation_id": self.conversation_id,
+            "mode": self.mode,
             "prompt_version": self.prompt_version,
             "model": self.model,
             "status": self.status,
@@ -141,7 +144,7 @@ class LoggingTraceExporter:
 
 
 class JsonlTraceExporter:
-    """Append full turn traces to a JSONL file for offline MLOps evaluation and dashboards."""
+    """Append full turn traces to a JSONL file for offline evaluation and dashboards."""
 
     def __init__(self, path: Path) -> None:
         self.path = path

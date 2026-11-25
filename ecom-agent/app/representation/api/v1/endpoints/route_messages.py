@@ -1,4 +1,3 @@
-import asyncio
 import json
 import logging
 import time
@@ -14,8 +13,15 @@ from openai import APIConnectionError, APIStatusError, APITimeoutError
 
 from app.application.chat_service import AssistantUnavailable, ChatService, ConversationNotFound
 from app.core.config import Settings, get_settings
-from app.domain.chat import ChatRequest, ChatResponse, ConversationDetail, ConversationSummary
+from app.domain.chat import (
+    ChatMode,
+    ChatRequest,
+    ChatResponse,
+    ConversationDetail,
+    ConversationSummary,
+)
 from app.infrastructure.catalog_client import CatalogUnavailable
+from app.infrastructure.conversation_store import ConversationStoreUnavailable
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -99,6 +105,7 @@ async def send_message(
             user_id,
             payload.message,
             payload.conversation_id,
+            mode=payload.mode,
             access_token=credentials.credentials if credentials else None,
         )
     except ConversationNotFound:
@@ -109,6 +116,11 @@ async def send_message(
     except CatalogUnavailable as exc:
         logger.warning("Catalog unavailable: %s", exc)
         raise HTTPException(status_code=503, detail="Product catalog is temporarily unavailable") from None
+    except ConversationStoreUnavailable as exc:
+        logger.warning("Conversation storage unavailable: %s", exc)
+        raise HTTPException(
+            status_code=503, detail="Conversation storage is temporarily unavailable"
+        ) from None
     except (AssistantUnavailable, APIConnectionError, APIStatusError, APITimeoutError) as exc:
         logger.warning("Assistant unavailable: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="Assistant is temporarily unavailable") from None
@@ -132,6 +144,7 @@ async def send_message_stream(
             user_id,
             payload.message,
             payload.conversation_id,
+            mode=payload.mode,
             access_token=token,
         ):
             event_name = item["event"]
@@ -153,10 +166,23 @@ async def send_message_stream(
 async def list_conversations(
     request: Request,
     user_id: Annotated[UUID, Depends(authenticated_user)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    mode: Annotated[ChatMode, Query()] = "customer",
 ):
     service: ChatService = request.app.state.chat_service
-    return await asyncio.to_thread(service.store.list_conversations, user_id, limit)
+    try:
+        return await service.list_conversations(
+            user_id,
+            limit=limit,
+            mode=mode,
+            access_token=credentials.credentials if credentials else None,
+        )
+    except ConversationStoreUnavailable as exc:
+        logger.warning("Conversation storage unavailable: %s", exc)
+        raise HTTPException(
+            status_code=503, detail="Conversation storage is temporarily unavailable"
+        ) from None
 
 
 @router.get("/chat/conversations/{conversation_id}", response_model=ConversationDetail)
@@ -164,10 +190,24 @@ async def get_conversation(
     conversation_id: UUID,
     request: Request,
     user_id: Annotated[UUID, Depends(authenticated_user)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    mode: Annotated[ChatMode, Query()] = "customer",
 ):
     service: ChatService = request.app.state.chat_service
-    detail = await asyncio.to_thread(service.store.get_conversation, conversation_id, user_id, limit)
+    try:
+        detail = await service.get_conversation(
+            conversation_id,
+            user_id,
+            message_limit=limit,
+            mode=mode,
+            access_token=credentials.credentials if credentials else None,
+        )
+    except ConversationStoreUnavailable as exc:
+        logger.warning("Conversation storage unavailable: %s", exc)
+        raise HTTPException(
+            status_code=503, detail="Conversation storage is temporarily unavailable"
+        ) from None
     if detail is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return detail
@@ -178,9 +218,22 @@ async def delete_conversation(
     conversation_id: UUID,
     request: Request,
     user_id: Annotated[UUID, Depends(authenticated_user)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    mode: Annotated[ChatMode, Query()] = "customer",
 ):
     service: ChatService = request.app.state.chat_service
-    deleted = await asyncio.to_thread(service.store.delete_conversation, conversation_id, user_id)
+    try:
+        deleted = await service.delete_conversation(
+            conversation_id,
+            user_id,
+            mode=mode,
+            access_token=credentials.credentials if credentials else None,
+        )
+    except ConversationStoreUnavailable as exc:
+        logger.warning("Conversation storage unavailable: %s", exc)
+        raise HTTPException(
+            status_code=503, detail="Conversation storage is temporarily unavailable"
+        ) from None
     if not deleted:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return Response(status_code=204)

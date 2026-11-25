@@ -1,14 +1,26 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from uuid import UUID
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import conflict, not_found
 from app.modules.access.models import Role, UserRole
+from app.modules.catalog.models import Product, ProductVariant
+from app.modules.inventory.models import Inventory
+from app.modules.orders.models import OrderItem, ShopOrder
+from app.modules.reviews.models import ProductReview
 from app.modules.sellers.seller_models import SellerApplication, Shop, ShopMember, ShopConversation, ShopMessage
 from app.modules.sellers.seller_schemas import (
-    SellerApplicationCreate, ConversationRead, MessageRead, ShopPage, ShopRead,
+    SellerApplicationCreate,
+    SellerAnalyticsRead,
+    TopSellingProductRead,
+    LowRatedProductRead,
+    ConversationRead,
+    MessageRead,
+    ShopPage,
+    ShopRead,
 )
 from app.modules.users.user_models import User
 from app.modules.catalog import repository as catalog_repository
@@ -229,3 +241,190 @@ def approve(db: Session, admin: User, application_id: UUID) -> Shop:
         raise conflict("Duplicate shop or concurrent application approval") from exc
     db.refresh(shop)
     return shop
+
+
+def ensure_seller_role(db: Session, user_id: UUID) -> None:
+    role = db.scalar(select(Role).where(Role.code == "SELLER"))
+    if role is None:
+        role = Role(code="SELLER", name="Seller")
+        db.add(role)
+        db.flush()
+    if db.get(UserRole, (user_id, role.id)) is None:
+        db.add(UserRole(user_id=user_id, role_id=role.id))
+
+
+def list_accessible_shops(db: Session, user: User) -> list[Shop]:
+    member_shop_ids = select(ShopMember.shop_id).where(
+        ShopMember.user_id == user.id,
+        ShopMember.status == "active",
+    )
+    return list(
+        db.scalars(
+            select(Shop)
+            .where(or_(Shop.owner_id == user.id, Shop.id.in_(member_shop_ids)))
+            .order_by(Shop.created_at.asc(), Shop.id)
+        ).all()
+    )
+
+
+def get_shop_analytics(
+    db: Session,
+    shop: Shop,
+    *,
+    days: int = 30,
+    low_stock_threshold: int = 5,
+) -> SellerAnalyticsRead:
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    if db.bind is not None and db.bind.dialect.name == "sqlite":
+        since_param = since.replace(tzinfo=None)
+    else:
+        since_param = since
+
+    order_rows = db.execute(
+        select(
+            ShopOrder.status,
+            func.count(ShopOrder.id),
+            func.coalesce(func.sum(ShopOrder.subtotal_amount), 0),
+        )
+        .where(ShopOrder.shop_id == shop.id, ShopOrder.created_at >= since_param)
+        .group_by(ShopOrder.status)
+    ).all()
+
+    orders_by_status: dict[str, int] = {
+        "PENDING": 0,
+        "CONFIRMED": 0,
+        "PROCESSING": 0,
+        "SHIPPED": 0,
+        "DELIVERED": 0,
+        "CANCELLED": 0,
+    }
+    revenue_delivered = Decimal("0.00")
+    revenue_in_progress = Decimal("0.00")
+    in_progress_statuses = {"PENDING", "CONFIRMED", "PROCESSING", "SHIPPED"}
+    total_orders = 0
+
+    for status_name, count_val, amount_val in order_rows:
+        count_int = int(count_val or 0)
+        amount_dec = Decimal(str(amount_val or 0))
+        orders_by_status[status_name] = count_int
+        total_orders += count_int
+        if status_name == "DELIVERED":
+            revenue_delivered += amount_dec
+        elif status_name in in_progress_statuses:
+            revenue_in_progress += amount_dec
+
+    cancellation_rate = (
+        round(orders_by_status["CANCELLED"] / total_orders, 4) if total_orders > 0 else 0.0
+    )
+
+    product_rows = db.execute(
+        select(Product.status, func.count(Product.id))
+        .where(Product.shop_id == shop.id)
+        .group_by(Product.status)
+    ).all()
+    products_by_status: dict[str, int] = {
+        "draft": 0,
+        "pending": 0,
+        "approved": 0,
+        "rejected": 0,
+    }
+    for status_name, count_val in product_rows:
+        products_by_status[status_name] = int(count_val or 0)
+
+    available_expr = Inventory.quantity_on_hand - Inventory.quantity_reserved
+    low_stock_variant_count = int(
+        db.scalar(
+            select(func.count(ProductVariant.id))
+            .join(Product, Product.id == ProductVariant.product_id)
+            .join(Inventory, Inventory.variant_id == ProductVariant.id)
+            .where(
+                Product.shop_id == shop.id,
+                ProductVariant.is_active.is_(True),
+                available_expr <= low_stock_threshold,
+            )
+        )
+        or 0
+    )
+
+    avg_rating_raw, review_count_raw = db.execute(
+        select(
+            func.coalesce(func.avg(ProductReview.rating), 0),
+            func.count(ProductReview.id),
+        )
+        .join(Product, Product.id == ProductReview.product_id)
+        .where(Product.shop_id == shop.id, ProductReview.status == "visible")
+    ).one()
+
+    top_rows = db.execute(
+        select(
+            OrderItem.product_id,
+            func.coalesce(Product.name, func.max(OrderItem.product_name)).label("product_name"),
+            func.coalesce(func.sum(OrderItem.quantity), 0).label("units_sold"),
+            func.coalesce(func.sum(OrderItem.total_amount), 0).label("revenue"),
+        )
+        .join(ShopOrder, ShopOrder.id == OrderItem.shop_order_id)
+        .outerjoin(Product, Product.id == OrderItem.product_id)
+        .where(
+            ShopOrder.shop_id == shop.id,
+            ShopOrder.status == "DELIVERED",
+            ShopOrder.created_at >= since_param,
+        )
+        .group_by(OrderItem.product_id, Product.name)
+        .order_by(func.sum(OrderItem.quantity).desc(), func.sum(OrderItem.total_amount).desc())
+        .limit(5)
+    ).all()
+    top_products = [
+        TopSellingProductRead(
+            product_id=row.product_id,
+            product_name=str(row.product_name),
+            units_sold=int(row.units_sold or 0),
+            revenue=Decimal(str(row.revenue or 0)),
+        )
+        for row in top_rows
+    ]
+
+    low_rated_rows = db.execute(
+        select(
+            Product.id.label("product_id"),
+            Product.name.label("product_name"),
+            func.avg(ProductReview.rating).label("average_rating"),
+            func.count(ProductReview.id).label("review_count"),
+        )
+        .join(ProductReview, ProductReview.product_id == Product.id)
+        .where(
+            Product.shop_id == shop.id,
+            Product.status == "approved",
+            ProductReview.status == "visible",
+        )
+        .group_by(Product.id, Product.name)
+        .order_by(func.avg(ProductReview.rating).asc(), func.count(ProductReview.id).desc())
+        .limit(5)
+    ).all()
+    lowest_rated_products = [
+        LowRatedProductRead(
+            product_id=row.product_id,
+            product_name=str(row.product_name),
+            average_rating=round(float(row.average_rating or 0.0), 2),
+            review_count=int(row.review_count or 0),
+        )
+        for row in low_rated_rows
+    ]
+
+    return SellerAnalyticsRead(
+        shop_id=shop.id,
+        shop_name=shop.name,
+        status=shop.status,
+        is_on_vacation=shop.is_on_vacation,
+        period_days=days,
+        revenue_delivered=revenue_delivered,
+        revenue_in_progress=revenue_in_progress,
+        total_orders=total_orders,
+        orders_by_status=orders_by_status,
+        cancellation_rate=cancellation_rate,
+        products_by_status=products_by_status,
+        low_stock_variant_count=low_stock_variant_count,
+        average_rating=round(float(avg_rating_raw or 0.0), 2),
+        review_count=int(review_count_raw or 0),
+        top_products=top_products,
+        lowest_rated_products=lowest_rated_products,
+    )

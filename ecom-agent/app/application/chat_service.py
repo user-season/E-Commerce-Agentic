@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 import time
@@ -12,13 +13,33 @@ from uuid import UUID, uuid4
 
 from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
 
+from app.application.seller_tools import (
+    SELLER_CHAT_TOOLS,
+    SELLER_SYSTEM_PROMPT,
+    SELLER_TOOL_REGISTRY,
+)
 from app.application.streaming import JsonStringFieldStreamExtractor
 from app.application.tool_registry import ToolContext, ToolDispatchResult, ToolRegistry
 from app.application.tools import CHAT_TOOLS, DEFAULT_TOOL_REGISTRY, SEARCH_TOOL
 from app.core.config import Settings
-from app.domain.chat import ChatResponse, ConversationState, ProductCard
-from app.infrastructure.catalog_client import CatalogClient, CatalogUnavailable
-from app.infrastructure.conversation_store import ConversationStore
+from app.domain.chat import (
+    ChatMode,
+    ChatResponse,
+    ConversationDetail,
+    ConversationState,
+    ConversationSummary,
+    ProductCard,
+)
+from app.infrastructure.catalog_client import (
+    CatalogClient,
+    CatalogNotFound,
+    CatalogRequestError,
+    CatalogUnavailable,
+)
+from app.infrastructure.conversation_store import (
+    BackendConversationStore,
+    ConversationStoreUnavailable,
+)
 from app.infrastructure.llm_gateway import (
     LLMCompletion,
     LLMGateway,
@@ -33,6 +54,8 @@ __all__ = [
     "CHAT_TOOLS",
     "FINAL_RESPONSE_FORMAT",
     "SEARCH_TOOL",
+    "SELLER_CHAT_TOOLS",
+    "SELLER_SYSTEM_PROMPT",
     "SYSTEM_PROMPT",
     "AssistantUnavailable",
     "ChatService",
@@ -63,20 +86,22 @@ FINAL_RESPONSE_FORMAT = {
 
 SYSTEM_PROMPT = (
     "You are a helpful Vietnamese e-commerce shopping assistant. Use only the fixed read-only tools: "
-    "search_products, get_product_detail, get_product_reviews, search_shops, get_catalog_metadata, "
-    "get_recommendations, get_my_cart, get_my_orders, get_order_detail, get_my_addresses, "
-    "get_checkout_quote, get_my_wishlist, and get_store_policy. "
+    "search_products, get_product_detail, compare_products, get_product_reviews, search_shops, "
+    "get_catalog_metadata, get_recommendations, get_my_cart, get_my_orders, get_order_detail, "
+    "get_my_addresses, get_checkout_quote, get_my_wishlist, get_my_followed_shops, and get_store_policy. "
     "Never access a database, construct arbitrary URLs/HTTP methods, or claim to place/cancel orders "
     "or modify the cart (you are read-only). "
     "Use sort='best_selling' when customers ask for popular/best-selling items and sort='top_rated' "
     "for highest-rated items. "
+    "Use compare_products when customers ask to compare 2 to 5 verified products side-by-side so "
+    "prices, ratings, stock, and attributes are freshly fetched and normalized. "
     "Use get_recommendations(mode='personal') for personal suggestions and "
     "get_recommendations(mode='similar', seed_product_ids=[...]) for complementary/similar items "
     "to verified products. If strategy is 'popularity_fallback', describe results honestly as popular "
     "best-sellers rather than personalized history. "
-    "Use get_my_cart, get_my_orders, get_order_detail, get_my_addresses, get_checkout_quote, and "
-    "get_my_wishlist only for the authenticated customer's own requests. Never calculate shipping fees "
-    "manually; call get_checkout_quote when address and cart items are available. "
+    "Use get_my_cart, get_my_orders, get_order_detail, get_my_addresses, get_checkout_quote, "
+    "get_my_wishlist, and get_my_followed_shops only for the authenticated customer's own requests. "
+    "Never calculate shipping fees manually; call get_checkout_quote when address and cart items are available. "
     "Use get_store_policy for shipping, returns, cancellation, payment, warranty, or privacy questions "
     "and cite policy limits honestly instead of inventing rules. "
     "Use the supplied conversation state for active filters, recent_products, recent_shops, "
@@ -166,16 +191,24 @@ def _build_comparison(products: dict[UUID, ProductCard], compare_ids: list[UUID]
     return rows
 
 
+def _store_params(fn: Any) -> set[str]:
+    try:
+        return set(inspect.signature(fn).parameters)
+    except (TypeError, ValueError):
+        return set()
+
+
 class ChatService:
     def __init__(
         self,
         settings: Settings,
         openai: AsyncOpenAI | Any | None = None,
         catalog: CatalogClient | Any = None,
-        store: ConversationStore | Any = None,
+        store: BackendConversationStore | Any = None,
         *,
         llm: LLMGateway | None = None,
         tool_registry: ToolRegistry | None = None,
+        seller_tool_registry: ToolRegistry | None = None,
         trace_exporter: TraceExporter | None = None,
     ):
         if llm is None:
@@ -188,8 +221,108 @@ class ChatService:
         self.catalog = catalog
         self.store = store
         self.tools: ToolRegistry = tool_registry or DEFAULT_TOOL_REGISTRY
+        self.seller_tools: ToolRegistry = seller_tool_registry or SELLER_TOOL_REGISTRY
         self.trace_exporter: TraceExporter = trace_exporter or LoggingTraceExporter()
         self._conversation_locks: dict[UUID, asyncio.Lock] = {}
+
+    def _mode_config(self, mode: ChatMode) -> tuple[str, ToolRegistry]:
+        if mode == "seller":
+            return SELLER_SYSTEM_PROMPT, self.seller_tools
+        return SYSTEM_PROMPT, self.tools
+
+    async def _call_store(
+        self,
+        method_name: str,
+        *args: Any,
+        mode: ChatMode,
+        access_token: str | None = None,
+        expect_existing: bool | None = None,
+        telemetry: dict[str, Any] | None = None,
+    ) -> Any:
+        fn = getattr(self.store, method_name)
+        params = _store_params(fn)
+        kwargs: dict[str, Any] = {}
+        if "mode" in params:
+            kwargs["mode"] = mode
+        if "access_token" in params:
+            kwargs["access_token"] = access_token
+        if expect_existing is not None and "expect_existing" in params:
+            kwargs["expect_existing"] = expect_existing
+        if telemetry is not None and "telemetry" in params:
+            kwargs["telemetry"] = telemetry
+        if inspect.iscoroutinefunction(fn):
+            return await fn(*args, **kwargs)
+        result = await asyncio.to_thread(fn, *args, **kwargs)
+        if inspect.isawaitable(result):
+            return await result
+        return result
+
+    async def _report_error_telemetry(
+        self,
+        trace: TurnTrace,
+        *,
+        access_token: str | None,
+    ) -> None:
+        if not access_token or not hasattr(self.store, "record_telemetry"):
+            return
+        try:
+            fn = self.store.record_telemetry
+            if inspect.iscoroutinefunction(fn):
+                await fn(trace.summary_dict(), access_token=access_token)
+            else:
+                await asyncio.to_thread(fn, trace.summary_dict(), access_token=access_token)
+        except (RuntimeError, OSError, ValueError, TypeError) as exc:  # pragma: no cover - defensive guard
+            logger.warning("Failed to report error telemetry: %s", type(exc).__name__)
+
+    async def list_conversations(
+        self,
+        owner_id: UUID,
+        *,
+        limit: int = 20,
+        mode: ChatMode = "customer",
+        access_token: str | None = None,
+    ) -> list[ConversationSummary]:
+        return await self._call_store(
+            "list_conversations",
+            owner_id,
+            limit,
+            mode=mode,
+            access_token=access_token,
+        )
+
+    async def get_conversation(
+        self,
+        conversation_id: UUID,
+        owner_id: UUID,
+        *,
+        message_limit: int = 100,
+        mode: ChatMode = "customer",
+        access_token: str | None = None,
+    ) -> ConversationDetail | None:
+        return await self._call_store(
+            "get_conversation",
+            conversation_id,
+            owner_id,
+            message_limit,
+            mode=mode,
+            access_token=access_token,
+        )
+
+    async def delete_conversation(
+        self,
+        conversation_id: UUID,
+        owner_id: UUID,
+        *,
+        mode: ChatMode = "customer",
+        access_token: str | None = None,
+    ) -> bool:
+        return await self._call_store(
+            "delete_conversation",
+            conversation_id,
+            owner_id,
+            mode=mode,
+            access_token=access_token,
+        )
 
     def _acquire_lock(self, conversation_id: UUID) -> asyncio.Lock:
         lock = self._conversation_locks.get(conversation_id)
@@ -206,6 +339,7 @@ class ChatService:
         self,
         *,
         round_index: int,
+        instructions: str,
         input_items: list[dict[str, Any]],
         tool_definitions: list[dict[str, Any]],
         trace: TurnTrace,
@@ -229,7 +363,7 @@ class ChatService:
         try:
             completion = await self.llm.complete(
                 model=self.settings.OPENAI_MODEL,
-                instructions=SYSTEM_PROMPT,
+                instructions=instructions,
                 input_items=list(input_items),
                 tools=tool_definitions,
                 text_format=FINAL_RESPONSE_FORMAT,
@@ -283,12 +417,59 @@ class ChatService:
         else:
             logger.info("Tool %s succeeded (%.0fms)", result.tool_name, result.duration_ms)
 
+    async def _hydrate_verified_references(
+        self,
+        ctx: ToolContext,
+        *,
+        product_ids: list[UUID],
+        shop_ids: list[UUID],
+    ) -> None:
+        """Hydrate verified IDs from prior-turn state when the model references them without re-fetching."""
+        verified_product_ids = {
+            *ctx.state.result_ids,
+            *(item.id for item in ctx.state.recent_products),
+        }
+        if ctx.state.selected_product_id is not None:
+            verified_product_ids.add(ctx.state.selected_product_id)
+
+        missing_products = [
+            pid for pid in dict.fromkeys(product_ids)
+            if pid not in ctx.products and pid in verified_product_ids
+        ][:5]
+        if missing_products and hasattr(self.catalog, "get_product_detail"):
+            async def _fetch_product(pid: UUID) -> None:
+                try:
+                    detail = await self.catalog.get_product_detail(str(pid))
+                except (CatalogNotFound, CatalogRequestError, CatalogUnavailable):
+                    return
+                if detail.id == pid:
+                    ctx.products[pid] = detail
+
+            await asyncio.gather(*(_fetch_product(pid) for pid in missing_products))
+
+        verified_shop_ids = {item.id for item in ctx.state.recent_shops}
+        missing_shops = [
+            sid for sid in dict.fromkeys(shop_ids)
+            if sid not in ctx.shops and sid in verified_shop_ids
+        ][:5]
+        if missing_shops and hasattr(self.catalog, "get_shop_detail"):
+            async def _fetch_shop(sid: UUID) -> None:
+                try:
+                    shop = await self.catalog.get_shop_detail(str(sid))
+                except (CatalogNotFound, CatalogRequestError, CatalogUnavailable):
+                    return
+                if shop.id == sid:
+                    ctx.shops[sid] = shop
+
+            await asyncio.gather(*(_fetch_shop(sid) for sid in missing_shops))
+
     async def _run_tool_batch(
         self,
         calls: list[Any],
         ctx: ToolContext,
         trace: TurnTrace,
         *,
+        registry: ToolRegistry,
         on_event: EventCallback | None = None,
     ) -> tuple[list[dict[str, Any]], list[str], int]:
         outputs: list[dict[str, Any]] = []
@@ -297,7 +478,7 @@ class ChatService:
 
         can_parallelize = (
             len(calls) > 1
-            and all(self.tools.is_parallel_safe(call.name) for call in calls)
+            and all(registry.is_parallel_safe(call.name) for call in calls)
         )
 
         if can_parallelize:
@@ -309,7 +490,7 @@ class ChatService:
                         "stage": "tool",
                         "tool": primary,
                         "tools": [call.name for call in calls],
-                        "message": self.tools.status_message(primary),
+                        "message": registry.status_message(primary),
                     },
                 })
 
@@ -317,7 +498,7 @@ class ChatService:
 
             async def _run_one(call: Any) -> tuple[ToolContext, ToolDispatchResult]:
                 local_ctx = ctx.fork_for_parallel()
-                res = await self.tools.dispatch(call.name, call.arguments, local_ctx)
+                res = await registry.dispatch(call.name, call.arguments, local_ctx)
                 return local_ctx, res
 
             results = await asyncio.gather(*(_run_one(call) for call in calls))
@@ -334,6 +515,12 @@ class ChatService:
                     updates["result_ids"] = local_ctx.state.result_ids
                 if local_ctx.state.recent_shops != ctx.state.recent_shops:
                     updates["recent_shops"] = local_ctx.state.recent_shops
+                if local_ctx.state.active_shop_id != ctx.state.active_shop_id:
+                    updates["active_shop_id"] = local_ctx.state.active_shop_id
+                if local_ctx.state.recent_seller_products != ctx.state.recent_seller_products:
+                    updates["recent_seller_products"] = local_ctx.state.recent_seller_products
+                if local_ctx.state.recent_seller_orders != ctx.state.recent_seller_orders:
+                    updates["recent_seller_orders"] = local_ctx.state.recent_seller_orders
                 if updates:
                     ctx.state = ctx.state.model_copy(update=updates)
 
@@ -365,11 +552,11 @@ class ChatService:
                     "data": {
                         "stage": "tool",
                         "tool": call.name,
-                        "message": self.tools.status_message(call.name),
+                        "message": registry.status_message(call.name),
                     },
                 })
             started_offset = trace.offset_ms()
-            dispatch_result = await self.tools.dispatch(call.name, call.arguments, ctx)
+            dispatch_result = await registry.dispatch(call.name, call.arguments, ctx)
             self._log_tool_result(dispatch_result)
             trace.record_span(
                 name=f"tool.{call.name}",
@@ -399,27 +586,33 @@ class ChatService:
         conversation_id: UUID,
         *,
         is_new: bool,
+        mode: ChatMode = "customer",
         access_token: str | None = None,
         on_event: EventCallback | None = None,
     ) -> ChatResponse:
+        instructions, active_registry = self._mode_config(mode)
         trace = TurnTrace(
             conversation_id=str(conversation_id),
             prompt_version=self.settings.PROMPT_VERSION,
             model=self.settings.OPENAI_MODEL,
+            mode=mode,
         )
 
-        history = await asyncio.to_thread(
-            self.store.history, conversation_id, owner_id, self.settings.MAX_HISTORY_MESSAGES,
-        )
-        if history is None:
-            if not is_new:
-                raise ConversationNotFound
-            await asyncio.to_thread(self.store.create, conversation_id, owner_id)
+        if is_new:
             history = []
-        elif is_new:
-            raise RuntimeError("Conversation ID collision")
-
-        state = await asyncio.to_thread(self.store.load_state, conversation_id, owner_id) or ConversationState()
+            state = ConversationState()
+        else:
+            loaded = await self._call_store(
+                "load_context",
+                conversation_id,
+                owner_id,
+                self.settings.MAX_HISTORY_MESSAGES,
+                mode=mode,
+                access_token=access_token,
+            )
+            if loaded is None:
+                raise ConversationNotFound
+            history, state = loaded
         ctx = ToolContext(
             catalog=self.catalog,
             state=state,
@@ -435,7 +628,7 @@ class ChatService:
                 "content": f"Current structured conversation state: {json.dumps(ctx.state.prompt_context(), ensure_ascii=False)}",
             },
         ]
-        tool_definitions = self.tools.definitions()
+        tool_definitions = active_registry.definitions()
 
         try:
             async with asyncio.timeout(self.settings.TURN_TIMEOUT_SECONDS):
@@ -446,6 +639,7 @@ class ChatService:
                     })
                 completion = await self._complete_llm_round(
                     round_index=0,
+                    instructions=instructions,
                     input_items=input_items,
                     tool_definitions=tool_definitions,
                     trace=trace,
@@ -461,7 +655,7 @@ class ChatService:
                         break
                     trace.tool_rounds += 1
                     outputs, round_tools, round_errors = await self._run_tool_batch(
-                        calls, ctx, trace, on_event=on_event,
+                        calls, ctx, trace, registry=active_registry, on_event=on_event,
                     )
                     trace.tools_used.extend(round_tools)
                     trace.tool_errors += round_errors
@@ -477,6 +671,7 @@ class ChatService:
                         })
                     completion = await self._complete_llm_round(
                         round_index=round_idx,
+                        instructions=instructions,
                         input_items=input_items,
                         tool_definitions=tool_definitions,
                         trace=trace,
@@ -491,6 +686,7 @@ class ChatService:
                         })
                         completion = await self._complete_llm_round(
                             round_index=self.settings.MAX_TOOL_ROUNDS + 1,
+                            instructions=instructions,
                             input_items=input_items,
                             tool_definitions=tool_definitions,
                             trace=trace,
@@ -508,18 +704,36 @@ class ChatService:
             if not answer:
                 raise AssistantUnavailable("The assistant returned no answer")
 
+            await self._hydrate_verified_references(
+                ctx,
+                product_ids=[*product_ids, *compare_ids],
+                shop_ids=shop_ids,
+            )
             selected_products = [ctx.products[pid] for pid in dict.fromkeys(product_ids) if pid in ctx.products]
             selected_shops = [ctx.shops[sid] for sid in dict.fromkeys(shop_ids) if sid in ctx.shops]
             comparison = _build_comparison(ctx.products, compare_ids)
             ctx.state = ctx.state.model_copy(update={"pending_clarification": clarification})
-            await asyncio.to_thread(
-                self.store.save_turn, conversation_id, owner_id, message, answer, ctx.state,
-            )
             trace.products_returned = len(selected_products)
             trace.shops_returned = len(selected_shops)
+            try:
+                await self._call_store(
+                    "save_turn",
+                    conversation_id,
+                    owner_id,
+                    message,
+                    answer,
+                    ctx.state,
+                    mode=mode,
+                    access_token=access_token,
+                    expect_existing=not is_new,
+                    telemetry=trace.summary_dict(),
+                )
+            except PermissionError as exc:
+                raise ConversationNotFound from exc
             self.trace_exporter.export(trace)
             return ChatResponse(
                 conversation_id=conversation_id,
+                mode=mode,
                 answer=answer,
                 products=selected_products,
                 shops=selected_shops,
@@ -528,11 +742,10 @@ class ChatService:
                 comparison=comparison,
             )
         except TimeoutError as exc:
-            if is_new:
-                await asyncio.to_thread(self.store.delete_empty, conversation_id, owner_id)
             trace.status = "error"
             trace.error_type = "TimeoutError"
             self.trace_exporter.export(trace)
+            await self._report_error_telemetry(trace, access_token=access_token)
             logger.warning(
                 "Chat turn timed out after %.0fms (conversation=%s)",
                 trace.offset_ms(),
@@ -540,11 +753,10 @@ class ChatService:
             )
             raise AssistantUnavailable("The assistant timed out") from exc
         except Exception as exc:
-            if is_new:
-                await asyncio.to_thread(self.store.delete_empty, conversation_id, owner_id)
             trace.status = "error"
             trace.error_type = type(exc).__name__
             self.trace_exporter.export(trace)
+            await self._report_error_telemetry(trace, access_token=access_token)
             raise
 
     async def send(
@@ -553,6 +765,7 @@ class ChatService:
         message: str,
         conversation_id: UUID | None,
         *,
+        mode: ChatMode = "customer",
         access_token: str | None = None,
     ) -> ChatResponse:
         is_new = conversation_id is None
@@ -565,6 +778,7 @@ class ChatService:
                     message,
                     resolved_id,
                     is_new=is_new,
+                    mode=mode,
                     access_token=access_token,
                 )
         finally:
@@ -576,6 +790,7 @@ class ChatService:
         message: str,
         conversation_id: UUID | None,
         *,
+        mode: ChatMode = "customer",
         access_token: str | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
@@ -594,6 +809,7 @@ class ChatService:
                         message,
                         resolved_id,
                         is_new=is_new,
+                        mode=mode,
                         access_token=access_token,
                         on_event=_emit,
                     )
@@ -609,6 +825,12 @@ class ChatService:
                 await queue.put({
                     "event": "error",
                     "data": {"status": 503, "detail": "Product catalog is temporarily unavailable"},
+                })
+            except ConversationStoreUnavailable as exc:
+                logger.warning("Conversation storage unavailable: %s", exc)
+                await queue.put({
+                    "event": "error",
+                    "data": {"status": 503, "detail": "Conversation storage is temporarily unavailable"},
                 })
             except (AssistantUnavailable, APIConnectionError, APIStatusError, APITimeoutError, RuntimeError) as exc:
                 logger.warning("Streamed assistant call failed: %s", type(exc).__name__)

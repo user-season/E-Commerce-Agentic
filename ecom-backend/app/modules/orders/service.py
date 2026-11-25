@@ -255,8 +255,17 @@ def list_customer_orders(db: Session, user: User, *, page: int = 1, page_size: i
                      total_pages=(total + page_size - 1) // page_size)
 
 
-def list_seller_shop_orders(db: Session, shop_id: UUID, *, page: int = 1, page_size: int = 20) -> SellerOrderPage:
+def list_seller_shop_orders(
+    db: Session,
+    shop_id: UUID,
+    *,
+    page: int = 1,
+    page_size: int = 20,
+    status: str | None = None,
+) -> SellerOrderPage:
     base_query = select(ShopOrder).where(ShopOrder.shop_id == shop_id)
+    if status is not None:
+        base_query = base_query.where(ShopOrder.status == status)
     total = db.scalar(select(func.count()).select_from(base_query.subquery())) or 0
     parts = db.scalars(
         base_query.order_by(ShopOrder.created_at.desc(), ShopOrder.id)

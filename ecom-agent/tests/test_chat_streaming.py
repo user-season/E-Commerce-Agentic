@@ -4,11 +4,11 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from fake_conversation_store import FakeConversationStore as ConversationStore
 from openai import AsyncOpenAI
 
 from app.application import chat_service
 from app.core.config import Settings
-from app.infrastructure.conversation_store import ConversationStore
 
 
 def response_payload(status="completed", output=None, response_id="resp-test"):
@@ -54,7 +54,7 @@ class EmptyCatalog:
 def run_chat(tmp_path, responses, *, existing=False, catalog=None):
     async def run():
         requests = []
-        store = ConversationStore(tmp_path / "chat.sqlite3")
+        store = ConversationStore()
         owner_id, conversation_id = uuid4(), uuid4()
         if existing:
             store.create(conversation_id, owner_id)
@@ -195,9 +195,7 @@ def test_provider_failure_never_saves_a_turn(tmp_path, existing, failure):
             "old question", "old answer",
         ]
     else:
-        with store._connect() as connection:
-            assert connection.execute("SELECT COUNT(*) FROM conversations").fetchone()[0] == 0
-            assert connection.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == 0
+        assert store.conversations == {}
 
 
 def test_read_disconnect_closes_stream_without_saving_partial_answer(tmp_path):
@@ -217,9 +215,7 @@ def test_read_disconnect_closes_stream_without_saving_partial_answer(tmp_path):
     result, _, store, *_ = run_chat(tmp_path, [upstream])
     assert isinstance(result, chat_service.AssistantUnavailable), repr(result)
     assert closed == [True]
-    with store._connect() as connection:
-        assert connection.execute("SELECT COUNT(*) FROM conversations").fetchone()[0] == 0
-        assert connection.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == 0
+    assert store.conversations == {}
 
 
 def test_continuation_failure_does_not_save_answer(tmp_path):
@@ -232,5 +228,4 @@ def test_continuation_failure_does_not_save_answer(tmp_path):
     ])
     assert isinstance(result, chat_service.AssistantUnavailable), repr(result)
     assert len(requests) == 2
-    with store._connect() as connection:
-        assert connection.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == 0
+    assert store.conversations == {}

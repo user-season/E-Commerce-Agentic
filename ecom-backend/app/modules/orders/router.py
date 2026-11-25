@@ -54,9 +54,13 @@ def seller_shop_orders(
     user: CurrentUser,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
+    status: str | None = Query(
+        default=None,
+        pattern="^(PENDING|CONFIRMED|PROCESSING|SHIPPED|DELIVERED|CANCELLED)$",
+    ),
 ):
     ensure_shop_access(db, user, shop_id)
-    return service.list_seller_shop_orders(db, shop_id, page=page, page_size=page_size)
+    return service.list_seller_shop_orders(db, shop_id, page=page, page_size=page_size, status=status)
 
 
 @router.post("/seller/shop-orders/{part_id}/advance", response_model=schemas.ShopOrderRead)
