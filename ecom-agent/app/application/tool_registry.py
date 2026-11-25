@@ -1,0 +1,271 @@
+"""Typed tool registry and OpenAI strict JSON schema generation."""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any
+from uuid import UUID
+
+from pydantic import BaseModel, ValidationError
+
+from app.domain.chat import ConversationState, ProductCard, ShopCard
+from app.infrastructure.catalog_client import (
+    CatalogClient,
+    CatalogNotFound,
+    CatalogRequestError,
+)
+
+
+class ToolArgumentError(ValueError):
+    """Raised when the model supplies malformed or disallowed tool arguments."""
+
+
+@dataclass
+class ToolContext:
+    """Mutable per-turn execution context passed to tool handlers."""
+
+    catalog: CatalogClient
+    state: ConversationState
+    products: dict[UUID, ProductCard] = field(default_factory=dict)
+    shops: dict[UUID, ShopCard] = field(default_factory=dict)
+    access_token: str | None = None
+
+    def fork_for_parallel(self) -> ToolContext:
+        """Create an isolated shallow copy of mutable grounding dicts for parallel execution."""
+        return ToolContext(
+            catalog=self.catalog,
+            state=self.state,
+            products=dict(self.products),
+            shops=dict(self.shops),
+            access_token=self.access_token,
+        )
+
+
+@dataclass(frozen=True)
+class ToolDispatchResult:
+    """Outcome of validating and executing a single tool call."""
+
+    tool_name: str
+    output: str
+    had_error: bool
+    duration_ms: float
+    error_code: str | None = None
+
+
+ToolHandler = Callable[[dict[str, Any], ToolContext], Awaitable[str]]
+
+
+def _resolve_refs(node: Any, defs: dict[str, Any]) -> Any:
+    """Inline JSON Schema $defs references so OpenAI strict schemas stay self-contained."""
+    if isinstance(node, list):
+        return [_resolve_refs(item, defs) for item in node]
+    if not isinstance(node, dict):
+        return node
+    if "$ref" in node:
+        ref_name = str(node["$ref"]).rsplit("/", 1)[-1]
+        resolved = _resolve_refs(defs[ref_name], defs)
+        extra = {
+            key: _resolve_refs(val, defs)
+            for key, val in node.items()
+            if key != "$ref"
+        }
+        return {**resolved, **extra}
+    return {key: _resolve_refs(val, defs) for key, val in node.items() if key != "$defs"}
+
+
+def _normalize_strict_node(node: Any) -> Any:
+    """Normalize Pydantic v2 JSON Schema into OpenAI strict function-calling schema."""
+    if isinstance(node, list):
+        return [_normalize_strict_node(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+
+    # Collapse anyOf: [<schema>, {"type": "null"}] into OpenAI-compatible nullable shape.
+    if "anyOf" in node:
+        variants = [_normalize_strict_node(v) for v in node["anyOf"]]
+        non_null = [v for v in variants if v != {"type": "null"}]
+        has_null = len(non_null) < len(variants)
+        if has_null and len(non_null) == 1:
+            merged = dict(non_null[0])
+            base_type = merged.get("type")
+            if isinstance(base_type, str):
+                merged["type"] = [base_type, "null"]
+            elif isinstance(base_type, list) and "null" not in base_type:
+                merged["type"] = [*base_type, "null"]
+            if "enum" in merged and None not in merged["enum"]:
+                merged["enum"] = [*merged["enum"], None]
+            for meta_key in ("description",):
+                if meta_key in node and meta_key not in merged:
+                    merged[meta_key] = node[meta_key]
+            return merged
+        return {
+            **{k: _normalize_strict_node(v) for k, v in node.items() if k not in {"anyOf", "title", "default"}},
+            "anyOf": variants,
+        }
+
+    cleaned: dict[str, Any] = {}
+    for key, value in node.items():
+        if key in {"title", "default", "format"}:
+            continue
+        cleaned[key] = _normalize_strict_node(value)
+
+    if cleaned.get("type") == "object" or "properties" in cleaned:
+        props = cleaned.get("properties", {})
+        cleaned["type"] = "object"
+        cleaned["properties"] = props
+        cleaned["required"] = list(props.keys())
+        cleaned["additionalProperties"] = False
+
+    return cleaned
+
+
+def build_strict_parameters_schema(args_model: type[BaseModel] | None) -> dict[str, Any]:
+    """Generate an OpenAI strict-mode parameters object schema from a Pydantic model."""
+    if args_model is None:
+        return {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": False,
+        }
+    raw = args_model.model_json_schema()
+    defs = raw.get("$defs", {})
+    inlined = _resolve_refs(raw, defs)
+    normalized = _normalize_strict_node(inlined)
+    # Ensure top-level object guarantees.
+    props = normalized.get("properties", {})
+    return {
+        "type": "object",
+        "properties": props,
+        "required": list(props.keys()),
+        "additionalProperties": False,
+    }
+
+
+def validation_error_message(exc: ValidationError) -> str:
+    parts = []
+    for err in exc.errors():
+        loc = ".".join(str(part) for part in err.get("loc", ())) or "arguments"
+        parts.append(f"{loc}: {err.get('msg', 'invalid value')}")
+    return "; ".join(parts) or "Invalid tool arguments"
+
+
+def parse_raw_tool_arguments(raw: str, tool_name: str) -> dict[str, Any]:
+    try:
+        arguments = json.loads(raw) if raw and raw.strip() else {}
+    except json.JSONDecodeError as exc:
+        raise ToolArgumentError(f"Invalid {tool_name} JSON arguments") from exc
+    if not isinstance(arguments, dict):
+        raise ToolArgumentError(f"Invalid {tool_name} arguments")
+    return arguments
+
+
+def serialize_tool_output(result: Any) -> str:
+    if hasattr(result, "model_dump"):
+        result = result.model_dump(mode="json")
+    elif isinstance(result, list):
+        result = [
+            item.model_dump(mode="json") if hasattr(item, "model_dump") else item
+            for item in result
+        ]
+    return json.dumps(result, ensure_ascii=False)
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    """Declarative specification for a single assistant tool."""
+
+    name: str
+    description: str
+    handler: ToolHandler
+    args_model: type[BaseModel] | None = None
+    status_message: str = "Đang tra cứu thông tin…"
+    parallel_safe: bool = True
+
+    def to_openai_tool(self) -> dict[str, Any]:
+        return {
+            "type": "function",
+            "name": self.name,
+            "description": self.description,
+            "parameters": build_strict_parameters_schema(self.args_model),
+            "strict": True,
+        }
+
+
+class ToolRegistry:
+    """Registry holding all allowlisted assistant tools, schemas, and dispatch logic."""
+
+    def __init__(self, specs: list[ToolSpec] | None = None):
+        self._specs: dict[str, ToolSpec] = {}
+        for spec in specs or []:
+            self.register(spec)
+
+    def register(self, spec: ToolSpec) -> None:
+        if spec.name in self._specs:
+            raise ValueError(f"Duplicate tool registration: {spec.name}")
+        self._specs[spec.name] = spec
+
+    def get(self, name: str) -> ToolSpec | None:
+        return self._specs.get(name)
+
+    def names(self) -> list[str]:
+        return list(self._specs.keys())
+
+    def definitions(self) -> list[dict[str, Any]]:
+        return [spec.to_openai_tool() for spec in self._specs.values()]
+
+    def definition(self, name: str) -> dict[str, Any]:
+        return self._specs[name].to_openai_tool()
+
+    def status_message(self, name: str) -> str:
+        spec = self._specs.get(name)
+        return spec.status_message if spec else "Đang tra cứu thông tin…"
+
+    def is_parallel_safe(self, name: str) -> bool:
+        spec = self._specs.get(name)
+        return bool(spec and spec.parallel_safe)
+
+    async def dispatch(
+        self,
+        tool_name: str,
+        raw_arguments: str,
+        ctx: ToolContext,
+    ) -> ToolDispatchResult:
+        started = time.monotonic()
+        had_error = False
+        error_code: str | None = None
+        try:
+            spec = self._specs.get(tool_name)
+            if spec is None:
+                raise ToolArgumentError(f"Unsupported model tool call: {tool_name}")
+            arguments = parse_raw_tool_arguments(raw_arguments, tool_name)
+            output = await spec.handler(arguments, ctx)
+        except ToolArgumentError as exc:
+            had_error = True
+            error_code = "invalid_arguments"
+            output = serialize_tool_output({"error": error_code, "message": str(exc)})
+        except ValidationError as exc:
+            had_error = True
+            error_code = "invalid_arguments"
+            output = serialize_tool_output(
+                {"error": error_code, "message": validation_error_message(exc)}
+            )
+        except CatalogNotFound as exc:
+            had_error = True
+            error_code = "not_found"
+            output = serialize_tool_output({"error": error_code, "message": str(exc)})
+        except CatalogRequestError as exc:
+            had_error = True
+            error_code = "invalid_request"
+            output = serialize_tool_output({"error": error_code, "message": str(exc)})
+        duration_ms = round((time.monotonic() - started) * 1000, 1)
+        return ToolDispatchResult(
+            tool_name=tool_name,
+            output=output,
+            had_error=had_error,
+            duration_ms=duration_ms,
+            error_code=error_code,
+        )

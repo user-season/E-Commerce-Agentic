@@ -8,6 +8,13 @@ from app.application.chat_service import ChatService
 from app.core.config import get_settings
 from app.infrastructure.catalog_client import CatalogClient
 from app.infrastructure.conversation_store import ConversationStore
+from app.infrastructure.llm_gateway import OpenAIResponsesGateway
+from app.infrastructure.telemetry import (
+    CompositeTraceExporter,
+    JsonlTraceExporter,
+    LoggingTraceExporter,
+    TraceExporter,
+)
 from app.representation.api.v1.v1_routes import router as v1_router
 
 
@@ -23,9 +30,16 @@ async def lifespan(app: FastAPI):
         max_retries=1,
     )
     store = ConversationStore(settings.CONVERSATION_DB_PATH)
+    exporters: list[TraceExporter] = [LoggingTraceExporter()]
+    if settings.TRACE_LOG_PATH is not None:
+        exporters.append(JsonlTraceExporter(settings.TRACE_LOG_PATH))
+    trace_exporter: TraceExporter = (
+        exporters[0] if len(exporters) == 1 else CompositeTraceExporter(exporters)
+    )
     app.state.chat_service = ChatService(
         settings=settings,
         openai=openai_client,
+        llm=OpenAIResponsesGateway(openai_client),
         catalog=CatalogClient(
             http_client,
             settings.BACKEND_API_URL,
@@ -33,6 +47,7 @@ async def lifespan(app: FastAPI):
             metadata_cache_ttl=settings.METADATA_CACHE_TTL_SECONDS,
         ),
         store=store,
+        trace_exporter=trace_exporter,
     )
     try:
         yield

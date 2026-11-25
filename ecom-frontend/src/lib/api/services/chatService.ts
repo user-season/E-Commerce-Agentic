@@ -101,6 +101,7 @@ export async function sendMessageStream(
   message: string,
   conversationId: string | undefined,
   onStatus?: (status: ChatStatusEvent) => void,
+  onDelta?: (delta: string) => void,
 ): Promise<ChatResponse> {
   const url = agentUrl("/chat/messages/stream");
   const body = JSON.stringify({
@@ -166,6 +167,10 @@ export async function sendMessageStream(
                 ? payload.tools.filter((t): t is string => typeof t === "string")
                 : undefined,
             });
+          } else if (parsed.event === "delta" && onDelta) {
+            if (typeof payload.text === "string" && payload.text) {
+              onDelta(payload.text);
+            }
           } else if (parsed.event === "done") {
             finalResult = payload as unknown as ChatResponse;
           } else if (parsed.event === "error") {

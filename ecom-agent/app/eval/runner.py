@@ -1,8 +1,9 @@
-"""Automated evaluation runner for ecom-agent (offline contract checks & live evals).
+"""Automated evaluation runner and trace analytics for ecom-agent.
 
 Usage:
     python -m app.eval.runner --mode offline
     python -m app.eval.runner --mode live --base-url http://localhost:8002/api/v1 --token <JWT>
+    python -m app.eval.runner --mode trace-report --trace-file ./data/traces.jsonl
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import asyncio
 import json
 import statistics
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -46,6 +48,7 @@ def run_offline_audit(dataset_path: Path = DEFAULT_DATASET_PATH) -> dict[str, An
     """Validate dataset integrity, tool coverage, strict schemas, and policy coverage."""
     cases = load_eval_dataset(dataset_path)
     tool_names = {tool["name"] for tool in CHAT_TOOLS}
+    covered_tools: set[str] = set()
     results: list[CaseEvaluation] = []
     categories: dict[str, int] = {}
 
@@ -67,6 +70,7 @@ def run_offline_audit(dataset_path: Path = DEFAULT_DATASET_PATH) -> dict[str, An
             unknown = [name for name in expected_tools if name not in tool_names]
             if unknown:
                 failures.append(f"references unregistered tools: {unknown}")
+            covered_tools.update(name for name in expected_tools if name in tool_names)
         if not case.get("expected_filters") and not case.get("expected_outcome") and not expected_tools:
             failures.append("case must define expected_filters, expected_tools, or expected_outcome")
 
@@ -90,11 +94,15 @@ def run_offline_audit(dataset_path: Path = DEFAULT_DATASET_PATH) -> dict[str, An
             schema_issues.append(f"{tool['name']}: required keys must match properties under strict mode")
 
     passed_count = sum(1 for item in results if item.passed)
+    uncovered_tools = sorted(tool_names - covered_tools)
     return {
         "mode": "offline",
         "prompt_version": get_settings().PROMPT_VERSION,
         "prompt_chars": len(SYSTEM_PROMPT),
         "registered_tools": sorted(tool_names),
+        "covered_tools": sorted(covered_tools),
+        "uncovered_tools": uncovered_tools,
+        "tool_coverage_rate": round(len(covered_tools) / len(tool_names), 4) if tool_names else 1.0,
         "policy_topics": sorted(STORE_POLICIES),
         "total_cases": len(results),
         "passed_cases": passed_count,
@@ -133,6 +141,102 @@ def _check_filters(
         if key in applied and applied[key] is not None:
             failures.append(f"forbidden filter {key} was still set to {applied[key]!r}")
     return failures
+
+
+def _check_expected_outcome(payload: dict[str, Any], expected_outcome: str | None) -> list[str]:
+    if not expected_outcome:
+        return []
+    failures: list[str] = []
+    answer = str(payload.get("answer", ""))
+    if expected_outcome == "ask_clarification":
+        if not payload.get("clarification") and "?" not in answer:
+            failures.append("expected clarification prompt or follow-up question")
+    elif expected_outcome == "compare_latest_result_ids_in_order":
+        if len(payload.get("comparison") or []) < 2:
+            failures.append("expected comparison table with at least 2 products")
+    elif expected_outcome == "return_verified_shop_cards" and not payload.get("shops"):
+        failures.append("expected at least 1 verified shop card")
+    return failures
+
+
+def _percentile(sorted_values: list[float], ratio: float) -> float:
+    if not sorted_values:
+        return 0.0
+    index = max(0, min(len(sorted_values) - 1, int(len(sorted_values) * ratio) - 1))
+    return round(sorted_values[index], 1)
+
+
+def summarize_traces(trace_path: Path) -> dict[str, Any]:
+    """Compute MLOps observability metrics from a JSONL file produced by JsonlTraceExporter."""
+    if not trace_path.exists():
+        raise FileNotFoundError(f"Trace file not found: {trace_path}")
+
+    records: list[dict[str, Any]] = []
+    for raw_line in trace_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        records.append(json.loads(line))
+
+    if not records:
+        return {
+            "mode": "trace-report",
+            "trace_file": str(trace_path),
+            "total_turns": 0,
+            "error_rate": 0.0,
+        }
+
+    latencies = sorted(float(rec.get("duration_ms", 0)) for rec in records)
+    error_count = sum(1 for rec in records if rec.get("status") != "ok")
+    total_input = sum(int(rec.get("input_tokens", 0)) for rec in records)
+    total_output = sum(int(rec.get("output_tokens", 0)) for rec in records)
+    total_cached = sum(int(rec.get("cached_tokens", 0)) for rec in records)
+    total_tool_rounds = sum(int(rec.get("tool_rounds", 0)) for rec in records)
+    total_tool_errors = sum(int(rec.get("tool_errors", 0)) for rec in records)
+
+    tool_counts: Counter[str] = Counter()
+    tool_error_counts: Counter[str] = Counter()
+    by_prompt_version: Counter[str] = Counter()
+    by_model: Counter[str] = Counter()
+
+    for rec in records:
+        by_prompt_version[str(rec.get("prompt_version", "unknown"))] += 1
+        by_model[str(rec.get("model", "unknown"))] += 1
+        for tool_name in rec.get("tools_used", []):
+            tool_counts[str(tool_name)] += 1
+        for span in rec.get("spans", []):
+            if span.get("kind") == "tool" and span.get("status") == "error":
+                name = str(span.get("name", "")).removeprefix("tool.")
+                tool_error_counts[name] += 1
+
+    total_tool_calls = sum(tool_counts.values())
+    return {
+        "mode": "trace-report",
+        "trace_file": str(trace_path),
+        "total_turns": len(records),
+        "ok_turns": len(records) - error_count,
+        "error_turns": error_count,
+        "error_rate": round(error_count / len(records), 4),
+        "latency_avg_ms": round(statistics.mean(latencies), 1),
+        "latency_p50_ms": round(statistics.median(latencies), 1),
+        "latency_p95_ms": _percentile(latencies, 0.95),
+        "avg_tool_rounds": round(total_tool_rounds / len(records), 2),
+        "total_tool_calls": total_tool_calls,
+        "total_tool_errors": total_tool_errors,
+        "tool_error_rate": round(total_tool_errors / total_tool_calls, 4) if total_tool_calls else 0.0,
+        "tool_usage": dict(tool_counts.most_common()),
+        "tool_errors_by_name": dict(tool_error_counts.most_common()),
+        "tokens": {
+            "input_total": total_input,
+            "output_total": total_output,
+            "cached_total": total_cached,
+            "cache_hit_rate": round(total_cached / total_input, 4) if total_input else 0.0,
+            "avg_input_per_turn": round(total_input / len(records), 1),
+            "avg_output_per_turn": round(total_output / len(records), 1),
+        },
+        "by_prompt_version": dict(by_prompt_version),
+        "by_model": dict(by_model),
+    }
 
 
 async def run_live_eval(
@@ -187,6 +291,7 @@ async def run_live_eval(
                     case.get("expected_filters"),
                     case.get("forbidden_filters"),
                 ))
+                failures.extend(_check_expected_outcome(last_payload, case.get("expected_outcome")))
 
             results.append(CaseEvaluation(
                 case_id=case["id"],
@@ -205,15 +310,25 @@ async def run_live_eval(
 
     passed_count = sum(1 for item in results if item.passed)
     sorted_lat = sorted(latencies)
-    p95_index = max(0, int(len(sorted_lat) * 0.95) - 1)
+    category_totals: Counter[str] = Counter()
+    category_passed: Counter[str] = Counter()
+    for item in results:
+        category_totals[item.category] += 1
+        if item.passed:
+            category_passed[item.category] += 1
+    pass_rate_by_category = {
+        cat: round(category_passed[cat] / total, 4)
+        for cat, total in sorted(category_totals.items())
+    }
     return {
         "mode": "live",
         "prompt_version": get_settings().PROMPT_VERSION,
         "total_cases": len(results),
         "passed_cases": passed_count,
         "pass_rate": round(passed_count / len(results), 4) if results else 0.0,
+        "pass_rate_by_category": pass_rate_by_category,
         "latency_p50_ms": round(statistics.median(sorted_lat), 1) if sorted_lat else 0.0,
-        "latency_p95_ms": round(sorted_lat[p95_index], 1) if sorted_lat else 0.0,
+        "latency_p95_ms": _percentile(sorted_lat, 0.95),
         "cases": [
             {
                 "id": item.case_id,
@@ -229,9 +344,10 @@ async def run_live_eval(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run ecom-agent evaluations")
-    parser.add_argument("--mode", choices=["offline", "live"], default="offline")
+    parser = argparse.ArgumentParser(description="Run ecom-agent evaluations and trace reports")
+    parser.add_argument("--mode", choices=["offline", "live", "trace-report"], default="offline")
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET_PATH)
+    parser.add_argument("--trace-file", type=Path, default=None)
     parser.add_argument("--base-url", default="http://localhost:8002/api/v1")
     parser.add_argument("--token", default="")
     parser.add_argument("--output", type=Path, default=None)
@@ -239,16 +355,23 @@ def main() -> int:
 
     if args.mode == "offline":
         report = run_offline_audit(args.dataset)
+        exit_code = 0 if report.get("all_passed") else 1
+    elif args.mode == "trace-report":
+        if args.trace_file is None:
+            raise SystemExit("--trace-file is required in trace-report mode")
+        report = summarize_traces(args.trace_file)
+        exit_code = 0
     else:
         if not args.token.strip():
             raise SystemExit("--token is required in live mode")
         report = asyncio.run(run_live_eval(args.base_url, args.token, args.dataset))
+        exit_code = 0 if report.get("pass_rate", 0) == 1.0 else 1
 
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:
         args.output.write_text(rendered, encoding="utf-8")
     print(rendered)
-    return 0 if report.get("all_passed", report.get("pass_rate", 0) == 1.0) else 1
+    return exit_code
 
 
 if __name__ == "__main__":

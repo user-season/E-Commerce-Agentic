@@ -94,6 +94,7 @@ export function ChatWidget() {
   const [showHistory, setShowHistory] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [streamingAnswer, setStreamingAnswer] = useState("");
   const requestVersion = useRef(0);
   const nextMessageId = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -120,7 +121,7 @@ export function ChatWidget() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isSending, statusMessage]);
+  }, [messages, isSending, statusMessage, streamingAnswer]);
 
   useEffect(() => {
     requestVersion.current += 1;
@@ -148,6 +149,7 @@ export function ChatWidget() {
     setMessages([]);
     setError(null);
     setIsSending(false);
+    setStreamingAnswer("");
     setShowHistory(false);
     inputRef.current?.focus();
   }, []);
@@ -206,6 +208,7 @@ export function ChatWidget() {
     setError(null);
     setShowHistory(false);
     setStatusMessage("Trợ lý đang trả lời…");
+    setStreamingAnswer("");
     const messageId = ++nextMessageId.current;
     setMessages((current) => [
       ...current,
@@ -216,13 +219,23 @@ export function ChatWidget() {
     try {
       const response =
         typeof sendMessageStream === "function"
-          ? await sendMessageStream(message, previousConversationId, (status) => {
-              if (version === requestVersion.current && status.message) {
-                setStatusMessage(status.message);
-              }
-            })
+          ? await sendMessageStream(
+              message,
+              previousConversationId,
+              (status) => {
+                if (version === requestVersion.current && status.message) {
+                  setStatusMessage(status.message);
+                }
+              },
+              (delta) => {
+                if (version === requestVersion.current && delta) {
+                  setStreamingAnswer((prev) => prev + delta);
+                }
+              },
+            )
           : await sendMessage(message, previousConversationId);
       if (version !== requestVersion.current) return;
+      setStreamingAnswer("");
       setConversationId(response.conversation_id);
       setMessages((current) => [
         ...current,
@@ -239,6 +252,7 @@ export function ChatWidget() {
       ]);
     } catch (cause) {
       if (version !== requestVersion.current) return;
+      setStreamingAnswer("");
       setInput(message);
       setError(
         cause instanceof ApiError && cause.status === 401
@@ -249,6 +263,7 @@ export function ChatWidget() {
     } finally {
       if (version === requestVersion.current) {
         setIsSending(false);
+        setStreamingAnswer("");
         setStatusMessage("Trợ lý đang trả lời…");
       }
     }
@@ -441,7 +456,14 @@ export function ChatWidget() {
                     )}
                   </article>
                 ))}
-                {isSending && <p className="chat-status" role="status">{statusMessage}</p>}
+                {isSending && streamingAnswer && (
+                  <article className="chat-message chat-message-assistant" aria-live="polite">
+                    <p>{streamingAnswer}</p>
+                  </article>
+                )}
+                {isSending && !streamingAnswer && (
+                  <p className="chat-status" role="status">{statusMessage}</p>
+                )}
                 {error && <p className="chat-error" role="alert">{error}</p>}
                 <div ref={messagesEndRef} />
               </>

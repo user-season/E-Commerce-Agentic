@@ -98,10 +98,12 @@ describe("chatService.sendMessage", () => {
 });
 
 describe("chatService streaming and conversation history", () => {
-  it("parses SSE status events and resolves the done payload", async () => {
+  it("parses SSE status and delta events and resolves the done payload", async () => {
     const encoder = new TextEncoder();
     const ssePayload = [
       'event: status\ndata: {"stage":"tool","tool":"search_products","message":"Đang tìm kiếm..."}\n\n',
+      'event: delta\ndata: {"text":"Đây là "}\n\n',
+      'event: delta\ndata: {"text":"sản phẩm phù hợp."}\n\n',
       `event: done\ndata: ${JSON.stringify(response)}\n\n`,
     ].join("");
     const stream = new ReadableStream({
@@ -121,11 +123,20 @@ describe("chatService streaming and conversation history", () => {
     );
 
     const statuses: string[] = [];
-    const result = await sendMessageStream("Tìm tai nghe", undefined, (status) => {
-      statuses.push(status.message);
-    });
+    const deltas: string[] = [];
+    const result = await sendMessageStream(
+      "Tìm tai nghe",
+      undefined,
+      (status) => {
+        statuses.push(status.message);
+      },
+      (delta) => {
+        deltas.push(delta);
+      },
+    );
 
     expect(statuses).toEqual(["Đang tìm kiếm..."]);
+    expect(deltas.join("")).toBe("Đây là sản phẩm phù hợp.");
     expect(result).toEqual(response);
   });
 

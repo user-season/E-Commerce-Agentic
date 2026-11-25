@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     BACKEND_API_URL: str = ""
     JWT_SECRET: SecretStr = Field(default=SecretStr(""))
     CONVERSATION_DB_PATH: Path = Path("./data/conversations.sqlite3")
+    TRACE_LOG_PATH: Path | None = None
     BACKEND_TIMEOUT_SECONDS: float = Field(default=10, gt=0, le=60)
     BACKEND_MAX_RETRIES: int = Field(default=1, ge=0, le=5)
     METADATA_CACHE_TTL_SECONDS: float = Field(default=300, ge=0, le=3600)

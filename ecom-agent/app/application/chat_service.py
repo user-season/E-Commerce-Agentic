@@ -1,3 +1,7 @@
+"""Chat orchestration service coordinating LLM calls, allowlisted tools, streaming, and tracing."""
+
+from __future__ import annotations
+
 import asyncio
 import json
 import logging
@@ -6,71 +10,33 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 from uuid import UUID, uuid4
 
-import httpx
-from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError, AsyncOpenAI
-from openai.types.responses import Response
-from pydantic import ValidationError
+from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
 
+from app.application.streaming import JsonStringFieldStreamExtractor
+from app.application.tool_registry import ToolContext, ToolDispatchResult, ToolRegistry
+from app.application.tools import CHAT_TOOLS, DEFAULT_TOOL_REGISTRY, SEARCH_TOOL
 from app.core.config import Settings
-from app.domain.chat import (
-    CatalogMetadataArgs,
-    CatalogPage,
-    ChatResponse,
-    CheckoutQuoteArgs,
-    ConversationState,
-    MyOrdersArgs,
-    OrderDetailArgs,
-    ProductCard,
-    ProductDetail,
-    ProductDetailArgs,
-    ProductReviewsArgs,
-    RecentItem,
-    RecommendationsArgs,
-    SearchProductsArgs,
-    ShopCard,
-    ShopPage,
-    ShopSearchArgs,
-    StorePolicyArgs,
-)
-from app.domain.policies import lookup_store_policy
-from app.infrastructure.catalog_client import (
-    CatalogClient,
-    CatalogNotFound,
-    CatalogRequestError,
-    CatalogUnavailable,
-)
+from app.domain.chat import ChatResponse, ConversationState, ProductCard
+from app.infrastructure.catalog_client import CatalogClient, CatalogUnavailable
 from app.infrastructure.conversation_store import ConversationStore
+from app.infrastructure.llm_gateway import (
+    LLMCompletion,
+    LLMGateway,
+    LLMGatewayError,
+    OpenAIResponsesGateway,
+)
+from app.infrastructure.telemetry import LoggingTraceExporter, TraceExporter, TurnTrace
 
 logger = logging.getLogger(__name__)
 
-_ATTRIBUTES_PARAM = {
-    "type": ["array", "null"],
-    "maxItems": 8,
-    "items": {
-        "type": "object",
-        "properties": {
-            "key": {"type": "string", "minLength": 1, "maxLength": 40},
-            "value": {"type": "string", "maxLength": 80},
-        },
-        "required": ["key", "value"],
-        "additionalProperties": False,
-    },
-}
-
-_COMMON_FILTER_PROPERTIES = {
-    "category_id": {"type": ["string", "null"]},
-    "min_price": {"type": ["number", "null"], "minimum": 0},
-    "max_price": {"type": ["number", "null"], "minimum": 0},
-    "min_rating": {"type": ["number", "null"], "minimum": 0, "maximum": 5},
-    "min_sold": {"type": ["integer", "null"], "minimum": 0},
-    "brand": {"type": ["string", "null"], "maxLength": 100},
-    "attributes": _ATTRIBUTES_PARAM,
-    "in_stock": {"type": ["boolean", "null"]},
-}
-
-_CLEARABLE_FILTERS = [
-    "search", "category_id", "shop_id", "min_price", "max_price",
-    "min_rating", "min_sold", "brand", "attributes", "in_stock",
+__all__ = [
+    "CHAT_TOOLS",
+    "FINAL_RESPONSE_FORMAT",
+    "SEARCH_TOOL",
+    "SYSTEM_PROMPT",
+    "AssistantUnavailable",
+    "ChatService",
+    "ConversationNotFound",
 ]
 
 FINAL_RESPONSE_FORMAT = {
@@ -94,232 +60,6 @@ FINAL_RESPONSE_FORMAT = {
         },
     },
 }
-
-
-def _object_tool(name: str, description: str, properties: dict, required: list[str]) -> dict:
-    return {
-        "type": "function",
-        "name": name,
-        "description": description,
-        "parameters": {
-            "type": "object",
-            "properties": properties,
-            "required": required,
-            "additionalProperties": False,
-        },
-        "strict": True,
-    }
-
-
-_SEARCH_PROPERTIES = {
-    "search": {"type": ["string", "null"], "maxLength": 100},
-    "shop_id": {"type": ["string", "null"]},
-    **_COMMON_FILTER_PROPERTIES,
-    "clear_filters": {
-        "type": "array",
-        "items": {"type": "string", "enum": _CLEARABLE_FILTERS},
-        "description": (
-            "Filter names to clear back to null. Only list a filter here when removing it completely "
-            "(leaving that field null). To replace an active filter with a new value, set the new value "
-            "directly without listing that field in clear_filters."
-        ),
-    },
-    "reset_filters": {
-        "type": "boolean",
-        "description": (
-            "Set true when the customer switches to a completely new product topic so previous "
-            "unrelated filters (brand, category, price, attributes, shop_id) are cleared before applying new values."
-        ),
-    },
-    "sort": {
-        "type": ["string", "null"],
-        "enum": ["newest", "price_asc", "price_desc", "best_selling", "top_rated", None],
-    },
-    "page": {"type": ["integer", "null"], "minimum": 1},
-    "page_size": {"type": ["integer", "null"], "minimum": 1, "maximum": 20},
-}
-
-SEARCH_TOOL = _object_tool(
-    "search_products",
-    "Search publicly listed products in the store catalog, optionally filtered by shop_id.",
-    _SEARCH_PROPERTIES,
-    list(_SEARCH_PROPERTIES),
-)
-
-PRODUCT_DETAIL_TOOL = _object_tool(
-    "get_product_detail",
-    "Get details for a publicly available product. Use when the customer asks about a specific product.",
-    {"product_id": {"type": "string", "minLength": 1, "maxLength": 36}},
-    ["product_id"],
-)
-
-PRODUCT_REVIEWS_TOOL = _object_tool(
-    "get_product_reviews",
-    "Get the public review summary for a product. First verify the product with search_products or get_product_detail.",
-    {
-        "product_id": {"type": "string", "minLength": 1, "maxLength": 36},
-        "page": {"type": "integer", "minimum": 1},
-        "page_size": {"type": "integer", "minimum": 1, "maximum": 100},
-    },
-    ["product_id", "page", "page_size"],
-)
-
-SHOP_SEARCH_PROPERTIES = {
-    "search": {"type": ["string", "null"], "maxLength": 200},
-    "product_search": {"type": ["string", "null"], "maxLength": 100},
-    **_COMMON_FILTER_PROPERTIES,
-    "page": {"type": "integer", "minimum": 1},
-    "page_size": {"type": "integer", "minimum": 1, "maximum": 20},
-}
-
-SHOP_SEARCH_TOOL = _object_tool(
-    "search_shops",
-    "Search active public shops, optionally by the public products they sell.",
-    SHOP_SEARCH_PROPERTIES,
-    list(SHOP_SEARCH_PROPERTIES),
-)
-
-CATALOG_METADATA_TOOL = _object_tool(
-    "get_catalog_metadata",
-    "List public product categories and/or brands.",
-    {"kind": {"type": "string", "enum": ["all", "categories", "brands"]}},
-    ["kind"],
-)
-
-RECOMMENDATIONS_TOOL = _object_tool(
-    "get_recommendations",
-    (
-        "Get product recommendations: use mode='personal' for recommendations based on the "
-        "customer's delivered purchase history, or mode='similar' with verified seed_product_ids "
-        "for frequently-bought-together and similar products."
-    ),
-    {
-        "mode": {"type": "string", "enum": ["personal", "similar"]},
-        "seed_product_ids": {
-            "type": ["array", "null"],
-            "maxItems": 20,
-            "items": {"type": "string", "minLength": 1, "maxLength": 36},
-        },
-        "limit": {"type": "integer", "minimum": 1, "maximum": 20},
-    },
-    ["mode", "seed_product_ids", "limit"],
-)
-
-MY_CART_TOOL = _object_tool(
-    "get_my_cart",
-    "Inspect the authenticated customer's current shopping cart items, quantities, available stock, and subtotal.",
-    {},
-    [],
-)
-
-MY_ORDERS_TOOL = _object_tool(
-    "get_my_orders",
-    "List the authenticated customer's recent orders with order numbers, statuses, totals, and item summaries.",
-    {
-        "page": {"type": "integer", "minimum": 1},
-        "page_size": {"type": "integer", "minimum": 1, "maximum": 20},
-    },
-    ["page", "page_size"],
-)
-
-ORDER_DETAIL_TOOL = _object_tool(
-    "get_order_detail",
-    "Get detailed shop-order statuses and items for one of the customer's orders using a verified order_id.",
-    {"order_id": {"type": "string", "minLength": 1, "maxLength": 36}},
-    ["order_id"],
-)
-
-MY_ADDRESSES_TOOL = _object_tool(
-    "get_my_addresses",
-    "List the authenticated customer's saved shipping address IDs and regions (for checkout quote estimation).",
-    {},
-    [],
-)
-
-CHECKOUT_QUOTE_TOOL = _object_tool(
-    "get_checkout_quote",
-    (
-        "Compute the authoritative shipping fee and checkout total for selected cart_item_ids and a saved address_id. "
-        "Always use this instead of estimating shipping fees manually."
-    ),
-    {
-        "address_id": {"type": "string", "minLength": 1, "maxLength": 36},
-        "payment_method": {"type": "string", "minLength": 1, "maxLength": 40},
-        "cart_item_ids": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 50,
-            "items": {"type": "string", "minLength": 1, "maxLength": 36},
-        },
-    },
-    ["address_id", "payment_method", "cart_item_ids"],
-)
-
-MY_WISHLIST_TOOL = _object_tool(
-    "get_my_wishlist",
-    "List product IDs in the authenticated customer's wishlist.",
-    {},
-    [],
-)
-
-STORE_POLICY_TOOL = _object_tool(
-    "get_store_policy",
-    "Look up approved platform policies and FAQs (shipping, returns, cancellation, payment, warranty, privacy).",
-    {
-        "topic": {
-            "type": "string",
-            "enum": ["all", "shipping", "returns", "cancellation", "payment", "warranty", "privacy"],
-        },
-    },
-    ["topic"],
-)
-
-CHAT_TOOLS = [
-    SEARCH_TOOL,
-    PRODUCT_DETAIL_TOOL,
-    PRODUCT_REVIEWS_TOOL,
-    SHOP_SEARCH_TOOL,
-    CATALOG_METADATA_TOOL,
-    RECOMMENDATIONS_TOOL,
-    MY_CART_TOOL,
-    MY_ORDERS_TOOL,
-    ORDER_DETAIL_TOOL,
-    MY_ADDRESSES_TOOL,
-    CHECKOUT_QUOTE_TOOL,
-    MY_WISHLIST_TOOL,
-    STORE_POLICY_TOOL,
-]
-
-_TOOL_STATUS_MESSAGES: dict[str, str] = {
-    "search_products": "Đang tìm kiếm sản phẩm phù hợp…",
-    "get_product_detail": "Đang xem chi tiết và tồn kho sản phẩm…",
-    "get_product_reviews": "Đang đọc đánh giá từ người mua…",
-    "search_shops": "Đang tìm kiếm cửa hàng…",
-    "get_catalog_metadata": "Đang kiểm tra danh mục và thương hiệu…",
-    "get_recommendations": "Đang tìm sản phẩm gợi ý cho bạn…",
-    "get_my_cart": "Đang kiểm tra giỏ hàng của bạn…",
-    "get_my_orders": "Đang tra cứu đơn hàng của bạn…",
-    "get_order_detail": "Đang xem chi tiết đơn hàng…",
-    "get_my_addresses": "Đang kiểm tra địa chỉ giao hàng…",
-    "get_checkout_quote": "Đang tính phí giao hàng và tổng thanh toán…",
-    "get_my_wishlist": "Đang xem danh sách yêu thích…",
-    "get_store_policy": "Đang tra cứu chính sách của sàn…",
-}
-
-_PARALLEL_SAFE_TOOLS = frozenset({
-    "get_product_detail",
-    "get_product_reviews",
-    "get_catalog_metadata",
-    "get_recommendations",
-    "search_shops",
-    "get_my_cart",
-    "get_my_orders",
-    "get_order_detail",
-    "get_my_addresses",
-    "get_checkout_quote",
-    "get_my_wishlist",
-    "get_store_policy",
-})
 
 SYSTEM_PROMPT = (
     "You are a helpful Vietnamese e-commerce shopping assistant. Use only the fixed read-only tools: "
@@ -361,9 +101,6 @@ _ALLOWED_ANSWER_KEYS = frozenset({
     "answer", "product_ids", "shop_ids", "compare_product_ids", "clarification",
 })
 
-_MAX_DESCRIPTION_CHARS = 800
-_MAX_IMAGES_IN_PROMPT = 3
-
 
 class ConversationNotFound(RuntimeError):
     pass
@@ -373,92 +110,13 @@ class AssistantUnavailable(RuntimeError):
     pass
 
 
-class _ToolArgumentError(ValueError):
-    pass
-
-
 EventCallback = Callable[[dict[str, Any]], Awaitable[None]]
-
-
-def _validation_error_message(exc: ValidationError) -> str:
-    parts = []
-    for err in exc.errors():
-        loc = ".".join(str(part) for part in err.get("loc", ())) or "arguments"
-        parts.append(f"{loc}: {err.get('msg', 'invalid value')}")
-    return "; ".join(parts) or "Invalid tool arguments"
-
-
-def _tool_arguments(raw: str, tool_name: str) -> dict:
-    try:
-        arguments = json.loads(raw) if raw and raw.strip() else {}
-    except json.JSONDecodeError as exc:
-        raise _ToolArgumentError(f"Invalid {tool_name} JSON arguments") from exc
-    if not isinstance(arguments, dict):
-        raise _ToolArgumentError(f"Invalid {tool_name} arguments")
-    return arguments
-
-
-def _map_tool_attributes(arguments: dict, tool_name: str) -> dict:
-    entries = arguments.get("attributes")
-    if entries is None:
-        return arguments
-    if not isinstance(entries, list) or any(
-        not isinstance(entry, dict)
-        or set(entry) != {"key", "value"}
-        or not isinstance(entry["key"], str)
-        or not isinstance(entry["value"], str)
-        for entry in entries
-    ):
-        raise _ToolArgumentError(f"Invalid {tool_name} attributes")
-    keys = [entry["key"] for entry in entries]
-    if len(keys) != len(set(keys)):
-        raise _ToolArgumentError(f"Duplicate {tool_name} attribute keys")
-    return {**arguments, "attributes": {entry["key"]: entry["value"] for entry in entries}}
-
-
-def _page_items(result: Any) -> list[Any]:
-    return result.items if isinstance(result, (CatalogPage, ShopPage)) else result
-
-
-def _compact_product_detail(detail: ProductDetail) -> dict[str, Any]:
-    payload = detail.model_dump(mode="json")
-    description = payload.get("description")
-    if isinstance(description, str) and len(description) > _MAX_DESCRIPTION_CHARS:
-        payload["description"] = description[:_MAX_DESCRIPTION_CHARS].rstrip() + "…"
-    images = payload.get("images")
-    if isinstance(images, list) and len(images) > _MAX_IMAGES_IN_PROMPT:
-        payload["images"] = images[:_MAX_IMAGES_IN_PROMPT]
-    return payload
-
-
-def _tool_output(result: Any) -> str:
-    if isinstance(result, ProductDetail):
-        result = _compact_product_detail(result)
-    elif hasattr(result, "model_dump"):
-        result = result.model_dump(mode="json")
-    elif isinstance(result, list):
-        result = [
-            item.model_dump(mode="json") if hasattr(item, "model_dump") else item
-            for item in result
-        ]
-    return json.dumps(result, ensure_ascii=False)
 
 
 def _parse_uuid_list(raw: Any) -> list[UUID]:
     if not isinstance(raw, list) or any(not isinstance(item, str) for item in raw):
         raise ValueError("Expected list of UUID strings")
     return [UUID(item) for item in raw]
-
-
-def _parse_optional_uuid(raw: Any) -> UUID | None:
-    if isinstance(raw, UUID):
-        return raw
-    if isinstance(raw, str) and raw.strip():
-        try:
-            return UUID(raw.strip())
-        except ValueError:
-            return None
-    return None
 
 
 def _parse_final_answer(raw_text: str) -> tuple[str, list[UUID], list[UUID], list[UUID], str | None]:
@@ -508,29 +166,29 @@ def _build_comparison(products: dict[UUID, ProductCard], compare_ids: list[UUID]
     return rows
 
 
-def _extract_usage(response: Any) -> tuple[int, int, int]:
-    usage = getattr(response, "usage", None)
-    if usage is None:
-        return 0, 0, 0
-    input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
-    output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
-    details = getattr(usage, "input_tokens_details", None)
-    cached_tokens = int(getattr(details, "cached_tokens", 0) or 0) if details else 0
-    return input_tokens, output_tokens, cached_tokens
-
-
 class ChatService:
     def __init__(
         self,
         settings: Settings,
-        openai: AsyncOpenAI,
-        catalog: CatalogClient,
-        store: ConversationStore,
+        openai: AsyncOpenAI | Any | None = None,
+        catalog: CatalogClient | Any = None,
+        store: ConversationStore | Any = None,
+        *,
+        llm: LLMGateway | None = None,
+        tool_registry: ToolRegistry | None = None,
+        trace_exporter: TraceExporter | None = None,
     ):
+        if llm is None:
+            if openai is None:
+                raise ValueError("Either 'llm' or 'openai' must be provided")
+            llm = OpenAIResponsesGateway(openai)
         self.settings = settings
         self.openai = openai
+        self.llm: LLMGateway = llm
         self.catalog = catalog
         self.store = store
+        self.tools: ToolRegistry = tool_registry or DEFAULT_TOOL_REGISTRY
+        self.trace_exporter: TraceExporter = trace_exporter or LoggingTraceExporter()
         self._conversation_locks: dict[UUID, asyncio.Lock] = {}
 
     def _acquire_lock(self, conversation_id: UUID) -> asyncio.Lock:
@@ -544,227 +202,102 @@ class ChatService:
         if not lock.locked() and self._conversation_locks.get(conversation_id) is lock:
             self._conversation_locks.pop(conversation_id, None)
 
-    async def _completed_response(self, *, tool_choice: str = "auto", **kwargs) -> Response:
-        # Consume upstream SSE directly to avoid gateway non-stream aggregation placeholders.
-        try:
-            async with self.openai.responses.stream(tool_choice=tool_choice, **kwargs) as stream:
-                response = await stream.get_final_response()
-        except (APIError, httpx.HTTPError, RuntimeError) as exc:
-            logger.warning("LLM upstream call failed: %s", type(exc).__name__)
-            raise AssistantUnavailable("The assistant response did not complete") from exc
-        if response.status != "completed":
-            logger.warning("LLM response ended with non-completed status=%s", response.status)
-            raise AssistantUnavailable("The assistant response did not complete")
-        return response
-
-    async def _dispatch_tool(
+    async def _complete_llm_round(
         self,
-        call: Any,
-        state: ConversationState,
-        products: dict[UUID, ProductCard],
-        shops: dict[UUID, ShopCard],
         *,
-        access_token: str | None = None,
-    ) -> tuple[ConversationState, dict[UUID, ProductCard], dict[UUID, ShopCard], str, bool]:
+        round_index: int,
+        input_items: list[dict[str, Any]],
+        tool_definitions: list[dict[str, Any]],
+        trace: TurnTrace,
+        tool_choice: str = "auto",
+        on_event: EventCallback | None = None,
+    ) -> LLMCompletion:
+        started_offset = trace.offset_ms()
         started = time.monotonic()
-        had_error = False
+
+        on_text_delta = None
+        if on_event is not None:
+            extractor = JsonStringFieldStreamExtractor(target_field="answer")
+
+            async def _handle_delta(raw_delta: str) -> None:
+                text_delta = extractor.feed(raw_delta)
+                if text_delta:
+                    await on_event({"event": "delta", "data": {"text": text_delta}})
+
+            on_text_delta = _handle_delta
+
         try:
-            arguments = _tool_arguments(call.arguments, call.name)
-            state, output = await self._execute_tool(
-                call.name, arguments, state, products, shops, access_token=access_token,
+            completion = await self.llm.complete(
+                model=self.settings.OPENAI_MODEL,
+                instructions=SYSTEM_PROMPT,
+                input_items=list(input_items),
+                tools=tool_definitions,
+                text_format=FINAL_RESPONSE_FORMAT,
+                tool_choice=tool_choice,
+                on_text_delta=on_text_delta,
             )
-        except _ToolArgumentError as exc:
-            had_error = True
+        except LLMGatewayError as exc:
+            trace.record_span(
+                name=f"llm.round.{round_index}",
+                kind="llm",
+                started_offset_ms=started_offset,
+                duration_ms=(time.monotonic() - started) * 1000,
+                status="error",
+                attributes={"tool_choice": tool_choice, "error": type(exc).__name__},
+            )
+            raise AssistantUnavailable(str(exc)) from exc
+
+        usage = completion.usage
+        trace.add_usage(
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            cached_tokens=usage.cached_tokens,
+        )
+        tool_calls_count = sum(
+            1 for item in completion.output if getattr(item, "type", None) == "function_call"
+        )
+        trace.record_span(
+            name=f"llm.round.{round_index}",
+            kind="llm",
+            started_offset_ms=started_offset,
+            duration_ms=(time.monotonic() - started) * 1000,
+            status="ok",
+            attributes={
+                "tool_choice": tool_choice,
+                "tool_calls": tool_calls_count,
+                "input_tokens": usage.input_tokens,
+                "output_tokens": usage.output_tokens,
+                "cached_tokens": usage.cached_tokens,
+            },
+        )
+        return completion
+
+    def _log_tool_result(self, result: ToolDispatchResult) -> None:
+        if result.had_error:
             logger.info(
-                "Tool %s arguments rejected (%.0fms): %s",
-                call.name, (time.monotonic() - started) * 1000, exc,
+                "Tool %s failed (%s, %.0fms)",
+                result.tool_name,
+                result.error_code or "error",
+                result.duration_ms,
             )
-            output = _tool_output({"error": "invalid_arguments", "message": str(exc)})
-        except ValidationError as exc:
-            had_error = True
-            message = _validation_error_message(exc)
-            logger.info(
-                "Tool %s validation failed (%.0fms): %s",
-                call.name, (time.monotonic() - started) * 1000, message,
-            )
-            output = _tool_output({"error": "invalid_arguments", "message": message})
-        except CatalogNotFound as exc:
-            had_error = True
-            logger.info("Tool %s resource not found (%.0fms)", call.name, (time.monotonic() - started) * 1000)
-            output = _tool_output({"error": "not_found", "message": str(exc)})
-        except CatalogRequestError as exc:
-            had_error = True
-            logger.info("Tool %s rejected by catalog (%.0fms)", call.name, (time.monotonic() - started) * 1000)
-            output = _tool_output({"error": "invalid_request", "message": str(exc)})
         else:
-            logger.info("Tool %s succeeded (%.0fms)", call.name, (time.monotonic() - started) * 1000)
-        return state, products, shops, output, had_error
-
-    async def _execute_tool(
-        self,
-        tool_name: str,
-        arguments: dict[str, Any],
-        state: ConversationState,
-        products: dict[UUID, ProductCard],
-        shops: dict[UUID, ShopCard],
-        *,
-        access_token: str | None = None,
-    ) -> tuple[ConversationState, str]:
-        if tool_name == "search_products":
-            arguments = _map_tool_attributes(arguments, tool_name)
-            clear_filters = arguments.pop("clear_filters", [])
-            reset_filters = arguments.pop("reset_filters", False)
-            if not isinstance(reset_filters, bool):
-                raise _ToolArgumentError("Invalid search_products reset_filters")
-            if not isinstance(clear_filters, list) or any(
-                not isinstance(field, str) or field not in _CLEARABLE_FILTERS
-                for field in clear_filters
-            ):
-                raise _ToolArgumentError("Invalid search_products clear_filters")
-            for field in ("sort", "page", "page_size"):
-                if arguments.get(field) is None:
-                    arguments.pop(field, None)
-            update_fields = SearchProductsArgs.model_validate(arguments).model_dump(exclude_unset=True)
-            explicitly_set = {key for key, value in arguments.items() if value is not None}
-            clear_set = set(clear_filters)
-            overlapping = explicitly_set & clear_set
-            if overlapping:
-                logger.info(
-                    "Normalized overlapping search_products clear_filters=%s with new values",
-                    sorted(overlapping),
-                )
-            effective_clear_filters = frozenset(clear_set - explicitly_set)
-            state = state.merge_filters(
-                update_fields,
-                effective_clear_filters,
-                reset_all=reset_filters,
-                reset_page_on_filter_change=True,
-            )
-            result = await self.catalog.search(state.filters)
-            product_items = _page_items(result)
-            products.update({product.id: product for product in product_items})
-            state = state.model_copy(update={
-                "result_ids": [product.id for product in product_items[:20]],
-                "recent_products": [
-                    RecentItem(id=product.id, name=product.name) for product in product_items[:20]
-                ],
-            })
-            return state, _tool_output(result)
-
-        if tool_name == "get_product_detail":
-            args = ProductDetailArgs.model_validate(arguments)
-            detail = await self.catalog.get_product_detail(str(args.product_id))
-            if detail.id != args.product_id:
-                raise ValueError("Catalog returned a different product than requested")
-            products[detail.id] = detail
-            selected_variant_id = _parse_optional_uuid(
-                detail.selected_variant.get("id") if isinstance(detail.selected_variant, dict) else None
-            )
-            state = state.model_copy(update={
-                "selected_product_id": detail.id,
-                "selected_variant_id": selected_variant_id,
-            })
-            return state, _tool_output(detail)
-
-        if tool_name == "get_product_reviews":
-            args = ProductReviewsArgs.model_validate(arguments)
-            if args.product_id not in products:
-                detail = await self.catalog.get_product_detail(str(args.product_id))
-                if detail.id != args.product_id:
-                    raise ValueError("Catalog returned a different product than requested")
-                products[detail.id] = detail
-            result = await self.catalog.get_product_reviews(
-                str(args.product_id), page=args.page, page_size=args.page_size,
-            )
-            return state, _tool_output(result)
-
-        if tool_name == "search_shops":
-            arguments = _map_tool_attributes(arguments, tool_name)
-            args = ShopSearchArgs.model_validate(arguments)
-            result = await self.catalog.search_shops(args)
-            shop_items = _page_items(result)
-            shops.update({shop.id: shop for shop in shop_items})
-            state = state.model_copy(update={
-                "recent_shops": [RecentItem(id=shop.id, name=shop.name) for shop in shop_items[:20]],
-            })
-            return state, _tool_output(result)
-
-        if tool_name == "get_catalog_metadata":
-            args = CatalogMetadataArgs.model_validate(arguments)
-            result = await self.catalog.get_catalog_metadata(args.kind)
-            return state, _tool_output(result)
-
-        if tool_name == "get_recommendations":
-            args = RecommendationsArgs.model_validate(arguments)
-            result = await self.catalog.get_recommendations(args, access_token=access_token)
-            rec_products = [item.product for item in result.items]
-            products.update({product.id: product for product in rec_products})
-            if rec_products:
-                state = state.model_copy(update={
-                    "result_ids": [product.id for product in rec_products[:20]],
-                    "recent_products": [
-                        RecentItem(id=product.id, name=product.name) for product in rec_products[:20]
-                    ],
-                })
-            return state, _tool_output(result)
-
-        if tool_name == "get_my_cart":
-            if arguments:
-                raise _ToolArgumentError("get_my_cart takes no arguments")
-            result = await self.catalog.get_cart(access_token=access_token)
-            return state, _tool_output(result)
-
-        if tool_name == "get_my_orders":
-            args = MyOrdersArgs.model_validate(arguments)
-            result = await self.catalog.get_orders(args, access_token=access_token)
-            return state, _tool_output(result)
-
-        if tool_name == "get_order_detail":
-            args = OrderDetailArgs.model_validate(arguments)
-            result = await self.catalog.get_order_detail(str(args.order_id), access_token=access_token)
-            return state, _tool_output(result)
-
-        if tool_name == "get_my_addresses":
-            if arguments:
-                raise _ToolArgumentError("get_my_addresses takes no arguments")
-            result = await self.catalog.get_addresses(access_token=access_token)
-            return state, _tool_output(result)
-
-        if tool_name == "get_checkout_quote":
-            args = CheckoutQuoteArgs.model_validate(arguments)
-            result = await self.catalog.get_checkout_quote(args, access_token=access_token)
-            return state, _tool_output(result)
-
-        if tool_name == "get_my_wishlist":
-            if arguments:
-                raise _ToolArgumentError("get_my_wishlist takes no arguments")
-            product_ids = await self.catalog.get_wishlist(access_token=access_token)
-            return state, _tool_output({"product_ids": [str(pid) for pid in product_ids]})
-
-        if tool_name == "get_store_policy":
-            args = StorePolicyArgs.model_validate(arguments)
-            result = lookup_store_policy(args.topic)
-            return state, _tool_output(result)
-
-        raise _ToolArgumentError(f"Unsupported model tool call: {tool_name}")
+            logger.info("Tool %s succeeded (%.0fms)", result.tool_name, result.duration_ms)
 
     async def _run_tool_batch(
         self,
         calls: list[Any],
-        state: ConversationState,
-        products: dict[UUID, ProductCard],
-        shops: dict[UUID, ShopCard],
+        ctx: ToolContext,
+        trace: TurnTrace,
         *,
-        access_token: str | None = None,
         on_event: EventCallback | None = None,
-    ) -> tuple[ConversationState, list[dict[str, Any]], list[str], int]:
+    ) -> tuple[list[dict[str, Any]], list[str], int]:
         outputs: list[dict[str, Any]] = []
         tools_used: list[str] = []
         error_count = 0
 
         can_parallelize = (
             len(calls) > 1
-            and all(call.name in _PARALLEL_SAFE_TOOLS for call in calls)
+            and all(self.tools.is_parallel_safe(call.name) for call in calls)
         )
 
         if can_parallelize:
@@ -776,41 +309,54 @@ class ChatService:
                         "stage": "tool",
                         "tool": primary,
                         "tools": [call.name for call in calls],
-                        "message": _TOOL_STATUS_MESSAGES.get(primary, "Đang tra cứu thông tin…"),
+                        "message": self.tools.status_message(primary),
                     },
                 })
-            # Run each call with an isolated copy of mutable state dicts, then merge deterministically.
-            async def _run_one(call: Any):
-                local_products = dict(products)
-                local_shops = dict(shops)
-                return await self._dispatch_tool(
-                    call, state, local_products, local_shops, access_token=access_token,
-                )
+
+            batch_offset = trace.offset_ms()
+
+            async def _run_one(call: Any) -> tuple[ToolContext, ToolDispatchResult]:
+                local_ctx = ctx.fork_for_parallel()
+                res = await self.tools.dispatch(call.name, call.arguments, local_ctx)
+                return local_ctx, res
 
             results = await asyncio.gather(*(_run_one(call) for call in calls))
-            for call, (call_state, call_products, call_shops, output, had_error) in zip(calls, results):
-                products.update(call_products)
-                shops.update(call_shops)
+            for call, (local_ctx, dispatch_result) in zip(calls, results):
+                self._log_tool_result(dispatch_result)
+                ctx.products.update(local_ctx.products)
+                ctx.shops.update(local_ctx.shops)
                 updates: dict[str, Any] = {}
-                if call_state.selected_product_id != state.selected_product_id:
-                    updates["selected_product_id"] = call_state.selected_product_id
-                    updates["selected_variant_id"] = call_state.selected_variant_id
-                if call_state.recent_products != state.recent_products:
-                    updates["recent_products"] = call_state.recent_products
-                    updates["result_ids"] = call_state.result_ids
-                if call_state.recent_shops != state.recent_shops:
-                    updates["recent_shops"] = call_state.recent_shops
+                if local_ctx.state.selected_product_id != ctx.state.selected_product_id:
+                    updates["selected_product_id"] = local_ctx.state.selected_product_id
+                    updates["selected_variant_id"] = local_ctx.state.selected_variant_id
+                if local_ctx.state.recent_products != ctx.state.recent_products:
+                    updates["recent_products"] = local_ctx.state.recent_products
+                    updates["result_ids"] = local_ctx.state.result_ids
+                if local_ctx.state.recent_shops != ctx.state.recent_shops:
+                    updates["recent_shops"] = local_ctx.state.recent_shops
                 if updates:
-                    state = state.model_copy(update=updates)
+                    ctx.state = ctx.state.model_copy(update=updates)
+
+                trace.record_span(
+                    name=f"tool.{call.name}",
+                    kind="tool",
+                    started_offset_ms=batch_offset,
+                    duration_ms=dispatch_result.duration_ms,
+                    status="error" if dispatch_result.had_error else "ok",
+                    attributes={
+                        "parallel": True,
+                        **({"error_code": dispatch_result.error_code} if dispatch_result.error_code else {}),
+                    },
+                )
                 tools_used.append(call.name)
-                if had_error:
+                if dispatch_result.had_error:
                     error_count += 1
                 outputs.append({
                     "type": "function_call_output",
                     "call_id": call.call_id,
-                    "output": output,
+                    "output": dispatch_result.output,
                 })
-            return state, outputs, tools_used, error_count
+            return outputs, tools_used, error_count
 
         for call in calls:
             if on_event is not None:
@@ -819,21 +365,32 @@ class ChatService:
                     "data": {
                         "stage": "tool",
                         "tool": call.name,
-                        "message": _TOOL_STATUS_MESSAGES.get(call.name, "Đang tra cứu thông tin…"),
+                        "message": self.tools.status_message(call.name),
                     },
                 })
-            state, products, shops, output, had_error = await self._dispatch_tool(
-                call, state, products, shops, access_token=access_token,
+            started_offset = trace.offset_ms()
+            dispatch_result = await self.tools.dispatch(call.name, call.arguments, ctx)
+            self._log_tool_result(dispatch_result)
+            trace.record_span(
+                name=f"tool.{call.name}",
+                kind="tool",
+                started_offset_ms=started_offset,
+                duration_ms=dispatch_result.duration_ms,
+                status="error" if dispatch_result.had_error else "ok",
+                attributes={
+                    "parallel": False,
+                    **({"error_code": dispatch_result.error_code} if dispatch_result.error_code else {}),
+                },
             )
             tools_used.append(call.name)
-            if had_error:
+            if dispatch_result.had_error:
                 error_count += 1
             outputs.append({
                 "type": "function_call_output",
                 "call_id": call.call_id,
-                "output": output,
+                "output": dispatch_result.output,
             })
-        return state, outputs, tools_used, error_count
+        return outputs, tools_used, error_count
 
     async def _send_unlocked(
         self,
@@ -845,13 +402,11 @@ class ChatService:
         access_token: str | None = None,
         on_event: EventCallback | None = None,
     ) -> ChatResponse:
-        turn_started = time.monotonic()
-        tool_rounds = 0
-        tools_used: list[str] = []
-        tool_errors = 0
-        total_input_tokens = 0
-        total_output_tokens = 0
-        total_cached_tokens = 0
+        trace = TurnTrace(
+            conversation_id=str(conversation_id),
+            prompt_version=self.settings.PROMPT_VERSION,
+            model=self.settings.OPENAI_MODEL,
+        )
 
         history = await asyncio.to_thread(
             self.store.history, conversation_id, owner_id, self.settings.MAX_HISTORY_MESSAGES,
@@ -865,22 +420,23 @@ class ChatService:
             raise RuntimeError("Conversation ID collision")
 
         state = await asyncio.to_thread(self.store.load_state, conversation_id, owner_id) or ConversationState()
-        products: dict[UUID, ProductCard] = {}
-        shops: dict[UUID, ShopCard] = {}
-        input_items = [
+        ctx = ToolContext(
+            catalog=self.catalog,
+            state=state,
+            products={},
+            shops={},
+            access_token=access_token,
+        )
+        input_items: list[dict[str, Any]] = [
             *({"role": turn.role, "content": turn.content} for turn in history),
             {"role": "user", "content": message},
             {
                 "role": "system",
-                "content": f"Current structured conversation state: {json.dumps(state.prompt_context(), ensure_ascii=False)}",
+                "content": f"Current structured conversation state: {json.dumps(ctx.state.prompt_context(), ensure_ascii=False)}",
             },
         ]
-        request_kwargs = {
-            "model": self.settings.OPENAI_MODEL,
-            "instructions": SYSTEM_PROMPT,
-            "tools": CHAT_TOOLS,
-            "text": FINAL_RESPONSE_FORMAT,
-        }
+        tool_definitions = self.tools.definitions()
+
         try:
             async with asyncio.timeout(self.settings.TURN_TIMEOUT_SECONDS):
                 if on_event is not None:
@@ -888,25 +444,30 @@ class ChatService:
                         "event": "status",
                         "data": {"stage": "thinking", "message": "Trợ lý đang phân tích yêu cầu…"},
                     })
-                response = await self._completed_response(input=list(input_items), **request_kwargs)
-                in_tok, out_tok, cache_tok = _extract_usage(response)
-                total_input_tokens += in_tok
-                total_output_tokens += out_tok
-                total_cached_tokens += cache_tok
+                completion = await self._complete_llm_round(
+                    round_index=0,
+                    input_items=input_items,
+                    tool_definitions=tool_definitions,
+                    trace=trace,
+                    on_event=on_event,
+                )
 
-                for _ in range(self.settings.MAX_TOOL_ROUNDS):
-                    calls = [item for item in response.output if item.type == "function_call"]
+                for round_idx in range(1, self.settings.MAX_TOOL_ROUNDS + 1):
+                    calls = [
+                        item for item in completion.output
+                        if getattr(item, "type", None) == "function_call"
+                    ]
                     if not calls:
                         break
-                    tool_rounds += 1
-                    state, outputs, round_tools, round_errors = await self._run_tool_batch(
-                        calls, state, products, shops, access_token=access_token, on_event=on_event,
+                    trace.tool_rounds += 1
+                    outputs, round_tools, round_errors = await self._run_tool_batch(
+                        calls, ctx, trace, on_event=on_event,
                     )
-                    tools_used.extend(round_tools)
-                    tool_errors += round_errors
+                    trace.tools_used.extend(round_tools)
+                    trace.tool_errors += round_errors
                     input_items.extend(
                         item.model_dump(mode="json", exclude_none=True, exclude={"parsed_arguments"})
-                        for item in response.output
+                        for item in completion.output
                     )
                     input_items.extend(outputs)
                     if on_event is not None:
@@ -914,29 +475,32 @@ class ChatService:
                             "event": "status",
                             "data": {"stage": "synthesizing", "message": "Đang tổng hợp câu trả lời…"},
                         })
-                    response = await self._completed_response(input=list(input_items), **request_kwargs)
-                    in_tok, out_tok, cache_tok = _extract_usage(response)
-                    total_input_tokens += in_tok
-                    total_output_tokens += out_tok
-                    total_cached_tokens += cache_tok
+                    completion = await self._complete_llm_round(
+                        round_index=round_idx,
+                        input_items=input_items,
+                        tool_definitions=tool_definitions,
+                        trace=trace,
+                        on_event=on_event,
+                    )
                 else:
-                    if any(item.type == "function_call" for item in response.output):
+                    if any(getattr(item, "type", None) == "function_call" for item in completion.output):
                         logger.warning("Max tool rounds (%d) reached; forcing final answer", self.settings.MAX_TOOL_ROUNDS)
                         input_items.append({
                             "role": "system",
                             "content": "Tool call limit reached. Answer concisely using the information already gathered.",
                         })
-                        response = await self._completed_response(
-                            input=list(input_items), tool_choice="none", **request_kwargs,
+                        completion = await self._complete_llm_round(
+                            round_index=self.settings.MAX_TOOL_ROUNDS + 1,
+                            input_items=input_items,
+                            tool_definitions=tool_definitions,
+                            trace=trace,
+                            tool_choice="none",
+                            on_event=on_event,
                         )
-                        in_tok, out_tok, cache_tok = _extract_usage(response)
-                        total_input_tokens += in_tok
-                        total_output_tokens += out_tok
-                        total_cached_tokens += cache_tok
 
             try:
                 answer, product_ids, shop_ids, compare_ids, clarification = _parse_final_answer(
-                    response.output_text,
+                    completion.output_text,
                 )
             except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
                 logger.warning("Invalid structured final answer: %s", exc)
@@ -944,52 +508,43 @@ class ChatService:
             if not answer:
                 raise AssistantUnavailable("The assistant returned no answer")
 
-            selected_products = [products[pid] for pid in dict.fromkeys(product_ids) if pid in products]
-            selected_shops = [shops[sid] for sid in dict.fromkeys(shop_ids) if sid in shops]
-            comparison = _build_comparison(products, compare_ids)
-            state = state.model_copy(update={"pending_clarification": clarification})
+            selected_products = [ctx.products[pid] for pid in dict.fromkeys(product_ids) if pid in ctx.products]
+            selected_shops = [ctx.shops[sid] for sid in dict.fromkeys(shop_ids) if sid in ctx.shops]
+            comparison = _build_comparison(ctx.products, compare_ids)
+            ctx.state = ctx.state.model_copy(update={"pending_clarification": clarification})
             await asyncio.to_thread(
-                self.store.save_turn, conversation_id, owner_id, message, answer, state,
+                self.store.save_turn, conversation_id, owner_id, message, answer, ctx.state,
             )
-            chat_response = ChatResponse(
+            trace.products_returned = len(selected_products)
+            trace.shops_returned = len(selected_shops)
+            self.trace_exporter.export(trace)
+            return ChatResponse(
                 conversation_id=conversation_id,
                 answer=answer,
                 products=selected_products,
                 shops=selected_shops,
-                applied_filters=state.model_filters(),
+                applied_filters=ctx.state.model_filters(),
                 clarification=clarification,
                 comparison=comparison,
             )
-            logger.info(
-                "chat_turn_completed %s",
-                json.dumps({
-                    "conversation_id": str(conversation_id),
-                    "prompt_version": self.settings.PROMPT_VERSION,
-                    "model": self.settings.OPENAI_MODEL,
-                    "tool_rounds": tool_rounds,
-                    "tools_used": tools_used,
-                    "tool_errors": tool_errors,
-                    "input_tokens": total_input_tokens,
-                    "output_tokens": total_output_tokens,
-                    "cached_tokens": total_cached_tokens,
-                    "products_returned": len(selected_products),
-                    "shops_returned": len(selected_shops),
-                    "duration_ms": round((time.monotonic() - turn_started) * 1000),
-                }, ensure_ascii=False),
-            )
-            return chat_response
         except TimeoutError as exc:
             if is_new:
                 await asyncio.to_thread(self.store.delete_empty, conversation_id, owner_id)
+            trace.status = "error"
+            trace.error_type = "TimeoutError"
+            self.trace_exporter.export(trace)
             logger.warning(
                 "Chat turn timed out after %.0fms (conversation=%s)",
-                (time.monotonic() - turn_started) * 1000,
+                trace.offset_ms(),
                 conversation_id,
             )
             raise AssistantUnavailable("The assistant timed out") from exc
-        except Exception:
+        except Exception as exc:
             if is_new:
                 await asyncio.to_thread(self.store.delete_empty, conversation_id, owner_id)
+            trace.status = "error"
+            trace.error_type = type(exc).__name__
+            self.trace_exporter.export(trace)
             raise
 
     async def send(
