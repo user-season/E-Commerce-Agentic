@@ -1,3 +1,5 @@
+import asyncio
+import json
 import logging
 import time
 from collections import defaultdict, deque
@@ -5,13 +7,14 @@ from typing import Annotated
 from uuid import UUID
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from openai import APIConnectionError, APIStatusError, APITimeoutError
 
 from app.application.chat_service import AssistantUnavailable, ChatService, ConversationNotFound
 from app.core.config import Settings, get_settings
-from app.domain.chat import ChatRequest, ChatResponse
+from app.domain.chat import ChatRequest, ChatResponse, ConversationDetail, ConversationSummary
 from app.infrastructure.catalog_client import CatalogUnavailable
 
 logger = logging.getLogger(__name__)
@@ -24,10 +27,22 @@ class UserRateLimiter:
         self.max_requests = max_requests
         self.window_seconds = window_seconds
         self._hits: dict[UUID, deque[float]] = defaultdict(deque)
+        self._ops = 0
+
+    def _prune_stale_users(self, cutoff: float) -> None:
+        empty_keys = [
+            uid for uid, bucket in self._hits.items()
+            if not bucket or bucket[-1] <= cutoff
+        ]
+        for uid in empty_keys:
+            self._hits.pop(uid, None)
 
     def allow(self, user_id: UUID) -> bool:
         now = time.monotonic()
         cutoff = now - self.window_seconds
+        self._ops += 1
+        if self._ops % 256 == 0:
+            self._prune_stale_users(cutoff)
         bucket = self._hits[user_id]
         while bucket and bucket[0] <= cutoff:
             bucket.popleft()
@@ -97,3 +112,75 @@ async def send_message(
     except (AssistantUnavailable, APIConnectionError, APIStatusError, APITimeoutError) as exc:
         logger.warning("Assistant unavailable: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="Assistant is temporarily unavailable") from None
+
+
+@router.post("/chat/messages/stream")
+async def send_message_stream(
+    payload: ChatRequest,
+    request: Request,
+    user_id: Annotated[UUID, Depends(authenticated_user)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    settings: Annotated[Settings, Depends(get_settings)],
+):
+    if not _get_rate_limiter(request, settings).allow(user_id):
+        raise HTTPException(status_code=429, detail="Too many requests, please try again later")
+    service: ChatService = request.app.state.chat_service
+    token = credentials.credentials if credentials else None
+
+    async def _event_generator():
+        async for item in service.send_stream(
+            user_id,
+            payload.message,
+            payload.conversation_id,
+            access_token=token,
+        ):
+            event_name = item["event"]
+            data_json = json.dumps(item["data"], ensure_ascii=False)
+            yield f"event: {event_name}\ndata: {data_json}\n\n"
+
+    return StreamingResponse(
+        _event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.get("/chat/conversations", response_model=list[ConversationSummary])
+async def list_conversations(
+    request: Request,
+    user_id: Annotated[UUID, Depends(authenticated_user)],
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+):
+    service: ChatService = request.app.state.chat_service
+    return await asyncio.to_thread(service.store.list_conversations, user_id, limit)
+
+
+@router.get("/chat/conversations/{conversation_id}", response_model=ConversationDetail)
+async def get_conversation(
+    conversation_id: UUID,
+    request: Request,
+    user_id: Annotated[UUID, Depends(authenticated_user)],
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+):
+    service: ChatService = request.app.state.chat_service
+    detail = await asyncio.to_thread(service.store.get_conversation, conversation_id, user_id, limit)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return detail
+
+
+@router.delete("/chat/conversations/{conversation_id}", status_code=204)
+async def delete_conversation(
+    conversation_id: UUID,
+    request: Request,
+    user_id: Annotated[UUID, Depends(authenticated_user)],
+):
+    service: ChatService = request.app.state.chat_service
+    deleted = await asyncio.to_thread(service.store.delete_conversation, conversation_id, user_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return Response(status_code=204)

@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { Bot, ChevronDown, Send, X } from "lucide-react";
+import { Bot, ChevronDown, History, Plus, Send, Trash2, X } from "lucide-react";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { ApiError } from "../../lib/api/errors";
 import {
+  deleteConversation,
+  getConversation,
+  listConversations,
   sendMessage,
+  sendMessageStream,
   type ChatProduct,
   type ChatShop,
+  type ConversationSummary,
 } from "../../lib/api/services/chatService";
 
 type ChatMessage = {
@@ -21,6 +26,13 @@ type ChatMessage = {
 };
 
 const MAX_MESSAGE_LENGTH = 4000;
+const QUICK_PROMPTS = [
+  "Sản phẩm bán chạy nhất",
+  "Kiểm tra giỏ hàng của tôi",
+  "Đơn hàng gần nhất của tôi",
+  "Chính sách đổi trả",
+];
+
 const filterLabels: Record<string, string> = {
   search: "Từ khóa",
   category_id: "Danh mục",
@@ -71,16 +83,22 @@ export function ChatWidget() {
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  // Keep first 3 useState slots stable (isOpen=0, input=1, messages=2).
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<string>();
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string>("Trợ lý đang trả lời…");
+  const [showHistory, setShowHistory] = useState(false);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const requestVersion = useRef(0);
   const nextMessageId = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const closePanel = useCallback(() => {
     setIsOpen(false);
@@ -97,8 +115,12 @@ export function ChatWidget() {
   }, [closePanel, isOpen]);
 
   useEffect(() => {
-    if (isOpen && auth.isAuthenticated) inputRef.current?.focus();
-  }, [isOpen, auth.isAuthenticated]);
+    if (isOpen && auth.isAuthenticated && !showHistory) inputRef.current?.focus();
+  }, [isOpen, auth.isAuthenticated, showHistory]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isSending, statusMessage]);
 
   useEffect(() => {
     requestVersion.current += 1;
@@ -107,15 +129,83 @@ export function ChatWidget() {
     };
   }, []);
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const message = input.trim();
+  const refreshConversations = useCallback(async () => {
+    if (!auth.isAuthenticated || typeof listConversations !== "function") return;
+    setIsLoadingHistory(true);
+    try {
+      const items = await listConversations(20);
+      setConversations(items);
+    } catch {
+      // Keep chat usable even if history fetch fails transiently.
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  }, [auth.isAuthenticated]);
+
+  const startNewConversation = useCallback(() => {
+    requestVersion.current += 1;
+    setConversationId(undefined);
+    setMessages([]);
+    setError(null);
+    setIsSending(false);
+    setShowHistory(false);
+    inputRef.current?.focus();
+  }, []);
+
+  const openConversation = useCallback(async (id: string) => {
+    if (typeof getConversation !== "function") return;
+    setError(null);
+    setIsLoadingHistory(true);
+    try {
+      const detail = await getConversation(id);
+      setConversationId(detail.id);
+      setMessages(
+        detail.messages.map((item) => ({
+          id: ++nextMessageId.current,
+          role: item.role,
+          content: item.content,
+        })),
+      );
+      setShowHistory(false);
+    } catch {
+      setError("Không thể tải lịch sử cuộc trò chuyện.");
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  }, []);
+
+  const handleDeleteConversation = useCallback(async (id: string) => {
+    if (typeof deleteConversation !== "function") return;
+    try {
+      await deleteConversation(id);
+      setConversations((prev) => prev.filter((item) => item.id !== id));
+      if (conversationId === id) {
+        setConversationId(undefined);
+        setMessages([]);
+      }
+    } catch {
+      setError("Không thể xóa cuộc trò chuyện.");
+    }
+  }, [conversationId]);
+
+  const toggleHistory = useCallback(() => {
+    setShowHistory((open) => {
+      const next = !open;
+      if (next) void refreshConversations();
+      return next;
+    });
+  }, [refreshConversations]);
+
+  const submitMessageText = async (rawMessage: string) => {
+    const message = rawMessage.trim();
     if (!auth.isAuthenticated || isSending || !message || message.length > MAX_MESSAGE_LENGTH) return;
 
     const version = requestVersion.current;
     const previousConversationId = conversationId;
     setInput("");
     setError(null);
+    setShowHistory(false);
+    setStatusMessage("Trợ lý đang trả lời…");
     const messageId = ++nextMessageId.current;
     setMessages((current) => [
       ...current,
@@ -124,7 +214,14 @@ export function ChatWidget() {
     setIsSending(true);
 
     try {
-      const response = await sendMessage(message, previousConversationId);
+      const response =
+        typeof sendMessageStream === "function"
+          ? await sendMessageStream(message, previousConversationId, (status) => {
+              if (version === requestVersion.current && status.message) {
+                setStatusMessage(status.message);
+              }
+            })
+          : await sendMessage(message, previousConversationId);
       if (version !== requestVersion.current) return;
       setConversationId(response.conversation_id);
       setMessages((current) => [
@@ -150,8 +247,16 @@ export function ChatWidget() {
       );
       setMessages((current) => current.filter((item) => item.id !== messageId));
     } finally {
-      if (version === requestVersion.current) setIsSending(false);
+      if (version === requestVersion.current) {
+        setIsSending(false);
+        setStatusMessage("Trợ lý đang trả lời…");
+      }
     }
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await submitMessageText(input);
   };
 
   return (
@@ -162,8 +267,30 @@ export function ChatWidget() {
             <span className="chat-avatar" aria-hidden="true"><Bot size={20} /></span>
             <div className="chat-heading">
               <strong>Trợ lý mua sắm</strong>
-              <span>Hỗ trợ tìm sản phẩm phù hợp</span>
+              <span>Hỗ trợ tìm sản phẩm, đơn hàng & chính sách</span>
             </div>
+            {auth.isAuthenticated && (
+              <>
+                <button
+                  className="chat-icon-button"
+                  type="button"
+                  aria-label="Lịch sử trò chuyện"
+                  title="Lịch sử trò chuyện"
+                  onClick={toggleHistory}
+                >
+                  <History size={18} />
+                </button>
+                <button
+                  className="chat-icon-button"
+                  type="button"
+                  aria-label="Cuộc trò chuyện mới"
+                  title="Cuộc trò chuyện mới"
+                  onClick={startNewConversation}
+                >
+                  <Plus size={18} />
+                </button>
+              </>
+            )}
             <button
               className="chat-icon-button"
               type="button"
@@ -188,10 +315,66 @@ export function ChatWidget() {
                   Đăng nhập
                 </button>
               </div>
+            ) : showHistory ? (
+              <section className="chat-history" aria-label="Danh sách cuộc trò chuyện">
+                <div className="chat-history-header">
+                  <strong>Cuộc trò chuyện gần đây</strong>
+                  <button
+                    type="button"
+                    className="chat-history-close"
+                    onClick={() => setShowHistory(false)}
+                  >
+                    Quay lại
+                  </button>
+                </div>
+                {isLoadingHistory ? (
+                  <p className="chat-status">Đang tải lịch sử…</p>
+                ) : conversations.length === 0 ? (
+                  <p className="chat-welcome">Chưa có cuộc trò chuyện nào được lưu.</p>
+                ) : (
+                  <ul className="chat-history-list">
+                    {conversations.map((item) => (
+                      <li key={item.id} className="chat-history-item">
+                        <button
+                          type="button"
+                          className="chat-history-select"
+                          onClick={() => void openConversation(item.id)}
+                        >
+                          <strong>{item.title}</strong>
+                          <small>{item.message_count} tin nhắn</small>
+                        </button>
+                        <button
+                          type="button"
+                          className="chat-history-delete"
+                          aria-label={`Xóa cuộc trò chuyện ${item.title}`}
+                          onClick={() => void handleDeleteConversation(item.id)}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             ) : (
               <>
                 {messages.length === 0 && (
-                  <p className="chat-welcome">Xin chào! Bạn đang tìm sản phẩm nào?</p>
+                  <div className="chat-welcome">
+                    <p>Xin chào! Bạn đang tìm sản phẩm nào?</p>
+                    <div className="chat-quick-prompts" aria-label="Gợi ý câu hỏi nhanh">
+                      {QUICK_PROMPTS.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          className="chat-quick-prompt"
+                          disabled={isSending}
+                          onClick={() => void submitMessageText(prompt)}
+                        >
+                          {prompt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
                 {messages.map((message) => (
                   <article className={`chat-message chat-message-${message.role}`} key={message.id}>
@@ -246,15 +429,21 @@ export function ChatWidget() {
                       <div className="chat-products" aria-label="Cửa hàng được gợi ý">
                         {message.shops.map((shop) => (
                           <Link className="chat-product" to={`/shops/${shop.id}`} key={shop.id}>
-                            <span><strong>{shop.name}</strong></span>
+                            <span>
+                              <strong>{shop.name}</strong>
+                              {shop.is_on_vacation && (
+                                <small className="chat-shop-badge">Tạm nghỉ bán</small>
+                              )}
+                            </span>
                           </Link>
                         ))}
                       </div>
                     )}
                   </article>
                 ))}
-                {isSending && <p className="chat-status" role="status">Trợ lý đang trả lời…</p>}
+                {isSending && <p className="chat-status" role="status">{statusMessage}</p>}
                 {error && <p className="chat-error" role="alert">{error}</p>}
+                <div ref={messagesEndRef} />
               </>
             )}
           </div>

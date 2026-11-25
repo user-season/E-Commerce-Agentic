@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
-import pytest
 from openai.types.responses import ResponseFunctionToolCall
 
 from app.application.chat_service import SEARCH_TOOL, ChatService

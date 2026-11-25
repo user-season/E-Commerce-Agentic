@@ -1,11 +1,20 @@
+import asyncio
 import json
+import time
 from typing import Any
+from uuid import UUID
 
 import httpx
 
 from app.domain.chat import (
+    CartSummary,
     CatalogMetadata,
     CatalogPage,
+    CheckoutQuoteArgs,
+    CheckoutQuoteSummary,
+    CustomerAddress,
+    MyOrdersArgs,
+    OrderPage,
     ProductDetail,
     RecommendationResult,
     RecommendationsArgs,
@@ -28,10 +37,28 @@ class CatalogRequestError(RuntimeError):
     pass
 
 
+_RETRYABLE_STATUS_CODES = frozenset({502, 503, 504})
+
+
 class CatalogClient:
-    def __init__(self, client: httpx.AsyncClient, base_url: str):
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        base_url: str,
+        *,
+        max_retries: int = 1,
+        metadata_cache_ttl: float = 300.0,
+    ):
         self.client = client
         self.base_url = base_url.rstrip("/")
+        self.max_retries = max(0, max_retries)
+        self.metadata_cache_ttl = max(0.0, metadata_cache_ttl)
+        self._metadata_cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+
+    def _auth_headers(self, access_token: str | None, feature: str) -> dict[str, str]:
+        if not access_token:
+            raise CatalogRequestError(f"{feature} requires an authenticated customer token")
+        return {"Authorization": f"Bearer {access_token}"}
 
     async def _request(
         self,
@@ -42,25 +69,36 @@ class CatalogClient:
         json_body: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
     ) -> Any:
-        try:
-            response = await self.client.request(
-                method,
-                f"{self.base_url}{path}",
-                params=params,
-                json=json_body,
-                headers=headers,
-            )
-            response.raise_for_status()
-            return response.json()
-        except httpx.HTTPStatusError as exc:
-            status_code = exc.response.status_code
-            if status_code == 404:
-                raise CatalogNotFound(f"Catalog resource not found: {path}") from exc
-            if 400 <= status_code < 500:
-                raise CatalogRequestError(f"Catalog rejected request ({status_code})") from exc
-            raise CatalogUnavailable from exc
-        except (httpx.HTTPError, ValueError, TypeError) as exc:
-            raise CatalogUnavailable from exc
+        attempts = (self.max_retries + 1) if method.upper() == "GET" else 1
+        last_exc: Exception | None = None
+        for attempt in range(attempts):
+            try:
+                response = await self.client.request(
+                    method,
+                    f"{self.base_url}{path}",
+                    params=params,
+                    json=json_body,
+                    headers=headers,
+                )
+                response.raise_for_status()
+                return response.json()
+            except httpx.HTTPStatusError as exc:
+                status_code = exc.response.status_code
+                if status_code == 404:
+                    raise CatalogNotFound(f"Catalog resource not found: {path}") from exc
+                if 400 <= status_code < 500:
+                    raise CatalogRequestError(f"Catalog rejected request ({status_code})") from exc
+                last_exc = exc
+                if status_code not in _RETRYABLE_STATUS_CODES or attempt + 1 >= attempts:
+                    raise CatalogUnavailable from exc
+            except (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError) as exc:
+                last_exc = exc
+                if attempt + 1 >= attempts:
+                    raise CatalogUnavailable from exc
+            except (httpx.HTTPError, ValueError, TypeError) as exc:
+                raise CatalogUnavailable from exc
+            await asyncio.sleep(0.05 * (attempt + 1))
+        raise CatalogUnavailable from last_exc
 
     async def _get(
         self,
@@ -103,12 +141,22 @@ class CatalogClient:
             params["attributes"] = json.dumps(params["attributes"], ensure_ascii=False)
         return ShopPage.model_validate(await self._get("/shops/search", params))
 
+    async def _get_cached_metadata(self, key: str, path: str) -> list[dict[str, Any]]:
+        now = time.monotonic()
+        cached = self._metadata_cache.get(key)
+        if cached is not None and self.metadata_cache_ttl > 0 and now < cached[0]:
+            return cached[1]
+        data = await self._get(path)
+        if self.metadata_cache_ttl > 0 and isinstance(data, list):
+            self._metadata_cache[key] = (now + self.metadata_cache_ttl, data)
+        return data
+
     async def get_catalog_metadata(self, kind: str = "all") -> CatalogMetadata:
         metadata: dict[str, Any] = {"categories": [], "brands": []}
         if kind in ("all", "categories"):
-            metadata["categories"] = await self._get("/categories")
+            metadata["categories"] = await self._get_cached_metadata("categories", "/categories")
         if kind in ("all", "brands"):
-            metadata["brands"] = await self._get("/brands")
+            metadata["brands"] = await self._get_cached_metadata("brands", "/brands")
         return CatalogMetadata.model_validate(metadata)
 
     async def get_recommendations(
@@ -126,11 +174,95 @@ class CatalogClient:
                 },
             )
             return RecommendationResult.model_validate(payload)
-        if not access_token:
-            raise CatalogRequestError("Personal recommendations require an authenticated customer token")
+        headers = self._auth_headers(access_token, "Personal recommendations")
         payload = await self._get(
             "/recommendations/customer/me",
             params={"limit": args.limit},
-            headers={"Authorization": f"Bearer {access_token}"},
+            headers=headers,
         )
         return RecommendationResult.model_validate(payload)
+
+    async def get_cart(self, *, access_token: str | None = None) -> CartSummary:
+        headers = self._auth_headers(access_token, "Cart lookup")
+        payload = await self._get("/cart", headers=headers)
+        return CartSummary.model_validate(payload)
+
+    async def get_orders(
+        self,
+        args: MyOrdersArgs,
+        *,
+        access_token: str | None = None,
+    ) -> OrderPage:
+        headers = self._auth_headers(access_token, "Order lookup")
+        payload = await self._get(
+            "/orders",
+            params={"page": args.page, "page_size": args.page_size},
+            headers=headers,
+        )
+        return OrderPage.model_validate(payload)
+
+    async def get_order_detail(
+        self,
+        order_id: str,
+        *,
+        access_token: str | None = None,
+    ) -> dict[str, Any]:
+        headers = self._auth_headers(access_token, "Order detail lookup")
+        payload = await self._get(f"/orders/{order_id}", headers=headers)
+        if not isinstance(payload, dict):
+            raise CatalogUnavailable("Invalid order detail response")
+        # Strip unneeded personal address details beyond city/district/ward for prompt hygiene.
+        address = payload.get("shipping_address")
+        sanitized_address = (
+            {
+                key: address[key]
+                for key in ("province", "district", "ward")
+                if isinstance(address, dict) and key in address
+            }
+            if isinstance(address, dict)
+            else {}
+        )
+        return {
+            "order": payload.get("order"),
+            "shop_orders": payload.get("shop_orders", []),
+            "shipping_region": sanitized_address,
+        }
+
+    async def get_addresses(self, *, access_token: str | None = None) -> list[CustomerAddress]:
+        headers = self._auth_headers(access_token, "Address lookup")
+        payload = await self._get("/users/me/addresses", headers=headers)
+        if not isinstance(payload, list):
+            raise CatalogUnavailable("Invalid addresses response")
+        return [CustomerAddress.model_validate(item) for item in payload]
+
+    async def get_checkout_quote(
+        self,
+        args: CheckoutQuoteArgs,
+        *,
+        access_token: str | None = None,
+    ) -> CheckoutQuoteSummary:
+        headers = self._auth_headers(access_token, "Checkout quote")
+        payload = await self._post(
+            "/checkout/quote",
+            {
+                "address_id": str(args.address_id),
+                "payment_method": args.payment_method,
+                "cart_item_ids": [str(item_id) for item_id in args.cart_item_ids],
+            },
+            headers=headers,
+        )
+        return CheckoutQuoteSummary.model_validate(payload)
+
+    async def get_wishlist(self, *, access_token: str | None = None) -> list[UUID]:
+        headers = self._auth_headers(access_token, "Wishlist lookup")
+        payload = await self._get("/users/me/wishlists", headers=headers)
+        if not isinstance(payload, list):
+            raise CatalogUnavailable("Invalid wishlist response")
+        return [UUID(str(item)) for item in payload]
+
+    async def get_followed_shops(self, *, access_token: str | None = None) -> list[UUID]:
+        headers = self._auth_headers(access_token, "Followed shops lookup")
+        payload = await self._get("/users/me/followed-shops", headers=headers)
+        if not isinstance(payload, list):
+            raise CatalogUnavailable("Invalid followed shops response")
+        return [UUID(str(item)) for item in payload]

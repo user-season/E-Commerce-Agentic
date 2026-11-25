@@ -26,7 +26,12 @@ async def lifespan(app: FastAPI):
     app.state.chat_service = ChatService(
         settings=settings,
         openai=openai_client,
-        catalog=CatalogClient(http_client, settings.BACKEND_API_URL),
+        catalog=CatalogClient(
+            http_client,
+            settings.BACKEND_API_URL,
+            max_retries=settings.BACKEND_MAX_RETRIES,
+            metadata_cache_ttl=settings.METADATA_CACHE_TTL_SECONDS,
+        ),
         store=store,
     )
     try:

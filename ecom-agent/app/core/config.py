@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     JWT_SECRET: SecretStr = Field(default=SecretStr(""))
     CONVERSATION_DB_PATH: Path = Path("./data/conversations.sqlite3")
     BACKEND_TIMEOUT_SECONDS: float = Field(default=10, gt=0, le=60)
+    BACKEND_MAX_RETRIES: int = Field(default=1, ge=0, le=5)
+    METADATA_CACHE_TTL_SECONDS: float = Field(default=300, ge=0, le=3600)
+    TURN_TIMEOUT_SECONDS: float = Field(default=90, gt=0, le=300)
+    PROMPT_VERSION: str = "v2.0"
 
     MAX_TOOL_ROUNDS: int = Field(default=5, ge=1, le=8)
     MAX_HISTORY_MESSAGES: int = Field(default=12, ge=2, le=40)

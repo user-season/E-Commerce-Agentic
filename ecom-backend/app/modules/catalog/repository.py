@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.catalog.models import Brand, Category, Product, ProductImage, ProductVariant
@@ -11,6 +11,25 @@ from app.modules.inventory.models import Inventory
 from app.modules.orders.models import OrderItem, ShopOrder
 from app.modules.reviews.models import ProductReview
 from app.modules.sellers.seller_models import Shop
+
+
+def _search_token_condition(search: str):
+    tokens = [token for token in search.strip().split() if token]
+    if not tokens:
+        return None
+    token_clauses = []
+    for token in tokens[:8]:
+        escaped = token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        token_clauses.append(
+            or_(
+                Product.name.ilike(pattern, escape="\\"),
+                Product.description.ilike(pattern, escape="\\"),
+                Brand.name.ilike(pattern, escape="\\"),
+                Category.name.ilike(pattern, escape="\\"),
+            )
+        )
+    return and_(*token_clauses)
 
 
 def _public_product_conditions(category_id: UUID | None, search: str | None):
@@ -24,8 +43,9 @@ def _public_product_conditions(category_id: UUID | None, search: str | None):
     if category_id:
         conditions.append(Product.category_id == category_id)
     if search:
-        escaped_search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        conditions.append(Product.name.ilike(f"%{escaped_search}%", escape="\\"))
+        search_clause = _search_token_condition(search)
+        if search_clause is not None:
+            conditions.append(search_clause)
     return conditions
 
 
@@ -128,8 +148,9 @@ def public_shop_ids(
         )
     )
     if product_search:
-        escaped = product_search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        query = query.where(Product.name.ilike(f"%{escaped}%", escape="\\"))
+        search_clause = _search_token_condition(product_search)
+        if search_clause is not None:
+            query = query.where(search_clause)
     if category_id is not None:
         query = query.where(Product.category_id == category_id)
     if brand is not None:
@@ -248,6 +269,17 @@ def public_products(
     product_order = {
         "price_asc": (eligible_priced_products.c.min_price.asc(), Product.id.asc()),
         "price_desc": (eligible_priced_products.c.min_price.desc(), Product.id.asc()),
+        "best_selling": (
+            eligible_priced_products.c.sold_count.desc(),
+            eligible_priced_products.c.average_rating.desc(),
+            Product.id.asc(),
+        ),
+        "top_rated": (
+            eligible_priced_products.c.average_rating.desc(),
+            eligible_priced_products.c.review_count.desc(),
+            eligible_priced_products.c.sold_count.desc(),
+            Product.id.asc(),
+        ),
     }.get(sort, (Product.created_at.desc(), Product.id.desc()))
     product_page = (
         select(Product.id)

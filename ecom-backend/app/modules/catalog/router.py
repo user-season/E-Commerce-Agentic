@@ -53,7 +53,10 @@ def list_products(
     search: str | None = Query(default=None, max_length=100),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    sort: str = Query(default="newest", pattern="^(newest|price_asc|price_desc)$"),
+    sort: str = Query(
+        default="newest",
+        pattern="^(newest|price_asc|price_desc|best_selling|top_rated)$",
+    ),
     min_price: Decimal | None = Query(default=None, ge=0),
     max_price: Decimal | None = Query(default=None, ge=0),
     min_rating: Decimal | None = Query(default=None, ge=0, le=5),

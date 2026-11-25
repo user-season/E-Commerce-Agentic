@@ -125,4 +125,26 @@ describe("ChatWidget accessibility", () => {
     expect(markup).toContain('aria-label="Đóng trợ lý mua sắm"');
     expect(markup).not.toContain('id="chat-message-input"');
   });
+
+  it("renders quick prompts, history/new controls, and vacation badge on shops", () => {
+    seam.auth = { user: { id: "customer-1" }, isAuthenticated: true };
+    seam.isOpen = true;
+    seam.messages = [];
+
+    const welcomeMarkup = renderWidget();
+    expect(welcomeMarkup).toContain('aria-label="Lịch sử trò chuyện"');
+    expect(welcomeMarkup).toContain('aria-label="Cuộc trò chuyện mới"');
+    expect(welcomeMarkup).toContain('aria-label="Gợi ý câu hỏi nhanh"');
+    expect(welcomeMarkup).toContain("Sản phẩm bán chạy nhất");
+
+    seam.messages = [{
+      id: 1,
+      role: "assistant",
+      content: "Cửa hàng tạm nghỉ.",
+      products: [],
+      shops: [{ id: "shop-2", name: "Vacation Shop", slug: "vacation-shop", status: "active", is_on_vacation: true }],
+    }];
+    const shopMarkup = renderWidget();
+    expect(shopMarkup).toContain("Tạm nghỉ bán");
+  });
 });

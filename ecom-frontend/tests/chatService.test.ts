@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/lib/api/errors";
 import { tokenStore } from "../src/lib/api/tokenStore";
-import { sendMessage } from "../src/lib/api/services/chatService";
+import {
+  deleteConversation,
+  getConversation,
+  listConversations,
+  sendMessage,
+  sendMessageStream,
+} from "../src/lib/api/services/chatService";
 
 const response = {
   conversation_id: "conversation-1",
@@ -88,5 +94,58 @@ describe("chatService.sendMessage", () => {
       status: 503,
       message: "Assistant is temporarily unavailable",
     });
+  });
+});
+
+describe("chatService streaming and conversation history", () => {
+  it("parses SSE status events and resolves the done payload", async () => {
+    const encoder = new TextEncoder();
+    const ssePayload = [
+      'event: status\ndata: {"stage":"tool","tool":"search_products","message":"Đang tìm kiếm..."}\n\n',
+      `event: done\ndata: ${JSON.stringify(response)}\n\n`,
+    ].join("");
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(ssePayload));
+        controller.close();
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(stream, {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+      ),
+    );
+
+    const statuses: string[] = [];
+    const result = await sendMessageStream("Tìm tai nghe", undefined, (status) => {
+      statuses.push(status.message);
+    });
+
+    expect(statuses).toEqual(["Đang tìm kiếm..."]);
+    expect(result).toEqual(response);
+  });
+
+  it("lists, loads, and deletes saved conversations", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse([{ id: "c1", title: "Tìm tai nghe", message_count: 2, created_at: "t", updated_at: "t" }]),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ id: "c1", messages: [{ role: "user", content: "Tìm tai nghe" }], created_at: "t" }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const list = await listConversations(10);
+    expect(list).toHaveLength(1);
+    const detail = await getConversation("c1");
+    expect(detail.messages[0].content).toBe("Tìm tai nghe");
+    await deleteConversation("c1");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
