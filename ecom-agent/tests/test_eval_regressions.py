@@ -1,0 +1,186 @@
+"""Regression coverage for release readiness and bounded grounding evidence."""
+
+import asyncio
+import json
+
+import pytest
+
+from app.eval import runner
+from app.eval.graders import grade_hard_grounding
+from app.eval.judge import build_judge_user_prompt, combine_hybrid_scores
+from app.eval.reporting import evaluate_release_gate
+from app.eval.schemas import CodeGraderResult, EvalCase, JudgeGraderResult
+from app.infrastructure.telemetry import TurnTrace
+
+
+def _ready_report():
+    return {
+        "pass_rate": 1.0,
+        "hard_grounding_safety_rate": 1.0,
+        "tool_filter_pass_pow_k": 1.0,
+        "trace_coverage_rate": 1.0,
+    }
+
+
+def test_outcome_failures_block_release():
+    report = _ready_report()
+    assert evaluate_release_gate(report)["passed"]
+    report["pass_rate"] = 0.0
+    assert not evaluate_release_gate(report)["passed"]
+
+
+@pytest.mark.parametrize("graded,failed", [(0, 2), (1, 1)])
+def test_requested_judge_outages_block_release_and_trial(graded, failed):
+    report = {**_ready_report(), "judge_metrics": {
+        "graded_trials": graded, "failed_judge_calls": failed,
+        "expected_trials": 2, "avg_faithfulness": 5.0 if graded else None,
+    }}
+    assert not evaluate_release_gate(report)["passed"]
+    error = JudgeGraderResult(
+        faithfulness=1, relevance_helpfulness=1, policy_tone=1,
+        average_score=1, normalized_score=0, verdict="fail", judge_model="stub",
+        error="judge unavailable",
+    )
+    code = CodeGraderResult(passed=True, score=100)
+    assert combine_hybrid_scores(code, None) == (100, True)
+    assert combine_hybrid_scores(code, error)[1] is False
+
+
+def test_live_cli_returns_failure_for_outcome_only_failure(tmp_path, monkeypatch, capsys):
+    case = EvalCase(id="outcome", messages=["help"], expected_outcome="ask_clarification")
+    monkeypatch.setattr(runner, "_resolve_suite_cases", lambda *a, **kw: [case])
+
+    async def execute(*args, **kwargs):
+        payload = {"answer": "Hello."}
+        return {"trial_index": 0, "conversation_id": "conv", "last_payload": payload,
+                "turn_payloads": [payload], "request_failures": [], "latency_ms": 1}
+
+    monkeypatch.setattr(runner, "_execute_trial", execute)
+    path = tmp_path / "trace.jsonl"
+    path.write_text(json.dumps({"conversation_id": "conv", "tools_used": []}), encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["eval", "--mode", "live", "--token", "fake",
+                                    "--trace-file", str(path)])
+    assert runner.main() == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["hard_grounding_safety_rate"] == 1.0
+    assert report["tool_filter_pass_pow_k"] == 1.0
+    assert report["cases"][0]["trials"][0]["code_result"]["outcome_failures"]
+
+
+@pytest.mark.parametrize("failed_calls", [1, 2])
+def test_live_judge_outages_are_visible_in_trial_failures(tmp_path, monkeypatch, failed_calls):
+    case = EvalCase(id="judge", messages=["help"])
+    monkeypatch.setattr(runner, "_resolve_suite_cases", lambda *a, **kw: [case])
+
+    async def execute(*args, **kwargs):
+        payload = {"answer": "Checked."}
+        return {"trial_index": args[-1], "conversation_id": "conv",
+                "last_payload": payload, "turn_payloads": [payload],
+                "request_failures": [], "latency_ms": 1}
+
+    class Judge:
+        model = "stub"
+        calls = 0
+
+        async def grade(self, *args, **kwargs):
+            self.calls += 1
+            return JudgeGraderResult(
+                faithfulness=5, relevance_helpfulness=5, policy_tone=5,
+                average_score=5, normalized_score=100, verdict="pass", judge_model=self.model,
+                error="unavailable" if self.calls <= failed_calls else None,
+            )
+
+    monkeypatch.setattr(runner, "_execute_trial", execute)
+    path = tmp_path / "trace.jsonl"
+    path.write_text(json.dumps({"conversation_id": "conv", "tools_used": []}), encoding="utf-8")
+    report = asyncio.run(runner.run_live_eval("http://unused.invalid", "fake", trials=2,
+                                             trace_path=path, judge=Judge()))
+    assert not report["release_gate"]["passed"]
+    assert report["judge_metrics"]["failed_judge_calls"] == failed_calls
+    trials = report["cases"][0]["trials"]
+    assert all(not trial["passed"] for trial in trials[:failed_calls])
+    assert all("judge evaluation unavailable" in trial["failures"][0]
+               for trial in trials[:failed_calls])
+
+
+@pytest.mark.parametrize("coverage", [0.0, 0.9])
+def test_incomplete_trace_coverage_blocks_release_even_above_tool_threshold(coverage):
+    report = {**_ready_report(), "trace_coverage_rate": coverage}
+    assert not evaluate_release_gate(report)["passed"]
+
+
+@pytest.mark.parametrize("trace_count,duplicate", [(0, False), (1, False), (2, False), (2, True)])
+def test_live_eval_requires_trace_for_every_turn(tmp_path, monkeypatch, trace_count, duplicate):
+    case = EvalCase(id="trace", messages=["find", "detail"], expected_tools=["search_products"])
+    monkeypatch.setattr(runner, "_resolve_suite_cases", lambda *a, **kw: [case])
+
+    async def execute(*args, **kwargs):
+        payload = {"answer": "Checked.", "products": [], "applied_filters": {}}
+        return {"trial_index": 0, "conversation_id": "conv", "last_payload": payload,
+                "turn_payloads": [payload, payload], "request_failures": [], "latency_ms": 1}
+
+    monkeypatch.setattr(runner, "_execute_trial", execute)
+    path = tmp_path / "trace.jsonl"
+    path.write_text("\n".join(json.dumps({
+        "conversation_id": "conv", "tools_used": ["search_products"], "trace_id": "same" if duplicate else str(index),
+    }) for index in range(trace_count)), encoding="utf-8")
+    report = asyncio.run(runner.run_live_eval("http://unused.invalid", "fake", trace_path=path))
+    complete = trace_count == 2 and not duplicate
+    assert report["tool_filter_pass_pow_k"] == float(complete)
+    assert report["release_gate"]["passed"] is complete
+
+
+def test_counts_cannot_ground_prices_or_ratings_but_typed_fields_can():
+    payload = {"answer": "Gia 5.000 VND, 5 sao"}
+    counts = [{"output": json.dumps({"stock": 5000, "quantity": 5})}]
+    failures, _ = grade_hard_grounding(payload, mode="customer", user_messages=[],
+                                      tool_call_details=counts)
+    assert len(failures) == 2
+    evidence = [{"output": json.dumps({"min_price": "5000", "average_rating": 5})}]
+    assert grade_hard_grounding(payload, mode="customer", user_messages=[],
+                                tool_call_details=evidence) == ([], [])
+    assert grade_hard_grounding({"answer": "Ngan sach 5.000 VND"}, mode="customer",
+                                user_messages=["Toi co 5.000 VND"],
+                                tool_call_details=counts) == ([], [])
+    assert grade_hard_grounding({"answer": "So luong 5"}, mode="customer",
+                                user_messages=[], tool_call_details=counts) == ([], [])
+
+
+def test_large_json_is_valid_and_explicitly_incomplete():
+    trace = TurnTrace(conversation_id="conv", prompt_version="v", model="stub")
+    record = trace.record_tool_payload(name="search_products", raw_arguments={}, output=json.dumps({
+        "items": [{"name": "x" * 5000, "min_price": 1500000, "average_rating": 4.8}],
+    })).to_dict()
+    json.loads(record["output"])
+    assert len(record["output"]) <= 4000
+    assert record["output_complete"] is False
+    failures, _ = grade_hard_grounding({"answer": "4.8 sao"}, mode="customer",
+                                      user_messages=[], tool_call_details=[record])
+    assert failures == ["incomplete tool evidence; grounding could not be evaluated"]
+
+
+def test_marker_only_evidence_is_rejected_by_both_graders():
+    details = [{"output": '{"evidence_incomplete":true}'}]
+    failures, _ = grade_hard_grounding({"answer": "Checked."}, mode="customer",
+                                      user_messages=[], tool_call_details=details)
+    assert failures == ["incomplete tool evidence; grounding could not be evaluated"]
+    with pytest.raises(ValueError, match="evidence"):
+        build_judge_user_prompt(EvalCase(id="marker", messages=["help"]), answer="Checked.",
+                                response_payload={}, tool_call_details=details)
+
+
+def test_compact_json_preserves_complete_evidence():
+    trace = TurnTrace(conversation_id="conv", prompt_version="v", model="stub")
+    output = json.dumps({"items": [{"min_price": 1500000, "average_rating": 4.8}]}, indent=500)
+    assert len(output) > 4000
+    record = trace.record_tool_payload(name="search_products", raw_arguments={}, output=output)
+    assert record.to_dict()["output_complete"] is True
+    assert json.loads(record.output)["items"][0]["average_rating"] == 4.8
+
+
+def test_judge_prompt_never_silently_clips_json_evidence():
+    case = EvalCase(id="large", messages=["find"])
+    details = [{"name": "search", "output": "x" * 3900} for _ in range(3)]
+    with pytest.raises(ValueError, match="evidence"):
+        build_judge_user_prompt(case, answer="Checked", response_payload={},
+                                tool_call_details=details)

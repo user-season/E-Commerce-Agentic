@@ -57,8 +57,9 @@ def upgrade() -> None:
             ["conversation_id"],
             ["assistant_conversations.id"],
             ondelete="SET NULL",
-            name="fk_assistant_turn_metrics_conversation_id_assistant_conversations",
+            name=op.f("fk_assistant_turn_metrics_conversation_id_assistant_conversations"),
         ),
+
         sa.ForeignKeyConstraint(
             ["owner_id"],
             ["users.id"],

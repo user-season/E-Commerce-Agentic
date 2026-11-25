@@ -179,11 +179,11 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: ${APP_ENV:-development}
-      DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql+psycopg://${POSTGRES_USER:-ecommerce_user}:${POSTGRES_PASSWORD:-mysecretpassword}@postgres:5432/${POSTGRES_DB:-ecommerce_db}}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173","http://localhost:3000"]'
       RECOMMENDATION_BASE_URL: http://recommendation:8001
-      RECOMMENDATION_API_KEY: ${RECOMMENDATION_API_KEY:-${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}}
+      RECOMMENDATION_API_KEY: ${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}
       AGENT_API_KEY: ${AGENT_API_KEY:?Set AGENT_API_KEY in .env}
     command: sh -c "python -m alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
     healthcheck:

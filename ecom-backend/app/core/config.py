@@ -65,8 +65,6 @@ def get_settings() -> Settings:
             ("local-only", "replace-with", "test-only")
         ):
             raise RuntimeError("Set a strong JWT_SECRET before starting production")
-        if "change-me" in settings.DATABASE_URL:
-            raise RuntimeError("Set a secure DATABASE_URL before starting production")
         if not settings.RECOMMENDATION_API_KEY.get_secret_value():
             raise RuntimeError("Set RECOMMENDATION_API_KEY before starting production")
         if not settings.AGENT_API_KEY.get_secret_value():

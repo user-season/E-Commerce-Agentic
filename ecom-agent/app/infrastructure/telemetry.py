@@ -16,6 +16,70 @@ logger = logging.getLogger(__name__)
 
 SpanKind = Literal["llm", "tool"]
 
+_MAX_TOOL_OUTPUT_CHARS = 4000
+_MAX_TOOL_ARG_CHARS = 1000
+_SENSITIVE_KEY_TOKENS = ("token", "secret", "password", "authorization", "api_key", "apikey")
+
+
+def _truncate_text(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return text[:limit] + "…[truncated]"
+
+
+def _redact_obj(value: Any) -> Any:
+    if isinstance(value, dict):
+        cleaned: dict[str, Any] = {}
+        for k, v in value.items():
+            key_lower = str(k).lower()
+            if any(tok in key_lower for tok in _SENSITIVE_KEY_TOKENS):
+                cleaned[str(k)] = "[REDACTED]"
+            else:
+                cleaned[str(k)] = _redact_obj(v)
+        return cleaned
+    if isinstance(value, list):
+        return [_redact_obj(item) for item in value]
+    if isinstance(value, str):
+        return _truncate_text(value, _MAX_TOOL_ARG_CHARS)
+    return value
+
+
+def _sanitize_tool_arguments(raw_arguments: Any) -> Any:
+    if isinstance(raw_arguments, str):
+        stripped = raw_arguments.strip()
+        if not stripped:
+            return {}
+        try:
+            parsed = json.loads(stripped)
+            return _redact_obj(parsed)
+        except json.JSONDecodeError:
+            return _truncate_text(stripped, _MAX_TOOL_ARG_CHARS)
+    return _redact_obj(raw_arguments)
+
+
+@dataclass
+class ToolCallTrace:
+    """Sanitized, bounded record of a single tool invocation for offline/live evaluation."""
+
+    name: str
+    arguments: Any
+    output: str
+    status: Literal["ok", "error"] = "ok"
+    duration_ms: float = 0.0
+    error_code: str | None = None
+    output_complete: bool = True
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "arguments": self.arguments,
+            "output": self.output,
+            "output_complete": self.output_complete,
+            "status": self.status,
+            "duration_ms": round(self.duration_ms, 1),
+            **({"error_code": self.error_code} if self.error_code else {}),
+        }
+
 
 @dataclass
 class SpanRecord:
@@ -60,6 +124,7 @@ class TurnTrace:
         self.timestamp = datetime.now(UTC).isoformat()
         self._turn_start = time.monotonic()
         self.spans: list[SpanRecord] = []
+        self.tool_call_details: list[ToolCallTrace] = []
         self.tool_rounds = 0
         self.tools_used: list[str] = []
         self.tool_errors = 0
@@ -101,6 +166,41 @@ class TurnTrace:
         self.output_tokens += output_tokens
         self.cached_tokens += cached_tokens
 
+    def record_tool_payload(
+        self,
+        *,
+        name: str,
+        raw_arguments: Any,
+        output: str,
+        status: Literal["ok", "error"] = "ok",
+        duration_ms: float = 0.0,
+        error_code: str | None = None,
+    ) -> ToolCallTrace:
+        captured = str(output)
+        if len(captured) > _MAX_TOOL_OUTPUT_CHARS:
+            try:
+                captured = json.dumps(json.loads(captured), ensure_ascii=False, separators=(",", ":"))
+            except json.JSONDecodeError:
+                pass  # Non-JSON tool text keeps the existing bounded excerpt.
+        complete = len(captured) <= _MAX_TOOL_OUTPUT_CHARS
+        if not complete:
+            try:
+                json.loads(captured)
+                captured = '{"evidence_incomplete":true}'
+            except json.JSONDecodeError:
+                captured = _truncate_text(captured, _MAX_TOOL_OUTPUT_CHARS)
+        record = ToolCallTrace(
+            name=name,
+            arguments=_sanitize_tool_arguments(raw_arguments),
+            output=captured,
+            output_complete=complete,
+            status=status,
+            duration_ms=duration_ms,
+            error_code=error_code,
+        )
+        self.tool_call_details.append(record)
+        return record
+
     def summary_dict(self) -> dict[str, Any]:
         return {
             "trace_id": self.trace_id,
@@ -122,11 +222,14 @@ class TurnTrace:
             "duration_ms": round(self.offset_ms()),
         }
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
+    def to_dict(self, *, include_tool_payloads: bool = False) -> dict[str, Any]:
+        payload: dict[str, Any] = {
             **self.summary_dict(),
             "spans": [span.to_dict() for span in self.spans],
         }
+        if include_tool_payloads:
+            payload["tool_call_details"] = [item.to_dict() for item in self.tool_call_details]
+        return payload
 
 
 class TraceExporter(Protocol):
@@ -146,13 +249,17 @@ class LoggingTraceExporter:
 class JsonlTraceExporter:
     """Append full turn traces to a JSONL file for offline evaluation and dashboards."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, include_tool_payloads: bool = False) -> None:
         self.path = path
+        self.include_tool_payloads = include_tool_payloads
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
 
     def export(self, trace: TurnTrace) -> None:
-        line = json.dumps(trace.to_dict(), ensure_ascii=False)
+        line = json.dumps(
+            trace.to_dict(include_tool_payloads=self.include_tool_payloads),
+            ensure_ascii=False,
+        )
         with self._lock, self.path.open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
 

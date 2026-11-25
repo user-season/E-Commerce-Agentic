@@ -535,6 +535,14 @@ class ChatService:
                         **({"error_code": dispatch_result.error_code} if dispatch_result.error_code else {}),
                     },
                 )
+                trace.record_tool_payload(
+                    name=call.name,
+                    raw_arguments=call.arguments,
+                    output=dispatch_result.output,
+                    status="error" if dispatch_result.had_error else "ok",
+                    duration_ms=dispatch_result.duration_ms,
+                    error_code=dispatch_result.error_code,
+                )
                 tools_used.append(call.name)
                 if dispatch_result.had_error:
                     error_count += 1
@@ -568,6 +576,14 @@ class ChatService:
                     "parallel": False,
                     **({"error_code": dispatch_result.error_code} if dispatch_result.error_code else {}),
                 },
+            )
+            trace.record_tool_payload(
+                name=call.name,
+                raw_arguments=call.arguments,
+                output=dispatch_result.output,
+                status="error" if dispatch_result.had_error else "ok",
+                duration_ms=dispatch_result.duration_ms,
+                error_code=dispatch_result.error_code,
             )
             tools_used.append(call.name)
             if dispatch_result.had_error:

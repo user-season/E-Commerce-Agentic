@@ -279,13 +279,13 @@ export default function AdminAiAnalyticsPage() {
         description="Theo dõi lưu lượng hỏi đáp, độ trễ phản hồi, mức tiêu thụ token, tần suất sử dụng tool và tỷ lệ lỗi."
       />
 
-      <div className="ai-privacy-banner" role="note">
+      {/* <div className="ai-privacy-banner" role="note">
         <ShieldCheck size={18} />
         <span>
           <strong>Chế độ chỉ thống kê:</strong> Trang này chỉ tổng hợp số liệu vận hành và telemetry kỹ thuật,
           không cho phép xem nội dung tin nhắn hay xóa hội thoại của người dùng.
         </span>
-      </div>
+      </div> */}
 
       <div className="ai-toolbar">
         <div className="ai-toolbar-group">

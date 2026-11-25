@@ -37,7 +37,12 @@ async def lifespan(app: FastAPI):
     )
     exporters: list[TraceExporter] = [LoggingTraceExporter()]
     if settings.TRACE_LOG_PATH is not None:
-        exporters.append(JsonlTraceExporter(settings.TRACE_LOG_PATH))
+        exporters.append(
+            JsonlTraceExporter(
+                settings.TRACE_LOG_PATH,
+                include_tool_payloads=settings.TRACE_INCLUDE_TOOL_PAYLOADS,
+            )
+        )
     trace_exporter: TraceExporter = (
         exporters[0] if len(exporters) == 1 else CompositeTraceExporter(exporters)
     )
