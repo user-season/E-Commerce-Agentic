@@ -433,7 +433,7 @@ export default function AdminRecommendationPage() {
   return (
     <div className="rec-page">
       <PageHeading
-        eyebrow="ML OPS CONTROL CENTER"
+        eyebrow="RECOMMENDATION"
         title="Hệ thống Recommendation"
         description="Quản lý snapshot dữ liệu, huấn luyện mô hình Hybrid Item-to-Item, đánh giá baseline và triển khai production."
         action={

@@ -251,7 +251,7 @@ Model artifacts use `artifact_schema_version: 1`. Authenticated registry endpoin
 
 Both dataset endpoints require `X-API-Key`. `POST /api/v1/datasets` accepts the complete snapshot and returns `201 Created` with a generated `dataset_id`, `status: "ready"`, metadata and the stored rows. `GET /api/v1/datasets/{dataset_id}` returns the same persisted document; unknown IDs return `404 dataset_not_found`. In local mode, the service stores documents under `ARTIFACT_DIR/datasets/<dataset_id>.json` (default `artifacts/datasets/`) using an atomic file replacement. In the Compose deployment, snapshot and artifact objects are stored in MinIO while dataset/job/model/deployment metadata is stored in PostgreSQL. Back up both stores; local file mode is intended for development and single-instance use.
 
-The default MinIO bucket `mlops-artifacts`, PostgreSQL database `mlops_db`, and `mlops_*` metadata table names are retained as compatibility identifiers after the service rename; Compose can override bucket/database names through environment variables. The metadata database uses PostgreSQL in Compose and defaults to SQLite for local mode.
+The default MinIO bucket `recommendation-artifacts`, PostgreSQL database `recommendation_db`, and `recommendation_*` metadata table names are used in Compose; Compose can override bucket/database names through environment variables. The metadata database uses PostgreSQL in Compose and defaults to SQLite for local mode.
 
 #### Training job execution
 
@@ -266,7 +266,7 @@ The file-backed deployment registry is suitable for a single-process local insta
 | Mode | Dataset and model artifacts | Job/model/deployment metadata | Training execution |
 | --- | --- | --- | --- |
 | Local development | `ARTIFACT_DIR` files | `ARTIFACT_DIR` files | API process background task |
-| Compose deployment | MinIO bucket `mlops-artifacts` (configurable) | PostgreSQL database `mlops_db`, `mlops_*` tables (configurable database) | `recommendation-worker` |
+| Compose deployment | MinIO bucket `recommendation-artifacts` (configurable) | PostgreSQL database `recommendation_db`, `recommendation_*` tables (configurable database) | `recommendation-worker` |
 
 The storage names in the Compose row are compatibility identifiers; do not rename them without a separate data migration.
 

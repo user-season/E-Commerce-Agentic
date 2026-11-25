@@ -129,7 +129,7 @@ def test_customer_recommendation_empty_history_uses_popularity_fallback(client, 
     assert body["items"][0]["reasons"] == ["popular"]
 
 
-def test_customer_recommendation_mloops_outage_uses_popularity_fallback(client, db, monkeypatch):
+def test_customer_recommendation_service_outage_uses_popularity_fallback(client, db, monkeypatch):
     customer_id, customer = register(client, "recommendation-outage@example.com")
     purchased = make_catalog_order(db, status="DELIVERED")
     purchased["order"].user_id = UUID(customer_id)

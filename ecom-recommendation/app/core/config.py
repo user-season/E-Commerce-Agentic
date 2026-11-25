@@ -22,4 +22,3 @@ class Settings(BaseSettings):
     minio_secret_key: SecretStr | None = None
     minio_bucket: str = "recommendation-artifacts"
     minio_secure: bool = False
-    # mlflow_tracking_uri: str = Field(default="http://127.0.0.1:5000")
