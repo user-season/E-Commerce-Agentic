@@ -81,6 +81,75 @@ export interface ShopOrderPage {
   total_pages: number;
 }
 
+export type SellerOrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "PROCESSING"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export interface SellerDailyPointRead {
+  date: string;
+  revenue_delivered: number | string;
+  revenue_in_progress: number | string;
+  total_orders: number;
+  delivered_orders: number;
+  cancelled_orders: number;
+}
+
+export interface TopSellingProductRead {
+  product_id: string;
+  product_name: string;
+  units_sold: number;
+  revenue: number | string;
+}
+
+export interface LowRatedProductRead {
+  product_id: string;
+  product_name: string;
+  average_rating: number;
+  review_count: number;
+}
+
+export interface SellerAnalyticsRead {
+  shop_id: string;
+  shop_name: string;
+  status: string;
+  is_on_vacation: boolean;
+  period_days: number;
+  revenue_delivered: number | string;
+  revenue_in_progress: number | string;
+  previous_revenue_delivered: number | string;
+  revenue_growth_pct: number | null;
+  total_orders: number;
+  previous_total_orders: number;
+  orders_growth_pct: number | null;
+  average_order_value: number | string;
+  orders_by_status: Record<string, number>;
+  cancellation_rate: number;
+  products_by_status: Record<string, number>;
+  low_stock_variant_count: number;
+  average_rating: number;
+  review_count: number;
+  top_products: TopSellingProductRead[];
+  lowest_rated_products: LowRatedProductRead[];
+  daily_series: SellerDailyPointRead[];
+}
+
+export interface LowStockItemRead {
+  product_id: string;
+  product_name: string;
+  product_status: string;
+  variant_id: string;
+  sku: string;
+  attributes: Record<string, string>;
+  price: number | string;
+  quantity_on_hand: number;
+  quantity_reserved: number;
+  available_quantity: number;
+}
+
 export interface ShopOrderStatusRead {
   id: string;
   order_id: string;
@@ -109,9 +178,38 @@ export async function updateShop(shopId: string, payload: Partial<Pick<ShopRead,
   return apiPatch<ShopRead>(`/seller/shops/${shopId}`, payload);
 }
 
+/** Lấy số liệu phân tích tổng quan của gian hàng theo khoảng thời gian */
+export async function getShopAnalytics(
+  shopId: string,
+  days = 30,
+  lowStockThreshold = 5,
+): Promise<SellerAnalyticsRead> {
+  return apiGet<SellerAnalyticsRead>(`/seller/shops/${shopId}/analytics`, {
+    params: { days, low_stock_threshold: lowStockThreshold },
+  });
+}
+
+/** Lấy danh sách biến thể sắp hết hàng của gian hàng */
+export async function getShopLowStock(
+  shopId: string,
+  threshold = 5,
+  limit = 10,
+): Promise<LowStockItemRead[]> {
+  return apiGet<LowStockItemRead[]>(`/seller/inventory/shops/${shopId}/low-stock`, {
+    params: { threshold, limit },
+  });
+}
+
 /** Lấy danh sách đơn hàng của gian hàng */
-export async function getShopOrders(shopId: string, page = 1, pageSize = 20): Promise<ShopOrderPage> {
-  return apiGet<ShopOrderPage>(`/seller/shops/${shopId}/orders`, { params: { page, page_size: pageSize } });
+export async function getShopOrders(
+  shopId: string,
+  page = 1,
+  pageSize = 20,
+  status?: SellerOrderStatus,
+): Promise<ShopOrderPage> {
+  return apiGet<ShopOrderPage>(`/seller/shops/${shopId}/orders`, {
+    params: { page, page_size: pageSize, ...(status ? { status } : {}) },
+  });
 }
 
 /** Chuyển tiếp trạng thái đơn hàng gian hàng (Fulfillment transition) */

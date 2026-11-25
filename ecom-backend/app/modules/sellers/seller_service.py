@@ -15,6 +15,7 @@ from app.modules.sellers.seller_models import SellerApplication, Shop, ShopMembe
 from app.modules.sellers.seller_schemas import (
     SellerApplicationCreate,
     SellerAnalyticsRead,
+    SellerDailyPointRead,
     TopSellingProductRead,
     LowRatedProductRead,
     ConversationRead,
@@ -267,6 +268,12 @@ def list_accessible_shops(db: Session, user: User) -> list[Shop]:
     )
 
 
+def _utc_date_key(dt: datetime) -> str:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc).date().isoformat()
+    return dt.astimezone(timezone.utc).date().isoformat()
+
+
 def get_shop_analytics(
     db: Session,
     shop: Shop,
@@ -274,20 +281,19 @@ def get_shop_analytics(
     days: int = 30,
     low_stock_threshold: int = 5,
 ) -> SellerAnalyticsRead:
-    since = datetime.now(timezone.utc) - timedelta(days=days)
-    if db.bind is not None and db.bind.dialect.name == "sqlite":
-        since_param = since.replace(tzinfo=None)
-    else:
-        since_param = since
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(days=days)
+    prev_since = now - timedelta(days=days * 2)
+    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
+    since_param = since.replace(tzinfo=None) if is_sqlite else since
+    prev_since_param = prev_since.replace(tzinfo=None) if is_sqlite else prev_since
 
-    order_rows = db.execute(
+    current_orders = db.execute(
         select(
+            ShopOrder.created_at,
             ShopOrder.status,
-            func.count(ShopOrder.id),
-            func.coalesce(func.sum(ShopOrder.subtotal_amount), 0),
-        )
-        .where(ShopOrder.shop_id == shop.id, ShopOrder.created_at >= since_param)
-        .group_by(ShopOrder.status)
+            ShopOrder.subtotal_amount,
+        ).where(ShopOrder.shop_id == shop.id, ShopOrder.created_at >= since_param)
     ).all()
 
     orders_by_status: dict[str, int] = {
@@ -303,15 +309,104 @@ def get_shop_analytics(
     in_progress_statuses = {"PENDING", "CONFIRMED", "PROCESSING", "SHIPPED"}
     total_orders = 0
 
-    for status_name, count_val, amount_val in order_rows:
-        count_int = int(count_val or 0)
+    day_keys = [
+        (now.date() - timedelta(days=offset)).isoformat()
+        for offset in range(days - 1, -1, -1)
+    ]
+    daily_buckets: dict[str, dict[str, Decimal | int]] = {
+        key: {
+            "revenue_delivered": Decimal("0.00"),
+            "revenue_in_progress": Decimal("0.00"),
+            "total_orders": 0,
+            "delivered_orders": 0,
+            "cancelled_orders": 0,
+        }
+        for key in day_keys
+    }
+
+    for created_at, status_name, amount_val in current_orders:
         amount_dec = Decimal(str(amount_val or 0))
-        orders_by_status[status_name] = count_int
-        total_orders += count_int
+        orders_by_status[status_name] = orders_by_status.get(status_name, 0) + 1
+        total_orders += 1
         if status_name == "DELIVERED":
             revenue_delivered += amount_dec
         elif status_name in in_progress_statuses:
             revenue_in_progress += amount_dec
+
+        if created_at is not None and day_keys:
+            raw_key = _utc_date_key(created_at)
+            if raw_key < day_keys[0]:
+                target_key = day_keys[0]
+            elif raw_key > day_keys[-1]:
+                target_key = day_keys[-1]
+            else:
+                target_key = raw_key
+            bucket = daily_buckets[target_key]
+            bucket["total_orders"] = int(bucket["total_orders"]) + 1
+            if status_name == "DELIVERED":
+                bucket["revenue_delivered"] = Decimal(str(bucket["revenue_delivered"])) + amount_dec
+                bucket["delivered_orders"] = int(bucket["delivered_orders"]) + 1
+            elif status_name in in_progress_statuses:
+                bucket["revenue_in_progress"] = Decimal(str(bucket["revenue_in_progress"])) + amount_dec
+            elif status_name == "CANCELLED":
+                bucket["cancelled_orders"] = int(bucket["cancelled_orders"]) + 1
+
+    prev_order_rows = db.execute(
+        select(
+            ShopOrder.status,
+            func.count(ShopOrder.id),
+            func.coalesce(func.sum(ShopOrder.subtotal_amount), 0),
+        )
+        .where(
+            ShopOrder.shop_id == shop.id,
+            ShopOrder.created_at >= prev_since_param,
+            ShopOrder.created_at < since_param,
+        )
+        .group_by(ShopOrder.status)
+    ).all()
+
+    previous_revenue_delivered = Decimal("0.00")
+    previous_total_orders = 0
+    for status_name, count_val, amount_val in prev_order_rows:
+        previous_total_orders += int(count_val or 0)
+        if status_name == "DELIVERED":
+            previous_revenue_delivered += Decimal(str(amount_val or 0))
+
+    revenue_growth_pct = (
+        round(
+            float(
+                (revenue_delivered - previous_revenue_delivered)
+                / previous_revenue_delivered
+                * Decimal("100")
+            ),
+            1,
+        )
+        if previous_revenue_delivered > 0
+        else None
+    )
+    orders_growth_pct = (
+        round(((total_orders - previous_total_orders) / previous_total_orders) * 100.0, 1)
+        if previous_total_orders > 0
+        else None
+    )
+    delivered_count = orders_by_status["DELIVERED"]
+    average_order_value = (
+        (revenue_delivered / Decimal(delivered_count)).quantize(Decimal("0.01"))
+        if delivered_count > 0
+        else Decimal("0.00")
+    )
+
+    daily_series = [
+        SellerDailyPointRead(
+            date=key,
+            revenue_delivered=Decimal(str(bucket["revenue_delivered"])),
+            revenue_in_progress=Decimal(str(bucket["revenue_in_progress"])),
+            total_orders=int(bucket["total_orders"]),
+            delivered_orders=int(bucket["delivered_orders"]),
+            cancelled_orders=int(bucket["cancelled_orders"]),
+        )
+        for key, bucket in daily_buckets.items()
+    ]
 
     cancellation_rate = (
         round(orders_by_status["CANCELLED"] / total_orders, 4) if total_orders > 0 else 0.0
@@ -418,7 +513,12 @@ def get_shop_analytics(
         period_days=days,
         revenue_delivered=revenue_delivered,
         revenue_in_progress=revenue_in_progress,
+        previous_revenue_delivered=previous_revenue_delivered,
+        revenue_growth_pct=revenue_growth_pct,
         total_orders=total_orders,
+        previous_total_orders=previous_total_orders,
+        orders_growth_pct=orders_growth_pct,
+        average_order_value=average_order_value,
         orders_by_status=orders_by_status,
         cancellation_rate=cancellation_rate,
         products_by_status=products_by_status,
@@ -427,4 +527,5 @@ def get_shop_analytics(
         review_count=int(review_count_raw or 0),
         top_products=top_products,
         lowest_rated_products=lowest_rated_products,
+        daily_series=daily_series,
     )

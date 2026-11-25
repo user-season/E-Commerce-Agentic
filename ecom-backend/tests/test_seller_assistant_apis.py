@@ -1,5 +1,6 @@
 """Tests for Seller Assistant backend APIs: ShopMember access, filters, low-stock, and analytics."""
 
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
 
@@ -267,3 +268,63 @@ def test_seller_low_stock_and_analytics_endpoints_and_authorization(client, db):
         f"/api/v1/seller/shops/{uuid4()}/analytics",
         headers=_headers(env["owner"].id),
     ).status_code == 404
+
+
+def test_seller_analytics_daily_series_and_previous_period_growth(client, db):
+    env = _seed_seller_environment(db)
+    shop_id = env["shop"].id
+    buyer = db.query(User).filter(User.email == "buyer@example.com").one()
+
+    # Without orders in previous 7-day window, growth percentages are None and daily_series has 7 zero-filled buckets.
+    initial_res = client.get(
+        f"/api/v1/seller/shops/{shop_id}/analytics",
+        params={"days": 7, "low_stock_threshold": 5},
+        headers=_headers(env["owner"].id),
+    )
+    assert initial_res.status_code == 200
+    initial = initial_res.json()
+    assert len(initial["daily_series"]) == 7
+    assert Decimal(str(initial["previous_revenue_delivered"])) == Decimal("0.00")
+    assert initial["previous_total_orders"] == 0
+    assert initial["revenue_growth_pct"] is None
+    assert initial["orders_growth_pct"] is None
+    assert Decimal(str(initial["average_order_value"])) == Decimal("1000000.00")
+    assert sum(point["total_orders"] for point in initial["daily_series"]) == initial["total_orders"]
+    assert sum(Decimal(str(point["revenue_delivered"])) for point in initial["daily_series"]) == Decimal("1000000.00")
+
+    # Seed two orders in the previous 7-day window [now - 14d, now - 7d): 1 DELIVERED (500k) + 1 CANCELLED.
+    prev_ts = (datetime.now(timezone.utc) - timedelta(days=10)).replace(tzinfo=None)
+    o_prev_del = Order(
+        order_number="ORD-PREV-DEL-01", user_id=buyer.id, status="COMPLETED",
+        total_amount=Decimal("500000.00"), shipping_address_snapshot={"province": "TP.HCM"},
+    )
+    o_prev_can = Order(
+        order_number="ORD-PREV-CAN-02", user_id=buyer.id, status="CANCELLED",
+        total_amount=Decimal("200000.00"), shipping_address_snapshot={"province": "TP.HCM"},
+    )
+    db.add_all([o_prev_del, o_prev_can])
+    db.flush()
+
+    so_prev_del = ShopOrder(
+        order_id=o_prev_del.id, shop_id=shop_id, status="DELIVERED",
+        subtotal_amount=Decimal("500000.00"), created_at=prev_ts,
+    )
+    so_prev_can = ShopOrder(
+        order_id=o_prev_can.id, shop_id=shop_id, status="CANCELLED",
+        subtotal_amount=Decimal("200000.00"), created_at=prev_ts,
+    )
+    db.add_all([so_prev_del, so_prev_can])
+    db.commit()
+
+    compared_res = client.get(
+        f"/api/v1/seller/shops/{shop_id}/analytics",
+        params={"days": 7, "low_stock_threshold": 5},
+        headers=_headers(env["owner"].id),
+    )
+    assert compared_res.status_code == 200
+    compared = compared_res.json()
+    assert Decimal(str(compared["previous_revenue_delivered"])) == Decimal("500000.00")
+    assert compared["previous_total_orders"] == 2
+    assert compared["revenue_growth_pct"] == 100.0
+    assert compared["orders_growth_pct"] == 50.0
+    assert len(compared["daily_series"]) == 7

@@ -35,7 +35,18 @@ export type {
   RecommendationModelSummary,
   ActiveDeploymentRead,
 } from "./services/adminService";
-export type { SellerApplicationRead, ShopRead } from "./services/sellerService";
+export type {
+  SellerApplicationRead,
+  ShopRead,
+  SellerOrderStatus,
+  SellerDailyPointRead,
+  TopSellingProductRead,
+  LowRatedProductRead,
+  SellerAnalyticsRead,
+  LowStockItemRead,
+  ShopOrderRead,
+  ShopOrderPage,
+} from "./services/sellerService";
 export type { AddressRead } from "./services/usersService";
 
 export * as authService from "./services/authService";

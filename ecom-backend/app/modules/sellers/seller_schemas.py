@@ -97,6 +97,15 @@ class LowRatedProductRead(BaseModel):
     review_count: int
 
 
+class SellerDailyPointRead(BaseModel):
+    date: str
+    revenue_delivered: Decimal = Decimal("0.00")
+    revenue_in_progress: Decimal = Decimal("0.00")
+    total_orders: int = 0
+    delivered_orders: int = 0
+    cancelled_orders: int = 0
+
+
 class SellerAnalyticsRead(BaseModel):
     shop_id: UUID
     shop_name: str
@@ -105,7 +114,12 @@ class SellerAnalyticsRead(BaseModel):
     period_days: int
     revenue_delivered: Decimal
     revenue_in_progress: Decimal
+    previous_revenue_delivered: Decimal = Decimal("0.00")
+    revenue_growth_pct: float | None = None
     total_orders: int
+    previous_total_orders: int = 0
+    orders_growth_pct: float | None = None
+    average_order_value: Decimal = Decimal("0.00")
     orders_by_status: dict[str, int]
     cancellation_rate: float
     products_by_status: dict[str, int]
@@ -114,3 +128,4 @@ class SellerAnalyticsRead(BaseModel):
     review_count: int
     top_products: list[TopSellingProductRead] = Field(default_factory=list)
     lowest_rated_products: list[LowRatedProductRead] = Field(default_factory=list)
+    daily_series: list[SellerDailyPointRead] = Field(default_factory=list)
