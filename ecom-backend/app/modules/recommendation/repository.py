@@ -12,8 +12,22 @@ def get_extraction_job(db: Session, job_id: UUID) -> DatasetExtractionJob | None
     return db.get(DatasetExtractionJob, job_id)
 
 
+def delete_extraction_job(db: Session, job: DatasetExtractionJob) -> None:
+    db.delete(job)
+    db.commit()
+
+
 def get_training_job(db: Session, job_id: UUID) -> TrainingJob | None:
     return db.get(TrainingJob, job_id)
+
+
+def active_training_jobs_for_dataset(db: Session, dataset_id: str):
+    return db.scalars(
+        select(TrainingJob).where(
+            TrainingJob.dataset_id == dataset_id,
+            TrainingJob.status.in_(("queued", "running")),
+        )
+    ).all()
 
 
 def extraction_jobs_for_user(db: Session, user_id: UUID, *, limit: int = 50):

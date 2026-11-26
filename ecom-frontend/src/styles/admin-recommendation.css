@@ -447,6 +447,25 @@
   font-size: 11.5px;
 }
 
+.rec-btn.danger {
+  background: #fff5f5;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.rec-btn.danger:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #991b1b;
+}
+
+.rec-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* Code / ID chip with copy */
 .rec-id-chip {
   display: inline-flex;

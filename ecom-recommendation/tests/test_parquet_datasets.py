@@ -117,6 +117,12 @@ def test_parquet_batches_publish_manifest_and_remain_trainable(tmp_path, monkeyp
     assert len(fetched.json()["purchase_rows"]) == 2
     assert len(fetched.json()["catalog_rows"]) == 2
 
+    deleted = client.delete(f"/api/v1/datasets/{dataset_id}", headers=AUTH)
+    assert deleted.status_code == 204
+    assert not (tmp_path / "datasets" / f"{dataset_id}.json").exists()
+    assert not (tmp_path / "datasets" / dataset_id).exists()
+    assert client.get(f"/api/v1/datasets/{dataset_id}", headers=AUTH).status_code == 404
+
 
 def test_parquet_dataset_cannot_finalize_when_batch_is_missing(tmp_path, monkeypatch):
     monkeypatch.setenv("ARTIFACT_DIR", str(tmp_path))

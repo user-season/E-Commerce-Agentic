@@ -18,6 +18,12 @@ class MemoryObjectStore:
     def get_json(self, object_key):
         return self.objects.get(object_key)
 
+    def put_bytes(self, object_key, payload, content_type):
+        self.objects[object_key] = payload
+
+    def get_bytes(self, object_key):
+        return self.objects.get(object_key)
+
     def delete(self, object_key):
         self.objects.pop(object_key, None)
 
@@ -43,6 +49,32 @@ def test_dataset_metadata_store_keeps_snapshot_in_object_storage():
     object_key = f"datasets/{dataset_id}/snapshot.json"
     assert objects.objects[object_key] == document
     assert store.get(dataset_id) == document
+
+
+def test_dataset_metadata_store_delete_removes_manifest_batches_and_record():
+    database = MetadataDatabase("sqlite+pysqlite:///:memory:")
+    objects = MemoryObjectStore()
+    store = DatasetMetadataStore(database, objects)
+    dataset_id = uuid4()
+    batch_key = f"datasets/{dataset_id}/batches/purchases/0.parquet"
+    objects.put_bytes(batch_key, b"parquet-bytes", "application/vnd.apache.parquet")
+    store.save(
+        dataset_id,
+        {
+            "dataset_id": str(dataset_id),
+            "status": "ready",
+            "metadata": {"purchase_row_count": 1, "created_at": "2026-11-21T00:00:00Z"},
+            "manifest": {
+                "format": "parquet_batches",
+                "batches": [{"kind": "purchases", "batch_index": 0, "object_key": batch_key}],
+            },
+        },
+    )
+
+    assert store.delete(dataset_id) is True
+    assert store.get(dataset_id) is None
+    assert objects.objects == {}
+    assert store.delete(dataset_id) is False
 
 
 def test_training_metadata_store_lists_model_metadata_without_loading_artifact_objects():
@@ -125,3 +157,9 @@ def test_training_metadata_store_tracks_jobs_models_and_active_deployment():
         "activated_at": "2026-11-21T00:00:00Z",
     })
     assert store.get_active_deployment()["model_version"] == model_version
+
+    assert store.delete_artifact(model_version) is True
+    assert store.get_artifact(model_version) is None
+    assert store.list_artifacts() == []
+    assert artifact_path not in objects.objects
+    assert store.delete_artifact(model_version) is False

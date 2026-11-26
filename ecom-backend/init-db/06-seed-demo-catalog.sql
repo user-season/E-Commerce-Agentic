@@ -323,22 +323,21 @@ SELECT
     ('00000006-0000-0000-0010-' || lpad(product_num::text, 12, '0'))::uuid,
     product_id,
     ('00000006-0000-0000-0009-' || lpad((product_num * 2 - 1)::text, 12, '0'))::uuid,
-    'https://placehold.co/800x800/F3F4F6/111827?text=' ||
-        CASE group_num
-            WHEN 1 THEN 'PHONE+ACCESSORY'
-            WHEN 2 THEN 'COMPUTER'
-            WHEN 3 THEN 'AUDIO'
-            WHEN 4 THEN 'MENS+FASHION'
-            WHEN 5 THEN 'WOMENS+FASHION'
-            WHEN 6 THEN 'HOME+APPLIANCE'
-            WHEN 7 THEN 'HOME+LIVING'
-            WHEN 8 THEN 'SPORTS'
-            WHEN 9 THEN 'BEAUTY'
-            ELSE 'BOOKS+STATIONERY'
-        END || '+' || lpad(product_num::text, 4, '0'),
+    CASE group_num
+        WHEN 1 THEN 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=80'
+        WHEN 2 THEN 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=800&q=80'
+        WHEN 3 THEN 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80'
+        WHEN 4 THEN 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80'
+        WHEN 5 THEN 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=800&q=80'
+        WHEN 6 THEN 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=800&q=80'
+        WHEN 7 THEN 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=800&q=80'
+        WHEN 8 THEN 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80'
+        WHEN 9 THEN 'https://images.unsplash.com/photo-1612817288484-6f916006741a?auto=format&fit=crop&w=800&q=80'
+        ELSE 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?auto=format&fit=crop&w=800&q=80'
+    END,
     0
 FROM _demo_catalog_seed
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET url = EXCLUDED.url;
 
 INSERT INTO inventories (
     id, variant_id, quantity_on_hand, quantity_reserved, created_at, updated_at

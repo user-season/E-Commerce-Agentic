@@ -62,6 +62,24 @@ def test_model_registry_lists_and_reads_valid_artifact(tmp_path, monkeypatch):
     assert fetched.json() == listed.json()[0]
 
 
+def test_delete_model_removes_inactive_artifact_and_blocks_active_model(tmp_path, monkeypatch):
+    seed_artifact(tmp_path, monkeypatch, model_version="rec-old")
+    seed_artifact(tmp_path, monkeypatch, model_version="rec-live")
+    assert client.put("/api/v1/deployments/active", headers=AUTH, json={"model_version": "rec-old"}).status_code == 200
+    assert client.put("/api/v1/deployments/active", headers=AUTH, json={"model_version": "rec-live"}).status_code == 200
+
+    blocked = client.delete("/api/v1/models/rec-live", headers=AUTH)
+    assert blocked.status_code == 409
+    assert blocked.json()["detail"]["code"] == "model_currently_active"
+
+    deleted = client.delete("/api/v1/models/rec-old", headers=AUTH)
+    assert deleted.status_code == 204
+    assert not (tmp_path / "models" / "rec-old.json").exists()
+    assert [m["model_version"] for m in client.get("/api/v1/models", headers=AUTH).json()] == ["rec-live"]
+    assert client.get("/api/v1/deployments/active", headers=AUTH).json()["previous_model_version"] is None
+    assert client.delete("/api/v1/models/rec-old", headers=AUTH).status_code == 404
+
+
 def test_model_lookup_rejects_unsafe_version_as_not_found(tmp_path, monkeypatch):
     monkeypatch.setenv("ARTIFACT_DIR", str(tmp_path))
 

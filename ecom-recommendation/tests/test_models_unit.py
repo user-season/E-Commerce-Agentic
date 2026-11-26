@@ -6,6 +6,7 @@ import pytest
 
 from app.application.models import Models
 from app.domain.errors import (
+    ActiveModelDeletionForbidden,
     ActiveModelUnavailable,
     ModelArtifactInvalid,
     ModelNotFound,
@@ -35,6 +36,9 @@ class MemoryModelsRepository:
 
     def get_artifact(self, version):
         return self.artifacts.get(version)
+
+    def delete_artifact(self, version):
+        return self.artifacts.pop(version, None) is not None
 
     def get_active_deployment(self):
         return self.deployment
@@ -100,3 +104,25 @@ def test_activation_storage_failure_is_translated(monkeypatch):
     monkeypatch.setattr(repository, "save_active_deployment", fail_save)
     with pytest.raises(StorageUnavailable):
         models.activate("rec-unit")
+
+
+def test_delete_model_forbids_active_and_clears_previous_rollback_pointer():
+    repository = MemoryModelsRepository({
+        "rec-v1": valid_artifact("rec-v1"),
+        "rec-v2": valid_artifact("rec-v2"),
+    })
+    models = Models(repository)
+    models.activate("rec-v1")
+    models.activate("rec-v2")
+
+    with pytest.raises(ActiveModelDeletionForbidden):
+        models.delete("rec-v2")
+
+    models.delete("rec-v1")
+
+    assert "rec-v1" not in repository.artifacts
+    assert models.active()["model_version"] == "rec-v2"
+    assert models.active()["previous_model_version"] is None
+
+    with pytest.raises(ModelNotFound):
+        models.delete("rec-v1")

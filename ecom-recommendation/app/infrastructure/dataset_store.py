@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -78,6 +79,19 @@ class DatasetStore:
 
     def delete_staged(self, dataset_id: UUID) -> None:
         (self._root / f"{dataset_id}.staging.json").unlink(missing_ok=True)
+
+    def delete(self, dataset_id: UUID) -> bool:
+        snapshot_path = self._root / f"{dataset_id}.json"
+        staging_path = self._root / f"{dataset_id}.staging.json"
+        batches_dir = self._root / str(dataset_id)
+        existed = snapshot_path.exists() or staging_path.exists() or batches_dir.exists()
+        if not existed:
+            return False
+        snapshot_path.unlink(missing_ok=True)
+        staging_path.unlink(missing_ok=True)
+        if batches_dir.exists():
+            shutil.rmtree(batches_dir, ignore_errors=True)
+        return True
 
     def _write_json(self, target: Path, document: dict[str, Any]) -> None:
         self._root.mkdir(parents=True, exist_ok=True)

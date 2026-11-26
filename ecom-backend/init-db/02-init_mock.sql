@@ -154,9 +154,22 @@ WITH product_seed AS (
 ), inserted_images AS (
  INSERT INTO product_images (id,product_id,variant_id,url,sort_order)
  SELECT p.image_id,p.product_id,p.variant_id,
-        'https://placehold.co/600x600?text=NAOH+' || p.n,0
- FROM product_seed p JOIN inserted_variants v ON v.id=p.variant_id
- ON CONFLICT (id) DO NOTHING
+        CASE ((p.n - 1) % 5) + 1
+	          WHEN 1 THEN 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=80'
+	          WHEN 2 THEN 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=800&q=80'
+	          WHEN 3 THEN 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=800&q=80'
+	          WHEN 4 THEN 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80'
+	          ELSE 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=800&q=80'
+	        END,0
+ FROM product_seed p
+ JOIN (
+     SELECT id FROM inserted_variants
+     UNION
+     SELECT v.id
+     FROM product_variants v
+     JOIN product_seed existing_seed ON existing_seed.variant_id = v.id
+ ) v ON v.id = p.variant_id
+ ON CONFLICT (id) DO UPDATE SET url=EXCLUDED.url
  RETURNING id
 )
 INSERT INTO inventories (id,variant_id,quantity_on_hand,quantity_reserved)

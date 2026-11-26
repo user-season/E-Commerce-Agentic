@@ -120,3 +120,19 @@ def get_dataset(
         raise HTTPException(status_code=409, detail={"code": "dataset_not_ready"}) from exc
     except StorageUnavailable as exc:
         raise HTTPException(status_code=503, detail={"code": "dataset_storage_unavailable"}) from exc
+
+
+@router.delete("/datasets/{dataset_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_dataset(
+    dataset_id: UUID, datasets: Annotated[Datasets, Depends(get_datasets)],
+) -> None:
+    """Delete a persisted dataset snapshot and its stored batches."""
+    try:
+        datasets.delete(dataset_id)
+    except DatasetNotFound as exc:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "dataset_not_found", "dataset_id": str(exc.dataset_id)},
+        ) from exc
+    except StorageUnavailable as exc:
+        raise HTTPException(status_code=503, detail={"code": "dataset_storage_unavailable"}) from exc

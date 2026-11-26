@@ -79,6 +79,43 @@ def test_admin_model_operations_require_admin_and_map_remote_not_found(client, d
     assert client.get("/api/v1/admin/recommendation/models/rec-missing", headers=admin_headers).status_code == 404
 
 
+def test_admin_delete_model_proxies_success_conflict_and_not_found(client, db, monkeypatch):
+    _, user_headers = register(client, "delete-model-nonadmin@example.com")
+    admin_id, admin_headers = register(client, "delete-model-admin@example.com")
+    grant_admin(db, admin_id)
+
+    assert client.delete("/api/v1/admin/recommendation/models/rec-v1", headers=user_headers).status_code == 403
+
+    observed = []
+
+    def handler(request):
+        observed.append((request.method, request.url.path))
+        if request.url.path.endswith("/rec-v1"):
+            return httpx.Response(204)
+        if request.url.path.endswith("/rec-live"):
+            return httpx.Response(409, json={"detail": {"code": "model_currently_active"}})
+        return httpx.Response(404, json={"detail": {"code": "model_not_found"}})
+
+    install_recommendation_transport(monkeypatch, handler)
+
+    ok = client.delete("/api/v1/admin/recommendation/models/rec-v1", headers=admin_headers)
+    conflict = client.delete("/api/v1/admin/recommendation/models/rec-live", headers=admin_headers)
+    missing = client.delete("/api/v1/admin/recommendation/models/rec-missing", headers=admin_headers)
+    invalid = client.delete("/api/v1/admin/recommendation/models/bad-version", headers=admin_headers)
+
+    assert ok.status_code == 204
+    assert conflict.status_code == 409
+    assert conflict.json()["detail"]["code"] == "model_currently_active"
+    assert missing.status_code == 404
+    assert missing.json()["detail"]["code"] == "model_not_found"
+    assert invalid.status_code == 404
+    assert observed == [
+        ("DELETE", "/api/v1/models/rec-v1"),
+        ("DELETE", "/api/v1/models/rec-live"),
+        ("DELETE", "/api/v1/models/rec-missing"),
+    ]
+
+
 def test_customer_recommendation_uses_delivered_history_hydrates_and_filters(client, db, monkeypatch):
     _, customer = register(client, "recommendation-customer@example.com")
     customer_id = UUID(client.get("/api/v1/auth/me", headers=customer).json()["id"])

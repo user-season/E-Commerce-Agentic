@@ -73,6 +73,9 @@ class RecommendationClient:
     def get_model(self, model_version: str) -> dict[str, Any]:
         return self._request("GET", f"/models/{self._model_version(model_version)}")
 
+    def delete_model(self, model_version: str) -> None:
+        self._send("DELETE", f"/models/{self._model_version(model_version)}")
+
     def activate_model(self, model_version: str) -> dict[str, Any]:
         return self._request(
             "PUT", "/deployments/active", json={"model_version": self._model_version(model_version)},
@@ -118,6 +121,10 @@ class RecommendationClient:
             raise RecommendationServiceError("Recommendation returned an invalid dataset response")
         return result
 
+    def delete_dataset(self, dataset_id: str) -> None:
+        self._validate_dataset_id(dataset_id)
+        self._send("DELETE", f"/datasets/{dataset_id}")
+
     def create_training_job(self, dataset_id: str) -> dict[str, Any]:
         try:
             UUID(dataset_id)
@@ -161,6 +168,8 @@ class RecommendationClient:
             ) as client:
                 response = client.request(method, f"/api/v1{path}", **kwargs)
                 response.raise_for_status()
+                if response.status_code == 204 or not response.content:
+                    return None
                 return response.json()
         except httpx.TimeoutException as exc:
             raise RecommendationServiceError("Recommendation unavailable: request timed out") from exc

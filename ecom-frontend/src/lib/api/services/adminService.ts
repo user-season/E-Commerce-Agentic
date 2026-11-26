@@ -2,7 +2,7 @@
  * Admin service – Quản trị viên điều hành hệ thống:
  * Dashboard, người dùng, gian hàng, duyệt người bán, kiểm duyệt sản phẩm, nhật ký.
  */
-import { apiDownloadBlob, apiGet, apiPatch, apiPost, apiPut } from "../client";
+import { apiDelete, apiDownloadBlob, apiGet, apiPatch, apiPost, apiPut } from "../client";
 import { ApiError } from "../errors";
 
 export interface AdminDashboard {
@@ -279,6 +279,10 @@ export function getDatasetExtraction(jobId: string): Promise<DatasetExtractionRe
   return apiGet<DatasetExtractionRead>(`${datasetExtractionsPath}/${jobId}`);
 }
 
+export function deleteDatasetExtraction(jobId: string): Promise<void> {
+  return apiDelete(`${datasetExtractionsPath}/${jobId}`);
+}
+
 const trainingJobsPath = "/admin/recommendation/training-jobs";
 
 export function createTrainingJob(payload: TrainingJobCreate): Promise<TrainingJobRead> {
@@ -301,6 +305,10 @@ export function getRecommendationModel(modelVersion: string): Promise<Recommenda
   return apiGet<RecommendationModelSummary>(
     `/admin/recommendation/models/${encodeURIComponent(modelVersion)}`,
   );
+}
+
+export function deleteRecommendationModel(modelVersion: string): Promise<void> {
+  return apiDelete(`/admin/recommendation/models/${encodeURIComponent(modelVersion)}`);
 }
 
 export async function getActiveRecommendationDeployment(): Promise<ActiveDeploymentRead | null> {

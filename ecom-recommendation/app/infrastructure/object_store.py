@@ -115,4 +115,11 @@ class MinioObjectStore:
             response.release_conn()
 
     def delete(self, object_key: str) -> None:
-        self._client.remove_object(self._bucket, object_key)
+        try:
+            self._client.remove_object(self._bucket, object_key)
+        except Exception as exc:
+            from minio.error import S3Error
+
+            if isinstance(exc, S3Error) and exc.code in {"NoSuchKey", "NoSuchObject"}:
+                return
+            raise

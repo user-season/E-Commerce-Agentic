@@ -14,6 +14,7 @@ import {
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import {
   ApiError,
@@ -91,8 +92,26 @@ function formatPercent(value: number | null | undefined): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
+const ERROR_CODE_MESSAGES: Record<string, string> = {
+  dataset_extraction_job_not_found: "Không tìm thấy bản ghi trích xuất dataset.",
+  dataset_extraction_job_active: "Không thể xóa lượt trích xuất dataset đang chạy hoặc đang chờ.",
+  dataset_in_use_by_training_job: "Không thể xóa dataset vì đang có lượt huấn luyện sử dụng dataset này.",
+  model_not_found: "Không tìm thấy phiên bản mô hình này.",
+  model_currently_active: "Không thể xóa mô hình đang phục vụ trên production. Hãy kích hoạt phiên bản khác trước.",
+  model_artifact_invalid: "Artifact mô hình không hợp lệ.",
+  recommendation_unavailable: "Dịch vụ Recommendation hiện không khả dụng. Vui lòng thử lại sau.",
+};
+
 function errorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : "Không thể kết nối API quản trị Recommendation.";
+  if (error instanceof ApiError) {
+    const detail = (error.body as { detail?: unknown } | undefined)?.detail;
+    if (detail && typeof detail === "object" && "code" in detail) {
+      const code = String((detail as { code: unknown }).code);
+      if (code in ERROR_CODE_MESSAGES) return ERROR_CODE_MESSAGES[code];
+    }
+    return error.message;
+  }
+  return "Không thể kết nối API quản trị Recommendation.";
 }
 
 function statusMeta(status: string): { label: string; tone: "good" | "running" | "warn" | "danger" | "neutral" } {
@@ -251,8 +270,10 @@ export default function AdminRecommendationPage() {
   const [activeDeployment, setActiveDeployment] = useState<ActiveDeploymentRead | null>(null);
   const [modelError, setModelError] = useState<string | null>(null);
   const [activatingVersion, setActivatingVersion] = useState<string | null>(null);
+  const [deletingModelVersion, setDeletingModelVersion] = useState<string | null>(null);
   const [lookbackDays, setLookbackDays] = useState(180);
   const [extracting, setExtracting] = useState(false);
+  const [deletingExtractionId, setDeletingExtractionId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [datasetId, setDatasetId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -367,6 +388,27 @@ export default function AdminRecommendationPage() {
     }
   }
 
+  async function deleteExtraction(job: DatasetExtractionRead) {
+    const confirmed = window.confirm(
+      `Bạn có chắc muốn xóa dataset ${shortId(job.dataset_id, 8, 6)} khỏi lịch sử trích xuất? Thao tác này cũng sẽ xóa snapshot dữ liệu lưu trữ tương ứng.`,
+    );
+    if (!confirmed) return;
+
+    setError(null);
+    setNotice(null);
+    setDeletingExtractionId(job.job_id);
+    try {
+      await adminService.deleteDatasetExtraction(job.job_id);
+      setExtractions((current) => current.filter((item) => item.job_id !== job.job_id));
+      setDatasetId((current) => (current.trim() === job.dataset_id ? "" : current));
+      setNotice(`Đã xóa lịch sử trích xuất dataset ${shortId(job.dataset_id, 8, 6)}.`);
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setDeletingExtractionId(null);
+    }
+  }
+
   async function submitTraining(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
@@ -422,10 +464,33 @@ export default function AdminRecommendationPage() {
     }
   }
 
+  async function deleteModel(modelVersion: string) {
+    const confirmed = window.confirm(
+      `Bạn có chắc muốn xóa mô hình ${modelVersion}? Artifact đã huấn luyện sẽ bị xóa vĩnh viễn và không thể khôi phục.`,
+    );
+    if (!confirmed) return;
+
+    setError(null);
+    setNotice(null);
+    setDeletingModelVersion(modelVersion);
+    try {
+      await adminService.deleteRecommendationModel(modelVersion);
+      setModels((current) => current.filter((item) => item.model_version !== modelVersion));
+      setNotice(`Đã xóa mô hình ${modelVersion}.`);
+      void refreshModels();
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setDeletingModelVersion(null);
+    }
+  }
+
   const selectedModelVersion =
     selectedJob?.status === "succeeded" && typeof selectedJob.result?.model_version === "string"
       ? selectedJob.result.model_version
       : null;
+  const selectedModelExists =
+    selectedModelVersion !== null && models.some((model) => model.model_version === selectedModelVersion);
 
   const activeJobsCount = jobs.filter((job) => ACTIVE_STATUSES.has(job.status)).length;
   const succeededJobsCount = jobs.filter((job) => job.status === "succeeded").length;
@@ -704,16 +769,32 @@ export default function AdminRecommendationPage() {
                             )}
                           </td>
                           <td style={{ textAlign: "right" }}>
-                            {!isActive && (
+                            <div className="rec-row-actions">
+                              {!isActive && (
+                                <button
+                                  type="button"
+                                  className="rec-btn primary sm"
+                                  disabled={activatingVersion !== null || deletingModelVersion !== null}
+                                  onClick={() => void activateModel(model.model_version)}
+                                >
+                                  {activatingVersion === model.model_version ? "Đang kích hoạt…" : "Kích hoạt"}
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                className="rec-btn primary sm"
-                                disabled={activatingVersion !== null}
-                                onClick={() => void activateModel(model.model_version)}
+                                className="rec-btn danger sm"
+                                disabled={isActive || activatingVersion !== null || deletingModelVersion !== null}
+                                title={
+                                  isActive
+                                    ? "Không thể xóa mô hình đang phục vụ"
+                                    : "Xóa mô hình đã huấn luyện"
+                                }
+                                onClick={() => void deleteModel(model.model_version)}
                               >
-                                {activatingVersion === model.model_version ? "Đang kích hoạt…" : "Kích hoạt"}
+                                <Trash2 size={13} />
+                                {deletingModelVersion === model.model_version ? "Đang xóa…" : "Xóa"}
                               </button>
-                            )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -867,15 +948,32 @@ export default function AdminRecommendationPage() {
                         <td>{dateLabel(datasetSnapshotAt(job.result) ?? job.created_at)}</td>
                         <td>{datasetCountsLabel(job.result)}</td>
                         <td style={{ textAlign: "right" }}>
-                          {job.status === "succeeded" && (
+                          <div className="rec-row-actions">
+                            {job.status === "succeeded" && (
+                              <button
+                                type="button"
+                                className="rec-btn sm"
+                                disabled={deletingExtractionId === job.job_id}
+                                onClick={() => setDatasetId(job.dataset_id)}
+                              >
+                                Chọn huấn luyện
+                              </button>
+                            )}
                             <button
                               type="button"
-                              className="rec-btn sm"
-                              onClick={() => setDatasetId(job.dataset_id)}
+                              className="rec-btn danger sm"
+                              disabled={ACTIVE_STATUSES.has(job.status) || deletingExtractionId !== null}
+                              title={
+                                ACTIVE_STATUSES.has(job.status)
+                                  ? "Không thể xóa tiến trình đang chạy"
+                                  : "Xóa lịch sử trích xuất dataset"
+                              }
+                              onClick={() => void deleteExtraction(job)}
                             >
-                              Chọn huấn luyện
+                              <Trash2 size={13} />
+                              {deletingExtractionId === job.job_id ? "Đang xóa…" : "Xóa"}
                             </button>
-                          )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -973,11 +1071,13 @@ export default function AdminRecommendationPage() {
                     </p>
                   </div>
                   <div className="rec-header-actions">
-                    {selectedModelVersion && activeDeployment?.model_version !== selectedModelVersion && (
+                    {selectedModelExists &&
+                      selectedModelVersion &&
+                      activeDeployment?.model_version !== selectedModelVersion && (
                       <button
                         type="button"
                         className="rec-btn primary sm"
-                        disabled={activatingVersion !== null}
+                        disabled={activatingVersion !== null || deletingModelVersion !== null}
                         onClick={() => void activateModel(selectedModelVersion)}
                       >
                         <Sparkles size={13} />

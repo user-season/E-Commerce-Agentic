@@ -15,6 +15,8 @@ from app.modules.recommendation.recommendation_service import (
     recommend_for_user,
 )
 from app.modules.recommendation.repository import (
+    active_training_jobs_for_dataset,
+    delete_extraction_job,
     extraction_jobs_for_user,
     get_extraction_job,
     get_training_job,
@@ -80,6 +82,39 @@ def read_dataset_extraction(job_id: UUID, db: DB, admin: AdminUser) -> Recommend
     if job is None or job.requested_by != admin.id:
         raise HTTPException(status_code=404, detail={"code": "dataset_extraction_job_not_found"})
     return RecommendationJobRead.from_orm_job(job)
+
+
+@router.delete("/dataset-extractions/{job_id}", status_code=204)
+def delete_dataset_extraction(job_id: UUID, db: DB, admin: AdminUser) -> None:
+    job = get_extraction_job(db, job_id)
+    if job is None or job.requested_by != admin.id:
+        raise HTTPException(status_code=404, detail={"code": "dataset_extraction_job_not_found"})
+    if job.status in {"queued", "running"}:
+        raise HTTPException(status_code=409, detail={"code": "dataset_extraction_job_active"})
+
+    remote_dataset_id: str | None = None
+    try:
+        UUID(job.dataset_id)
+        remote_dataset_id = job.dataset_id
+    except ValueError:
+        remote_dataset_id = None
+
+    if remote_dataset_id is not None:
+        active_training_jobs = active_training_jobs_for_dataset(db, remote_dataset_id)
+        for training_job in active_training_jobs:
+            if training_job.worker_id and training_job.status in {"queued", "running"}:
+                sync_training_job(db, training_job)
+        if any(training_job.status in {"queued", "running"} for training_job in active_training_jobs):
+            raise HTTPException(status_code=409, detail={"code": "dataset_in_use_by_training_job"})
+        try:
+            RecommendationClient().delete_dataset(remote_dataset_id)
+        except RecommendationServiceError as exc:
+            if "HTTP 404" not in str(exc):
+                raise HTTPException(
+                    status_code=503, detail={"code": "recommendation_unavailable"}
+                ) from exc
+
+    delete_extraction_job(db, job)
 
 
 @router.post("/training-jobs", status_code=202, response_model=RecommendationJobRead)
@@ -160,6 +195,19 @@ def read_model(model_version: str, admin: AdminUser) -> ModelSummary:
         raise HTTPException(status_code=status_code, detail={"code": code}) from exc
     except ValidationError as exc:
         raise HTTPException(status_code=502, detail={"code": "recommendation_invalid_response"}) from exc
+
+
+@router.delete("/models/{model_version}", status_code=204)
+def delete_model(model_version: str, admin: AdminUser) -> None:
+    try:
+        RecommendationClient().delete_model(model_version)
+    except RecommendationServiceError as exc:
+        message = str(exc)
+        if "HTTP 404" in message or "Invalid Recommendation model version" in message:
+            raise HTTPException(status_code=404, detail={"code": "model_not_found"}) from exc
+        if "HTTP 409" in message or "model_currently_active" in message:
+            raise HTTPException(status_code=409, detail={"code": "model_currently_active"}) from exc
+        raise HTTPException(status_code=503, detail={"code": "recommendation_unavailable"}) from exc
 
 
 @router.get("/deployments/active", response_model=ActiveDeploymentRead)

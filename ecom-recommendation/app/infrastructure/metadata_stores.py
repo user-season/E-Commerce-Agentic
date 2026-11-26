@@ -125,6 +125,47 @@ class DatasetMetadataStore:
                 session.delete(record)
                 session.commit()
 
+    def delete(self, dataset_id: UUID) -> bool:
+        with self._database.session() as session:
+            record = session.get(DatasetRecord, str(dataset_id))
+            if record is None:
+                return False
+            object_key = record.object_key
+            uploaded_batches = dict(record.metadata_json.get("uploaded_batches", {}))
+            is_uploading = record.status == "uploading"
+
+        batch_keys: set[str] = set()
+        if object_key.endswith("/manifest.json"):
+            manifest = self._objects.get_json(object_key)
+            if isinstance(manifest, dict):
+                for batch in manifest.get("batches", []):
+                    key = batch.get("object_key")
+                    if isinstance(key, str):
+                        batch_keys.add(key)
+
+        staging_key = f"datasets/{dataset_id}/staging.json"
+        if is_uploading:
+            staged = self._objects.get_json(staging_key)
+            if isinstance(staged, dict):
+                for kind, indexes in staged.get("batches", {}).items():
+                    for index in indexes:
+                        batch_keys.add(f"datasets/{dataset_id}/batches/{kind}/{index}.parquet")
+            for kind, indexes in uploaded_batches.items():
+                for index in indexes:
+                    batch_keys.add(f"datasets/{dataset_id}/batches/{kind}/{index}.parquet")
+
+        for key in batch_keys:
+            self._objects.delete(key)
+        self._objects.delete(staging_key)
+        self._objects.delete(object_key)
+
+        with self._database.session() as session:
+            record = session.get(DatasetRecord, str(dataset_id))
+            if record is not None:
+                session.delete(record)
+                session.commit()
+        return True
+
 
 class TrainingMetadataStore:
     def __init__(self, database: MetadataDatabase, objects: Any):
@@ -204,6 +245,21 @@ class TrainingMetadataStore:
             }
             for record in records
         ]
+
+    def delete_artifact(self, model_version: str) -> bool:
+        with self._database.session() as session:
+            record = session.get(ModelRecord, model_version)
+            if record is None:
+                return False
+            object_key = record.object_key
+
+        self._objects.delete(object_key)
+        with self._database.session() as session:
+            record = session.get(ModelRecord, model_version)
+            if record is not None:
+                session.delete(record)
+                session.commit()
+        return True
 
     def save_active_deployment(self, document: dict[str, Any]) -> None:
         with self._database.session() as session:

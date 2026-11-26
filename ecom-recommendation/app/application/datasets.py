@@ -178,6 +178,14 @@ class Datasets:
             document = self._materialize_manifest(dataset_id, document)
         return document
 
+    def delete(self, dataset_id: UUID) -> None:
+        try:
+            deleted = self.repository.delete(dataset_id)
+        except OSError as exc:
+            raise StorageUnavailable from exc
+        if not deleted:
+            raise DatasetNotFound(dataset_id)
+
     def _materialize_manifest(self, dataset_id: UUID, document: Document) -> Document:
         purchases = []
         catalog = []

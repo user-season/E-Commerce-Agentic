@@ -205,14 +205,16 @@ SELECT ('00000003-0000-0000-0004-' || lpad(n::text, 12, '0'))::uuid,
        'mock-shop-' || lpad(n::text, 2, '0') || '-' ||
        (ARRAY['techzone','dien-may','genz','smarthome','cyberstore','activelife','pureglow','livingspace','minh-tri','dailymart'])[n],
        'Gian hàng uy tín chính hãng số ' || n || ' cung cấp đầy đủ các mặt hàng chất lượng cao cùng chế độ hậu mãi vượt trội.',
-       'https://placehold.co/200x200?text=Shop+' || n,
-       'https://placehold.co/1200x400?text=Banner+Shop+' || n,
+       'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80',
+       'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1200&q=80',
        'active',
        FALSE,
        NOW() - INTERVAL '50 days',
        NOW() - INTERVAL '50 days'
 FROM generate_series(1, 10) AS s(n)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    logo_url = EXCLUDED.logo_url,
+    banner_url = EXCLUDED.banner_url;
 
 -- -----------------------------------------------------------------------------
 -- 6. SHOP MEMBERS
@@ -368,11 +370,28 @@ inserted_variants AS (
 inserted_images AS (
   INSERT INTO product_images (id, product_id, variant_id, url, sort_order)
   SELECT pg.img_id, pg.p_id, pg.v_id,
-         'https://placehold.co/800x800?text=Product+' || lpad(pg.n::text, 4, '0'),
+         CASE ((pg.n - 1) % 10) + 1
+           WHEN 1 THEN 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=80'
+           WHEN 2 THEN 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=800&q=80'
+           WHEN 3 THEN 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80'
+           WHEN 4 THEN 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80'
+           WHEN 5 THEN 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=800&q=80'
+           WHEN 6 THEN 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=800&q=80'
+           WHEN 7 THEN 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=800&q=80'
+           WHEN 8 THEN 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80'
+           WHEN 9 THEN 'https://images.unsplash.com/photo-1612817288484-6f916006741a?auto=format&fit=crop&w=800&q=80'
+           ELSE 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?auto=format&fit=crop&w=800&q=80'
+         END,
          0
   FROM product_generator pg
-  JOIN inserted_variants iv ON iv.id = pg.v_id
-  ON CONFLICT (id) DO NOTHING
+  JOIN (
+    SELECT id FROM inserted_variants
+    UNION
+    SELECT v.id
+    FROM product_variants v
+    JOIN product_generator existing_seed ON existing_seed.v_id = v.id
+  ) iv ON iv.id = pg.v_id
+  ON CONFLICT (id) DO UPDATE SET url = EXCLUDED.url
   RETURNING id
 )
 INSERT INTO inventories (id, variant_id, quantity_on_hand, quantity_reserved, created_at, updated_at)

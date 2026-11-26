@@ -11,6 +11,7 @@ from uuid import UUID
 from app.application.ports import Document, TrainingRepository
 from app.application.ranking import rank_recommendations
 from app.domain.errors import (
+    ActiveModelDeletionForbidden,
     ActiveModelUnavailable,
     ModelArtifactInvalid,
     ModelNotFound,
@@ -105,6 +106,26 @@ class Models:
         if self._artifact_cache is not None:
             self._artifact_cache.set(model_version, artifact)
         return deployment
+
+    def delete(self, model_version: str) -> None:
+        _validate_model_version(model_version)
+        deployment = self.repository.get_active_deployment()
+        if isinstance(deployment, dict) and deployment.get("model_version") == model_version:
+            raise ActiveModelDeletionForbidden(model_version)
+        try:
+            deleted = self.repository.delete_artifact(model_version)
+        except OSError as exc:
+            raise StorageUnavailable from exc
+        if not deleted:
+            raise ModelNotFound(model_version)
+        if self._artifact_cache is not None:
+            self._artifact_cache.invalidate(model_version)
+        if isinstance(deployment, dict) and deployment.get("previous_model_version") == model_version:
+            updated_deployment = {**deployment, "previous_model_version": None}
+            try:
+                self.repository.save_active_deployment(updated_deployment)
+            except OSError as exc:
+                raise StorageUnavailable from exc
 
     def _load_active_artifact(self, *, use_cache: bool) -> tuple[Document, Document]:
         deployment = self.repository.get_active_deployment()

@@ -115,6 +115,24 @@ def test_dataset_submission_persists_snapshot_and_metadata(tmp_path, monkeypatch
     assert fetched.json()["metadata"] == created["metadata"]
 
 
+def test_dataset_deletion_removes_snapshot_and_returns_404_afterward(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARTIFACT_DIR", str(tmp_path))
+    created = client.post("/api/v1/datasets", headers=AUTH, json=sample_dataset_payload()).json()
+    dataset_id = created["dataset_id"]
+
+    deleted = client.delete(f"/api/v1/datasets/{dataset_id}", headers=AUTH)
+    assert deleted.status_code == 204
+    assert deleted.content == b""
+
+    fetched = client.get(f"/api/v1/datasets/{dataset_id}", headers=AUTH)
+    assert fetched.status_code == 404
+    assert fetched.json()["detail"]["code"] == "dataset_not_found"
+
+    deleted_again = client.delete(f"/api/v1/datasets/{dataset_id}", headers=AUTH)
+    assert deleted_again.status_code == 404
+    assert deleted_again.json()["detail"]["code"] == "dataset_not_found"
+
+
 def test_dataset_submission_rejects_missing_catalog_mapping(tmp_path, monkeypatch):
     monkeypatch.setenv("ARTIFACT_DIR", str(tmp_path))
     payload = sample_dataset_payload()

@@ -27,6 +27,12 @@ class ModelArtifactInvalid(Exception):
         super().__init__(f"Model {model_version} has an invalid artifact")
 
 
+class ActiveModelDeletionForbidden(Exception):
+    def __init__(self, model_version: str):
+        self.model_version = model_version
+        super().__init__(f"Active model {model_version} cannot be deleted")
+
+
 class ActiveModelUnavailable(Exception):
     """No readable and valid active model is configured."""
 

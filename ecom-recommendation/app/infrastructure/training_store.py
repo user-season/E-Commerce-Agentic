@@ -50,6 +50,14 @@ class TrainingStore:
                 artifacts.append(document)
         return artifacts
 
+    def delete_artifact(self, model_version: str) -> bool:
+        self._validate_model_version(model_version)
+        path = self._artifacts / f"{model_version}.json"
+        if not path.exists():
+            return False
+        path.unlink(missing_ok=True)
+        return True
+
     def save_active_deployment(self, document: dict[str, Any]) -> None:
         self._write(self._root / "deployments" / "active.json", document)
 
