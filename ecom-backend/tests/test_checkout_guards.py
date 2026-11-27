@@ -126,7 +126,14 @@ def test_real_review_owned_hidden_listing_and_duplicate_guards(client, db, purch
     assert public_reviews.status_code == 200, public_reviews.text
     public_data = public_reviews.json()
     assert public_data['review_count'] == 1 and len(public_data['items']) == 1
-    assert set(public_data['items'][0]) == {'rating', 'comment', 'created_at'}
+    assert set(public_data['items'][0]) == {
+        'id',
+        'rating',
+        'comment',
+        'created_at',
+        'seller_reply',
+        'seller_replied_at',
+    }
     assert 'user_id' not in str(public_data) and 'order_item_id' not in str(public_data)
     row = db.get(ProductReview, UUID(review['id']))
     row.status = 'hidden'

@@ -321,7 +321,14 @@ def test_public_review_summary_is_paginated_and_hides_reviewer_identity(client, 
     assert data["review_count"] == 2
     assert data["total"] == 2 and data["total_pages"] == 2
     assert len(data["items"]) == 1
-    assert set(data["items"][0]) == {"rating", "comment", "created_at"}
+    assert set(data["items"][0]) == {
+        "id",
+        "rating",
+        "comment",
+        "created_at",
+        "seller_reply",
+        "seller_replied_at",
+    }
 
 
 def test_public_review_summary_hides_reviews_for_non_public_product(
