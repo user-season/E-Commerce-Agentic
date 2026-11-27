@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -15,7 +16,6 @@ import {
   Store,
   Tag,
   TrendingUp,
-  Users,
 } from "lucide-react";
 import { Link } from "react-router";
 import { PageHeading } from "../../features/marketplace/components/WorkspaceLayout";
@@ -27,6 +27,7 @@ import {
   type SellerDayWindow,
 } from "../../features/seller-dashboard/hooks/useSellerDashboard";
 import { vnd } from "../../data/store";
+import { toast } from "../../lib/toast";
 import "../../styles/seller-dashboard.css";
 
 const DAY_OPTIONS: { value: SellerDayWindow; label: string }[] = [
@@ -91,6 +92,16 @@ export default function SellerOverviewPage() {
     confirmOrder,
     restockVariant,
   } = useSellerDashboard();
+
+  useEffect(() => {
+    if (!feedback) return;
+    if (feedback.kind === "error") {
+      toast.error(feedback.text);
+    } else {
+      toast.success(feedback.text);
+    }
+    clearFeedback();
+  }, [feedback, clearFeedback]);
 
   const inProgressOrdersCount = analytics
     ? (analytics.orders_by_status.PENDING ?? 0) +
@@ -209,25 +220,6 @@ export default function SellerOverviewPage() {
               </button>
             </div>
           </div>
-
-          {feedback && (
-            <div
-              className={`sd-banner ${feedback.kind}`}
-              role={feedback.kind === "error" ? "alert" : "status"}
-            >
-              <div className="sd-banner-body">
-                <strong>{feedback.text}</strong>
-              </div>
-              <button
-                type="button"
-                className="sd-banner-dismiss"
-                onClick={clearFeedback}
-                aria-label="Đóng thông báo"
-              >
-                Đóng
-              </button>
-            </div>
-          )}
 
           {alerts.length > 0 && (
             <div className="sd-banner warn" role="note">
@@ -465,10 +457,6 @@ export default function SellerOverviewPage() {
                 Đánh giá & phản hồi
               </Link>
               <Link to="/seller/returns">Yêu cầu đổi trả</Link>
-              <Link to="/seller/staff">
-                <Users size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} />
-                Nhân viên & phân quyền
-              </Link>
             </div>
           </section>
         </>

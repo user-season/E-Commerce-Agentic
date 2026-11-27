@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   BarChart3,
   Check,
-  CheckCircle2,
   Clock,
   Copy,
   Cpu,
@@ -25,7 +24,9 @@ import {
   type TrainingJobCreate,
   type TrainingJobRead,
 } from "../../lib/api";
-import { Field, PageHeading } from "../../features/marketplace/components/WorkspaceLayout";
+import { Field } from "../../features/marketplace/components/WorkspaceLayout";
+import { AdminPageHeader } from "../../features/admin/components/AdminUi";
+import { toast } from "../../lib/toast";
 import "../../styles/admin-recommendation.css";
 
 type ActiveTab = "models" | "pipeline" | "jobs";
@@ -280,7 +281,6 @@ export default function AdminRecommendationPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const refreshExtractions = useCallback(async () => {
     try {
@@ -374,15 +374,14 @@ export default function AdminRecommendationPage() {
   async function submitExtraction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setNotice(null);
     setExtracting(true);
     try {
       const created = await adminService.createDatasetExtraction({ lookback_days: lookbackDays });
       setExtractions((current) => [created, ...current.filter((job) => job.job_id !== created.job_id)]);
-      setNotice(`Đã xếp hàng trích xuất dataset trong ${lookbackDays} ngày gần nhất.`);
+      toast.success(`Đã xếp hàng trích xuất dataset trong ${lookbackDays} ngày gần nhất.`);
       void refreshAll(true);
     } catch (cause) {
-      setError(errorMessage(cause));
+      toast.error(errorMessage(cause));
     } finally {
       setExtracting(false);
     }
@@ -395,15 +394,14 @@ export default function AdminRecommendationPage() {
     if (!confirmed) return;
 
     setError(null);
-    setNotice(null);
     setDeletingExtractionId(job.job_id);
     try {
       await adminService.deleteDatasetExtraction(job.job_id);
       setExtractions((current) => current.filter((item) => item.job_id !== job.job_id));
       setDatasetId((current) => (current.trim() === job.dataset_id ? "" : current));
-      setNotice(`Đã xóa lịch sử trích xuất dataset ${shortId(job.dataset_id, 8, 6)}.`);
+      toast.success(`Đã xóa lịch sử trích xuất dataset ${shortId(job.dataset_id, 8, 6)}.`);
     } catch (cause) {
-      setError(errorMessage(cause));
+      toast.error(errorMessage(cause));
     } finally {
       setDeletingExtractionId(null);
     }
@@ -412,7 +410,6 @@ export default function AdminRecommendationPage() {
   async function submitTraining(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setNotice(null);
     setSubmitting(true);
     const payload: TrainingJobCreate = { dataset_id: datasetId.trim() };
     try {
@@ -421,10 +418,10 @@ export default function AdminRecommendationPage() {
       setSelectedId(created.job_id);
       setDatasetId("");
       setActiveTab("jobs");
-      setNotice(`Đã khởi chạy lượt huấn luyện ${shortId(created.job_id)}.`);
+      toast.success(`Đã khởi chạy lượt huấn luyện ${shortId(created.job_id)}.`);
       void refreshAll(true);
     } catch (cause) {
-      setError(errorMessage(cause));
+      toast.error(errorMessage(cause));
     } finally {
       setSubmitting(false);
     }
@@ -444,21 +441,20 @@ export default function AdminRecommendationPage() {
         void refreshModels();
       }
     } catch (cause) {
-      setError(errorMessage(cause));
+      toast.error(errorMessage(cause));
     }
   }
 
   async function activateModel(modelVersion: string) {
     setError(null);
-    setNotice(null);
     setActivatingVersion(modelVersion);
     try {
       const deployment = await adminService.activateRecommendationModel(modelVersion);
       setActiveDeployment(deployment);
-      setNotice(`Đã kích hoạt mô hình ${deployment.model_version} làm phiên bản phục vụ chính.`);
+      toast.success(`Đã kích hoạt mô hình ${deployment.model_version} làm phiên bản phục vụ chính.`);
       void refreshModels();
     } catch (cause) {
-      setError(errorMessage(cause));
+      toast.error(errorMessage(cause));
     } finally {
       setActivatingVersion(null);
     }
@@ -471,15 +467,14 @@ export default function AdminRecommendationPage() {
     if (!confirmed) return;
 
     setError(null);
-    setNotice(null);
     setDeletingModelVersion(modelVersion);
     try {
       await adminService.deleteRecommendationModel(modelVersion);
       setModels((current) => current.filter((item) => item.model_version !== modelVersion));
-      setNotice(`Đã xóa mô hình ${modelVersion}.`);
+      toast.success(`Đã xóa mô hình ${modelVersion}.`);
       void refreshModels();
     } catch (cause) {
-      setError(errorMessage(cause));
+      toast.error(errorMessage(cause));
     } finally {
       setDeletingModelVersion(null);
     }
@@ -496,12 +491,12 @@ export default function AdminRecommendationPage() {
   const succeededJobsCount = jobs.filter((job) => job.status === "succeeded").length;
 
   return (
-    <div className="rec-page">
-      <PageHeading
-        eyebrow="RECOMMENDATION"
+    <div className="adm-page rec-page">
+      <AdminPageHeader
+        eyebrow="RECOMMENDATION ML"
         title="Hệ thống Recommendation"
         description="Quản lý snapshot dữ liệu, huấn luyện mô hình Hybrid Item-to-Item, đánh giá baseline và triển khai production."
-        action={
+        actions={
           <div className="rec-header-actions">
             {isPolling && (
               <span className="rec-live-indicator" role="status">
@@ -511,7 +506,7 @@ export default function AdminRecommendationPage() {
             )}
             <button
               type="button"
-              className="rec-btn"
+              className="adm-btn"
               onClick={() => void refreshAll(false)}
               disabled={refreshing}
             >
@@ -529,18 +524,6 @@ export default function AdminRecommendationPage() {
             <span>{error}</span>
           </span>
           <button type="button" className="rec-banner-close" onClick={() => setError(null)}>
-            Đóng
-          </button>
-        </div>
-      )}
-
-      {notice && (
-        <div className="rec-banner success" role="status">
-          <span className="rec-banner-main">
-            <CheckCircle2 size={16} />
-            <span>{notice}</span>
-          </span>
-          <button type="button" className="rec-banner-close" onClick={() => setNotice(null)}>
             Đóng
           </button>
         </div>

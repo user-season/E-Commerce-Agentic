@@ -15,6 +15,19 @@ class CheckoutRequest(CheckoutQuoteRequest):
     idempotency_key: UUID
 
 
+class DirectCheckoutQuoteRequest(BaseModel):
+    address_id: UUID
+    payment_method: str = "COD"
+    variant_id: UUID
+    quantity: int = Field(ge=1, le=99)
+
+
+class DirectCheckoutRequest(DirectCheckoutQuoteRequest):
+    expected_total: Decimal = Field(ge=0, max_digits=18, decimal_places=2)
+    quote_token: str = Field(min_length=64, max_length=64, pattern=r"^[a-f0-9]{64}$")
+    idempotency_key: UUID
+
+
 class ShopQuoteRead(BaseModel):
     shop_id: UUID
     subtotal_amount: Decimal
@@ -29,6 +42,13 @@ class QuoteLineRead(BaseModel):
     total_amount: Decimal
 
 
+class DirectQuoteLineRead(BaseModel):
+    variant_id: UUID
+    quantity: int
+    unit_price: Decimal
+    total_amount: Decimal
+
+
 class CheckoutQuoteRead(BaseModel):
     quote_token: str
     subtotal_amount: Decimal
@@ -37,6 +57,16 @@ class CheckoutQuoteRead(BaseModel):
     shipping_policy: str
     shops: list[ShopQuoteRead]
     lines: list[QuoteLineRead]
+
+
+class DirectCheckoutQuoteRead(BaseModel):
+    quote_token: str
+    subtotal_amount: Decimal
+    shipping_amount: Decimal
+    total_amount: Decimal
+    shipping_policy: str
+    shops: list[ShopQuoteRead]
+    line: DirectQuoteLineRead
 
 
 class OrderRead(BaseModel):

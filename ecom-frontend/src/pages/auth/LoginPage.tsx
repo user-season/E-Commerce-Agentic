@@ -13,6 +13,7 @@ import type {
   AuthLocationState,
 } from "../../features/auth/types";
 import { useAuth } from "../../app/providers/AuthProvider";
+import { toast } from "../../lib/toast";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -101,7 +102,11 @@ export default function LoginPage() {
         <AuthenticatedNotice />
       ) : (
         <>
-          <GoogleAuthButton onDemoClick={() => alert("Coming soon.")} />
+          <GoogleAuthButton
+            onDemoClick={() =>
+              toast.info("Tính năng đăng nhập bằng Google sẽ sớm ra mắt.")
+            }
+          />
           <div className="auth-divider">
             <span>hoặc đăng nhập bằng email</span>
           </div>
@@ -151,7 +156,6 @@ export default function LoginPage() {
             />
             <div className="auth-form-row">
               <span className="auth-form-tip">Phiên đăng nhập trong tab</span>
-              <Link to="/auth/forgot-password">Quên mật khẩu?</Link>
             </div>
             <button className="auth-submit" type="submit" disabled={submitting}>
               {submitting ? (

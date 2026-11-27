@@ -2,11 +2,18 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { useShop } from "../../app/providers/ShopProvider";
-import { usersService, type AddressRead } from "../../lib/api";
+import {
+  ApiError,
+  authService,
+  usersService,
+  type AddressRead,
+} from "../../lib/api";
+import type { AddressCreate } from "../../lib/api/services/usersService";
 import {
   Field,
   PageHeading,
 } from "../../features/marketplace/components/WorkspaceLayout";
+import { toast } from "../../lib/toast";
 
 export function ProfilePage() {
   const { user } = useAuth();
@@ -36,22 +43,37 @@ export function ProfilePage() {
 }
 
 export function SecurityPage() {
-  const { notify } = useShop();
   const [oldPass, setOldPass] = useState("");
   const [pass, setPass] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (pass.length < 12 || pass !== confirm) {
-      return notify(
-        "Mật khẩu mới phải từ 12 ký tự trở lên và trùng khớp xác nhận",
-      );
+    if (pass.length < 12 || pass.length > 128 || pass !== confirm) {
+      toast.warning("Mật khẩu mới cần từ 12 đến 128 ký tự và trùng khớp xác nhận.");
+      return;
     }
-    notify("Biểu mẫu hợp lệ.");
-    setOldPass("");
-    setPass("");
-    setConfirm("");
+
+    setSubmitting(true);
+    try {
+      await authService.changePassword({
+        current_password: oldPass,
+        new_password: pass,
+      });
+      setOldPass("");
+      setPass("");
+      setConfirm("");
+      toast.success("Đổi mật khẩu thành công. Các phiên đăng nhập khác đã bị thu hồi.");
+    } catch (cause) {
+      toast.error(
+        cause instanceof ApiError
+          ? cause.message
+          : "Đổi mật khẩu thất bại. Vui lòng thử lại.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -60,19 +82,25 @@ export function SecurityPage() {
         title="Bảo mật tài khoản"
         description="Thiết lập mật khẩu và phương thức xác thực cho tài khoản."
       />
-      <form className="workspace-card workspace-form" onSubmit={handleSubmit}>
+      <form
+        className="workspace-card workspace-form"
+        onSubmit={(event) => void handleSubmit(event)}
+      >
         <Field label="Mật khẩu hiện tại">
           <input
             type="password"
+            autoComplete="current-password"
             required
             value={oldPass}
             onChange={(e) => setOldPass(e.target.value)}
           />
         </Field>
-        <Field label="Mật khẩu mới (tối thiểu 12 ký tự)">
+        <Field label="Mật khẩu mới (12–128 ký tự)">
           <input
             type="password"
+            autoComplete="new-password"
             minLength={12}
+            maxLength={128}
             required
             value={pass}
             onChange={(e) => setPass(e.target.value)}
@@ -81,18 +109,49 @@ export function SecurityPage() {
         <Field label="Xác nhận mật khẩu mới">
           <input
             type="password"
+            autoComplete="new-password"
             minLength={12}
+            maxLength={128}
             required
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
           />
         </Field>
-        <button className="btn btn-dark" type="submit">
-          Đổi mật khẩu
+        <button className="btn btn-dark" type="submit" disabled={submitting}>
+          {submitting ? "Đang đổi mật khẩu..." : "Đổi mật khẩu"}
         </button>
       </form>
     </>
   );
+}
+
+export function validateAddressPayload(payload: AddressCreate): string | null {
+  const recipientName = payload.recipient_name.trim();
+  const recipientPhone = payload.recipient_phone.trim();
+  const province = payload.province.trim();
+  const district = (payload.district ?? "").trim();
+  const ward = (payload.ward ?? "").trim();
+  const addressLine = payload.address_line.trim();
+
+  if (recipientName.length < 2 || recipientName.length > 150) {
+    return "Họ tên người nhận phải từ 2 đến 150 ký tự";
+  }
+  if (recipientPhone.length < 8 || recipientPhone.length > 20) {
+    return "Số điện thoại người nhận phải từ 8 đến 20 ký tự";
+  }
+  if (province.length < 1 || province.length > 100) {
+    return "Vui lòng nhập tỉnh/thành phố (tối đa 100 ký tự)";
+  }
+  if (district.length > 100) {
+    return "Quận/huyện tối đa 100 ký tự";
+  }
+  if (ward.length > 100) {
+    return "Phường/xã tối đa 100 ký tự";
+  }
+  if (addressLine.length < 3) {
+    return "Địa chỉ cụ thể phải có ít nhất 3 ký tự";
+  }
+  return null;
 }
 
 export function AddressPage() {
@@ -123,26 +182,23 @@ export function AddressPage() {
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (
-      !recipientName.trim() ||
-      !recipientPhone.trim() ||
-      !addressLine.trim() ||
-      !province.trim()
-    ) {
-      shop.notify("Vui lòng điền đầy đủ họ tên, SĐT, địa chỉ và tỉnh/thành");
+    const payload: AddressCreate = {
+      recipient_name: recipientName.trim(),
+      recipient_phone: recipientPhone.trim(),
+      province: province.trim(),
+      district: district.trim(),
+      ward: ward.trim(),
+      address_line: addressLine.trim(),
+      is_default: isDefault,
+    };
+    const validationError = validateAddressPayload(payload);
+    if (validationError) {
+      shop.notify(validationError);
       return;
     }
     setSaving(true);
     try {
-      await usersService.addAddress({
-        recipient_name: recipientName.trim(),
-        recipient_phone: recipientPhone.trim(),
-        province: province.trim(),
-        district: district.trim(),
-        ward: ward.trim(),
-        address_line: addressLine.trim(),
-        is_default: isDefault,
-      });
+      await usersService.addAddress(payload);
       shop.notify("Đã lưu địa chỉ mới vào cơ sở dữ liệu");
       setRecipientName("");
       setRecipientPhone("");
@@ -152,8 +208,10 @@ export function AddressPage() {
       setAddressLine("");
       setIsDefault(false);
       loadAddresses();
-    } catch {
-      shop.notify("Lưu địa chỉ thất bại");
+    } catch (err) {
+      shop.notify(
+        err instanceof ApiError ? err.message : "Lưu địa chỉ thất bại",
+      );
     } finally {
       setSaving(false);
     }
@@ -197,7 +255,9 @@ export function AddressPage() {
               </strong>
               <p>SĐT: {a.recipient_phone}</p>
               <p>
-                {a.address_line}, {a.ward}, {a.district}, {a.province}
+                {[a.address_line, a.ward, a.district, a.province]
+                  .filter(Boolean)
+                  .join(", ")}
               </p>
               <div className="actions">
                 <button type="button" onClick={() => handleDelete(a.id)}>
@@ -214,6 +274,8 @@ export function AddressPage() {
         <Field label="Họ tên người nhận">
           <input
             required
+            minLength={2}
+            maxLength={150}
             placeholder="Nguyễn Văn A"
             value={recipientName}
             onChange={(e) => setRecipientName(e.target.value)}
@@ -222,6 +284,8 @@ export function AddressPage() {
         <Field label="Số điện thoại người nhận">
           <input
             required
+            minLength={8}
+            maxLength={20}
             placeholder="0901234567"
             value={recipientPhone}
             onChange={(e) => setRecipientPhone(e.target.value)}
@@ -231,6 +295,7 @@ export function AddressPage() {
           <Field label="Tỉnh / Thành phố">
             <input
               required
+              maxLength={100}
               placeholder="TP. Hồ Chí Minh"
               value={province}
               onChange={(e) => setProvince(e.target.value)}
@@ -238,6 +303,7 @@ export function AddressPage() {
           </Field>
           <Field label="Quận / Huyện">
             <input
+              maxLength={100}
               placeholder="Quận 1"
               value={district}
               onChange={(e) => setDistrict(e.target.value)}
@@ -246,6 +312,7 @@ export function AddressPage() {
         </div>
         <Field label="Phường / Xã">
           <input
+            maxLength={100}
             placeholder="Phường Bến Nghé"
             value={ward}
             onChange={(e) => setWard(e.target.value)}
@@ -254,6 +321,7 @@ export function AddressPage() {
         <Field label="Địa chỉ cụ thể (Số nhà, tên đường)">
           <input
             required
+            minLength={3}
             placeholder="Số 123 đường Lê Lợi"
             value={addressLine}
             onChange={(e) => setAddressLine(e.target.value)}

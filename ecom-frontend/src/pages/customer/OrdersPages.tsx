@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CustomerReviewWorkspace } from "../../features/reviews/CustomerReviewWorkspace";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { useShop } from "../../app/providers/ShopProvider";
 import { useMarketplace } from "../../app/providers/MarketplaceProvider";
 import { vnd } from "../../data/store";
-import { ordersService, ApiError } from "../../lib/api";
+import { ordersService, reviewsService, ApiError } from "../../lib/api";
 import { useOrders, useOrderDetail } from "../../hooks/useOrders";
 import {
   PageHeading,
@@ -112,6 +112,36 @@ export function OrderDetailAccountPage() {
   );
   const [actionError, setActionError] = useState("");
   const [workingPartId, setWorkingPartId] = useState<string | null>(null);
+  const [reviewedItemIds, setReviewedItemIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+
+  const hasDeliveredPart = Boolean(
+    order?.shop_orders.some((part) => part.order.status === "DELIVERED"),
+  );
+
+  useEffect(() => {
+    if (!auth.isAuthenticated || !hasDeliveredPart) {
+      setReviewedItemIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    reviewsService
+      .listMyReviews()
+      .then((reviews) => {
+        if (!cancelled) {
+          setReviewedItemIds(
+            new Set(reviews.map((review) => review.order_item_id)),
+          );
+        }
+      })
+      .catch(() => {
+        // Keep order detail usable even if review lookup fails transiently.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.isAuthenticated, hasDeliveredPart, order?.order.id]);
 
   const transitionPart = async (
     partId: string,
@@ -180,21 +210,39 @@ export function OrderDetailAccountPage() {
               </Link>
               <Pill status={orderStatusLabel(part.order.status)} />
             </div>
-            {part.items.map((item) => (
-              <div className="order-line" key={item.id}>
-                <div>
-                  <strong><Link to={`/products/${item.product_id}`}>{item.product_name}</Link></strong>
-                  <p>
-                    Mã sản phẩm: {item.sku_snapshot}
-                    {Object.entries(item.attributes_snapshot ?? {}).map(
-                      ([key, value]) => ` · ${key}: ${value}`,
-                    )}{" "}
-                    · SL: {item.quantity}
-                  </p>
+            {part.items.map((item) => {
+              const isDelivered = part.order.status === "DELIVERED";
+              const isReviewed = reviewedItemIds.has(item.id);
+              return (
+                <div className="order-line" key={item.id}>
+                  <div>
+                    <strong><Link to={`/products/${item.product_id}`}>{item.product_name}</Link></strong>
+                    <p>
+                      Mã sản phẩm: {item.sku_snapshot}
+                      {Object.entries(item.attributes_snapshot ?? {}).map(
+                        ([key, value]) => ` · ${key}: ${value}`,
+                      )}{" "}
+                      · SL: {item.quantity}
+                    </p>
+                  </div>
+                  <div className="order-line-right">
+                    <b>{vnd(Number(item.total_amount))}</b>
+                    {isDelivered && (
+                      <Link
+                        className="mini-link"
+                        to={
+                          isReviewed
+                            ? `/products/${item.product_id}?tab=reviews`
+                            : `/products/${item.product_id}?tab=reviews&orderItemId=${item.id}`
+                        }
+                      >
+                        {isReviewed ? "Đã đánh giá" : "Đánh giá sản phẩm →"}
+                      </Link>
+                    )}
+                  </div>
                 </div>
-                <b>{vnd(Number(item.total_amount))}</b>
-              </div>
-            ))}
+              );
+            })}
             <div className="actions">
               {["PENDING", "CONFIRMED"].includes(part.order.status) && (
                 <button

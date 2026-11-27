@@ -1,5 +1,6 @@
 import { Heart, Instagram, Mail, ShieldCheck } from "lucide-react";
 import { Link } from "react-router";
+
 export function Footer() {
   return (
     <footer className="footer">
@@ -11,8 +12,8 @@ export function Footer() {
               <small>SHOP</small>
             </Link>
             <p>
-              Không chỉ là mua sắm. NAOH mang đến những lựa chọn giúp cuộc sống
-              mỗi ngày thêm tiện nghi và cảm hứng.
+              Không gian mua sắm đa gian hàng kết hợp gợi ý thông minh và trợ lý
+              AI, giúp bạn chọn đúng sản phẩm nhanh chóng mỗi ngày.
             </p>
             <div className="social">
               <a
@@ -28,34 +29,37 @@ export function Footer() {
               </a>
             </div>
           </div>
+
           <div>
             <h4>Khám phá</h4>
             <Link to="/products">Tất cả sản phẩm</Link>
-            <Link to="/products?sort=newest">Hàng mới</Link>
-            <Link to="/products?category=Âm thanh">Âm thanh</Link>
-            <Link to="/products?category=Đồng hồ">Đồng hồ</Link>
+            <Link to="/products?sort=newest">Hàng mới về</Link>
+            <Link to="/shops">Hệ thống cửa hàng</Link>
+            <Link to="/promotions">Voucher &amp; Khuyến mãi</Link>
           </div>
+
           <div>
             <h4>Hỗ trợ mua sắm</h4>
-            <Link to="/cart">Giỏ hàng</Link>
-            <Link to="/account/orders">Đơn hàng</Link>
-            <Link to="/account/returns">Đổi trả</Link>
-            <a href="mailto:hello@naoh.example">Liên hệ</a>
+            <Link to="/cart">Giỏ hàng của tôi</Link>
+            <Link to="/account/orders">Theo dõi đơn hàng</Link>
+            <Link to="/account/returns">Chính sách đổi trả</Link>
             <Link to="/seller">Kênh người bán</Link>
-            {/* <Link to="/admin">Quản trị demo</Link> */}
           </div>
+
           <div>
-            <h4>NAOH Shop</h4>
+            <h4>Liên hệ NAOH</h4>
             <p>Email: hello@naoh.example</p>
+            <p>Hỗ trợ khách hàng: 8:00 – 22:00 hằng ngày</p>
             <div className="trust-line">
-              <ShieldCheck size={17} /> Trải nghiệm mua sắm trực quan
+              <ShieldCheck size={16} /> Mua sắm an tâm · Minh bạch giá
             </div>
           </div>
         </div>
+
         <div className="footer-bottom">
-          <span>© 2026 NAOH Shop</span>
+          <span>© 2026 NAOH Shop. Bảo lưu mọi quyền.</span>
           <span>
-            Made with care <Heart size={13} />
+            Thiết kế với tâm huyết <Heart size={13} />
           </span>
         </div>
       </div>

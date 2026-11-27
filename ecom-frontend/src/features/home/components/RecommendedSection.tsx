@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import { useAuth } from '../../../app/providers/AuthProvider';
-import { useMarketplace } from '../../../app/providers/MarketplaceProvider';
-import { mapListingSummary } from '../../../app/providers/marketplaceCatalog';
-import { ProductCard } from '../../../components/product/ProductCard';
-import { recommendationService, type CustomerRecommendations } from '../../../lib/api';
-import type { Product } from '../../../data/store';
+import { useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
+import { useAuth } from "../../../app/providers/AuthProvider";
+import { useMarketplace } from "../../../app/providers/MarketplaceProvider";
+import { mapListingSummary } from "../../../app/providers/marketplaceCatalog";
+import { ProductCard } from "../../../components/product/ProductCard";
+import { recommendationService, type CustomerRecommendations } from "../../../lib/api";
+import type { Product } from "../../../data/store";
 
 type RecommendedEntry = {
   product: Product;
@@ -19,17 +20,17 @@ type RecommendationState = {
 };
 
 function formatReasonLabel(reasons: string[]): string | null {
-  if (reasons.includes('frequently_bought_together') && reasons.includes('similar_content')) {
-    return 'Thường mua cùng · Tương tự';
+  if (reasons.includes("frequently_bought_together") && reasons.includes("similar_content")) {
+    return "Thường mua cùng · Tương tự";
   }
-  if (reasons.includes('frequently_bought_together')) {
-    return 'Thường được mua cùng';
+  if (reasons.includes("frequently_bought_together")) {
+    return "Thường được mua cùng";
   }
-  if (reasons.includes('similar_content')) {
-    return 'Tương tự sản phẩm bạn đã mua';
+  if (reasons.includes("similar_content")) {
+    return "Tương tự sản phẩm bạn đã mua";
   }
-  if (reasons.includes('popular')) {
-    return 'Bán chạy';
+  if (reasons.includes("popular")) {
+    return "Bán chạy";
   }
   return null;
 }
@@ -39,7 +40,7 @@ export function RecommendedSection() {
   const { categoryNamesById } = useMarketplace();
   const [result, setResult] = useState<RecommendationState | null>(null);
   const [requestUserId, setRequestUserId] = useState<string | undefined>();
-  const userId = status === 'authenticated' && isCustomer ? user?.id : undefined;
+  const userId = status === "authenticated" && isCustomer ? user?.id : undefined;
 
   useEffect(() => {
     if (!userId) {
@@ -51,7 +52,8 @@ export function RecommendedSection() {
     let active = true;
     setRequestUserId(userId);
     setResult(null);
-    recommendationService.getCustomerRecommendations()
+    recommendationService
+      .getCustomerRecommendations()
       .then((data: CustomerRecommendations) => {
         if (!active) return;
         const categoryMap = new Map(Object.entries(categoryNamesById));
@@ -66,10 +68,12 @@ export function RecommendedSection() {
         });
       })
       .catch(() => {
-        if (active) setResult({ userId, strategy: 'error', entries: [], error: true });
+        if (active) setResult({ userId, strategy: "error", entries: [], error: true });
       });
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [userId, categoryNamesById]);
 
   if (!userId || requestUserId !== userId || result?.userId !== userId) return null;
@@ -89,12 +93,12 @@ export function RecommendedSection() {
   }
   if (!result.entries.length) return null;
 
-  const isFallback = result.strategy === 'popularity_fallback';
-  const eyebrow = isFallback ? 'PHỔ BIẾN HIỆN NAY' : 'DÀNH RIÊNG CHO BẠN';
-  const heading = isFallback ? 'Sản phẩm bán chạy' : 'Gợi ý dành cho bạn';
+  const isFallback = result.strategy === "popularity_fallback";
+  const eyebrow = isFallback ? "PHỔ BIẾN HIỆN NAY" : "DÀNH RIÊNG CHO BẠN";
+  const heading = isFallback ? "Sản phẩm bán chạy" : "Gợi ý dành cho bạn";
   const subtitle = isFallback
-    ? 'Những sản phẩm được mua nhiều nhất trên NAOH.'
-    : 'Dựa trên lịch sử mua hàng đã giao thành công của bạn.';
+    ? "Những sản phẩm được mua nhiều nhất trên NAOH."
+    : "Cá nhân hóa dựa trên lịch sử mua hàng đã giao thành công của bạn.";
 
   return (
     <section className="section container" aria-labelledby="recommended-title">
@@ -107,11 +111,12 @@ export function RecommendedSection() {
       </div>
       <div className="product-grid">
         {result.entries.map(({ product, reasonLabel }) => (
-          <div key={product.id}>
+          <div className="recommended-card-wrap" key={product.id}>
             {reasonLabel && (
-              <div style={{ fontSize: '0.75rem', opacity: 0.75, marginBottom: '0.35rem' }}>
+              <span className="recommended-reason-pill">
+                <Sparkles size={12} aria-hidden="true" />
                 {reasonLabel}
-              </div>
+              </span>
             )}
             <ProductCard product={product} />
           </div>

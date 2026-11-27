@@ -65,10 +65,30 @@ export interface ProductPage {
   total_pages: number;
 }
 
+export interface PublicShopSummary {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  logo_url: string | null;
+  product_count: number;
+  average_rating: number;
+  review_count: number;
+  created_at: string | null;
+}
+
 export interface PublicProductDetail extends PublicProductRead {
   description: string | null;
   variants: VariantRead[];
   images: ImageRead[];
+  brand_id?: string | null;
+  brand_name?: string | null;
+  category_name?: string | null;
+  category_path?: string[];
+  published_at?: string | null;
+  max_price?: number | null;
+  total_stock?: number;
+  shop?: PublicShopSummary | null;
 }
 
 export interface ListProductsParams {

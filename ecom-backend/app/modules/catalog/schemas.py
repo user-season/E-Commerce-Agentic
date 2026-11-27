@@ -118,7 +118,27 @@ class PublicProductPage(BaseModel):
     total_pages: int
 
 
+class PublicShopSummary(BaseModel):
+    id: UUID
+    name: str
+    slug: str
+    description: str | None = None
+    logo_url: str | None = None
+    product_count: int = 0
+    average_rating: float = 0.0
+    review_count: int = 0
+    created_at: str | None = None
+
+
 class PublicProductDetail(PublicProductRead):
     description: str | None
     variants: list[VariantRead]
     images: list[ImageRead]
+    brand_id: UUID | None = None
+    brand_name: str | None = None
+    category_name: str | None = None
+    category_path: list[str] = Field(default_factory=list)
+    published_at: str | None = None
+    max_price: Decimal | None = None
+    total_stock: int = 0
+    shop: PublicShopSummary | None = None

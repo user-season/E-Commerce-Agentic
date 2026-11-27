@@ -1,8 +1,8 @@
 -- Additive, repeatable catalog seed for local demos.
 -- Prerequisite: run 03-init_mock.sql first (04/05 are optional and may follow).
--- This seed adds 400 public-listable products to its own UUID namespace. It
--- uses category-specific text placeholders; replace with licensed product photos
--- if a photo-realistic catalog is needed. It does not modify existing rows.
+-- This seed adds 400 public-listable products to its own UUID namespace and
+-- uses category-specific Unsplash product photos. Existing seeded image URLs
+-- are refreshed on rerun only when their product and variant IDs still match.
 
 BEGIN;
 
@@ -337,7 +337,9 @@ SELECT
     END,
     0
 FROM _demo_catalog_seed
-ON CONFLICT (id) DO UPDATE SET url = EXCLUDED.url;
+ON CONFLICT (id) DO UPDATE SET url = EXCLUDED.url
+WHERE product_images.product_id = EXCLUDED.product_id
+  AND product_images.variant_id = EXCLUDED.variant_id;
 
 INSERT INTO inventories (
     id, variant_id, quantity_on_hand, quantity_reserved, created_at, updated_at

@@ -1,7 +1,8 @@
 import { createBrowserRouter } from "react-router";
 import { StorefrontLayout } from "./layouts/StorefrontLayout";
 import { WorkspaceLayout } from "../features/marketplace/components/WorkspaceLayout";
-import { customerNav, sellerNav, adminNav } from "../data/navigation";
+import { AdminLayout } from "../features/admin/components/AdminLayout";
+import { customerNav, sellerNav } from "../data/navigation";
 import { RequireCustomerAuth } from "./router/RequireCustomerAuth";
 import { RequireSellerAuth } from "./router/RequireSellerAuth";
 import { RequireAdminAuth } from "./router/RequireAdminAuth";
@@ -16,11 +17,9 @@ import OrderSuccessPage from "../pages/OrderSuccessPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import LoginPage from "../pages/auth/LoginPage";
 import RegisterPage from "../pages/auth/RegisterPage";
-import ForgotPasswordPage from "../pages/auth/ForgotPasswordPage";
 import {
   ShopDetailPage,
   PromotionsPage,
-  VerifyEmailPage,
 } from "../pages/PublicExtrasPages";
 import AccountOverviewPage from "../pages/customer/AccountOverviewPage";
 import {
@@ -48,7 +47,6 @@ import SellerOverviewPage from "../pages/seller/SellerOverviewPage";
 import {
   SellerRegistrationPage,
   SellerShopSettingsPage,
-  SellerStaffPage,
 } from "../pages/seller/SellerShopPages";
 import {
   SellerProductsPage,
@@ -76,7 +74,6 @@ import {
 import {
   AdminModerationPage,
   AdminCatalogPage,
-  AdminReviewReportsPage,
 } from "../pages/admin/AdminCatalogPages";
 import {
   AdminOrdersPage,
@@ -109,12 +106,7 @@ const sellerLayout = (
 
 const adminLayout = (
   <RequireAdminAuth>
-    <WorkspaceLayout
-      type="admin"
-      title="Administration"
-      description="Điều hành và kiểm duyệt toàn hệ thống NAOH."
-      nav={adminNav}
-    />
+    <AdminLayout />
   </RequireAdminAuth>
 );
 
@@ -134,7 +126,6 @@ export const router = createBrowserRouter([
       { path: "moderation/:id", Component: AdminProductDetailPage },
       { path: "catalog", Component: AdminCatalogPage },
       { path: "orders", Component: AdminOrdersPage },
-      { path: "reviews", Component: AdminReviewReportsPage },
       { path: "system", Component: AdminSystemPage },
       { path: "recommendation", Component: AdminRecommendationPage },
       { path: "ai-analytics", Component: AdminAiAnalyticsPage },
@@ -164,8 +155,6 @@ export const router = createBrowserRouter([
       { path: "orders/:orderId/success", Component: OrderSuccessPage },
       { path: "auth/login", Component: LoginPage },
       { path: "auth/register", Component: RegisterPage },
-      { path: "auth/forgot-password", Component: ForgotPasswordPage },
-      { path: "auth/verify-email", Component: VerifyEmailPage },
       { path: "forbidden", Component: ForbiddenPage },
       {
         path: "account",
@@ -196,7 +185,6 @@ export const router = createBrowserRouter([
           { index: true, Component: SellerOverviewPage },
           { path: "register", Component: SellerRegistrationPage },
           { path: "shop", Component: SellerShopSettingsPage },
-          { path: "staff", Component: SellerStaffPage },
           { path: "products", Component: SellerProductsPage },
           { path: "products/new", Component: SellerProductFormPage },
           { path: "products/:id/edit", Component: SellerProductFormPage },

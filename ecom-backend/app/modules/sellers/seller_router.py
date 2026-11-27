@@ -173,6 +173,15 @@ def reject_application(application_id: UUID, payload: seller_schemas.RejectReque
     item.rejection_reason = payload.reason
     item.reviewed_by = admin.id
     item.reviewed_at = datetime.now(timezone.utc)
+    from app.modules.notifications.service import notify_user
+    notify_user(
+        db,
+        user_id=item.applicant_id,
+        category="seller",
+        title="Hồ sơ mở gian hàng chưa được duyệt",
+        body=f"Hồ sơ gian hàng {item.shop_name} bị từ chối. Lý do: {payload.reason}",
+        link_url="/seller/register",
+    )
     db.commit()
     db.refresh(item)
     return item

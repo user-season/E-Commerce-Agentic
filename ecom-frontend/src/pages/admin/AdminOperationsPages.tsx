@@ -1,5 +1,21 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Check, Copy, Download, Eye, RotateCcw, Search, X } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Check,
+  Copy,
+  Database,
+  Download,
+  Eye,
+  RefreshCw,
+  RotateCcw,
+  ScrollText,
+  Search,
+  Server,
+  ShieldAlert,
+  ShoppingBag,
+  X,
+} from "lucide-react";
 import { Link } from "react-router";
 import {
   adminService,
@@ -9,7 +25,12 @@ import {
   type AuditLogRead,
 } from "../../lib/api";
 import { vnd } from "../../data/store";
-import { PageHeading, Pill } from "../../features/marketplace/components/WorkspaceLayout";
+import {
+  AdminEmptyState,
+  AdminPageHeader,
+  AdminStatusBadge,
+} from "../../features/admin/components/AdminUi";
+import { toast } from "../../lib/toast";
 import "../../styles/admin-ai-analytics.css";
 
 const ADMIN_ORDER_PAGE_SIZE = 30;
@@ -20,125 +41,322 @@ export function AdminOrdersPage() {
   const [retryCount, setRetryCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const pageCount = orders ? Math.max(1, Math.ceil(orders.total / orders.page_size)) : 1;
+  const pageCount = orders
+    ? Math.max(1, Math.ceil(orders.total / orders.page_size))
+    : 1;
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
-    adminService.listOrders(page, ADMIN_ORDER_PAGE_SIZE)
-      .then((data) => { if (active) setOrders(data); })
-      .catch(() => { if (active) setError("Không thể tải danh sách đơn hàng."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    adminService
+      .listOrders(page, ADMIN_ORDER_PAGE_SIZE)
+      .then((data) => {
+        if (active) setOrders(data);
+      })
+      .catch(() => {
+        if (active) setError("Không thể tải danh sách đơn hàng.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [page, retryCount]);
 
+  const pageRevenue =
+    orders?.items.reduce((sum, item) => sum + Number(item.total_amount || 0), 0) ?? 0;
+
   return (
-    <>
-      <PageHeading
+    <div className="adm-page">
+      <AdminPageHeader
+        eyebrow="VẬN HÀNH GIAO DỊCH"
         title="Giám sát đơn hàng"
-        description="Theo dõi toàn bộ đơn hàng được ghi nhận trong cơ sở dữ liệu."
+        count={orders?.total}
+        description="Theo dõi toàn bộ đơn hàng được ghi nhận trên sàn NAOH theo thời gian thực."
+        actions={
+          <button
+            type="button"
+            className="adm-btn"
+            onClick={() => setRetryCount((c) => c + 1)}
+            disabled={loading}
+          >
+            <RefreshCw size={14} className={loading ? "rec-spin" : ""} />
+            Làm mới
+          </button>
+        }
       />
+
+      {orders && orders.items.length > 0 && (
+        <div className="adm-summary-strip">
+          <span className="adm-summary-pill">
+            Tổng đơn hàng <strong>{orders.total.toLocaleString("vi-VN")}</strong>
+          </span>
+          <span className="adm-summary-pill">
+            Hiển thị trang {page} <strong>{orders.items.length} đơn</strong>
+          </span>
+          <span className="adm-summary-pill">
+            Giá trị trang hiện tại <strong>{vnd(pageRevenue)}</strong>
+          </span>
+        </div>
+      )}
+
       {loading ? (
-        <div className="workspace-card"><p>Đang tải đơn hàng...</p></div>
+        <div className="adm-card adm-card-pad" role="status">
+          <p className="adm-subtitle" style={{ margin: 0 }}>
+            Đang tải danh sách đơn hàng...
+          </p>
+        </div>
       ) : error ? (
-        <div className="workspace-card">
-          <p role="alert">{error}</p>
-          <button type="button" onClick={() => setRetryCount((count) => count + 1)}>Thử lại</button>
+        <div className="adm-alert error" role="alert">
+          <span className="adm-alert-main">
+            <AlertTriangle size={16} />
+            <span>{error}</span>
+          </span>
+          <button
+            type="button"
+            className="adm-btn adm-btn-sm"
+            onClick={() => setRetryCount((count) => count + 1)}
+          >
+            Thử lại
+          </button>
         </div>
       ) : !orders || orders.items.length === 0 ? (
-        <div className="workspace-card"><p>Chưa có đơn hàng nào trong hệ thống.</p></div>
+        <AdminEmptyState
+          icon={<ShoppingBag size={22} />}
+          title="Chưa có đơn hàng nào"
+          description="Chưa có đơn hàng nào được ghi nhận trong hệ thống."
+        />
       ) : (
         <>
-          <div className="workspace-card table-scroll">
-            <table className="workspace-table">
-              <thead>
-                <tr>
-                  <th>Mã đơn</th>
-                  <th>Khách hàng</th>
-                  <th>Trạng thái</th>
-                  <th>Giá trị</th>
-                  <th>Thời gian</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.items.map((order) => (
-                  <tr key={order.id}>
-                    <td><strong>{order.order_number}</strong></td>
-                    <td>{order.customer_email}</td>
-                    <td>{order.status}</td>
-                    <td>{vnd(order.total_amount)}</td>
-                    <td><small>{new Date(order.created_at).toLocaleString("vi-VN")}</small></td>
+          <section className="adm-card">
+            <div className="adm-table-wrap">
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th>Mã đơn</th>
+                    <th>Khách hàng</th>
+                    <th>Trạng thái</th>
+                    <th className="num">Giá trị</th>
+                    <th>Thời gian tạo</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="workspace-row" aria-label="Phân trang đơn hàng">
-            <button type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Trước</button>
-            <span>Trang {page} / {pageCount} · {orders.total} đơn hàng</span>
-            <button type="button" disabled={page >= pageCount} onClick={() => setPage((current) => current + 1)}>Tiếp</button>
+                </thead>
+                <tbody>
+                  {orders.items.map((order) => (
+                    <tr key={order.id}>
+                      <td>
+                        <code className="adm-mono">{order.order_number}</code>
+                      </td>
+                      <td>
+                        <strong>{order.customer_email}</strong>
+                      </td>
+                      <td>
+                        <AdminStatusBadge status={order.status} />
+                      </td>
+                      <td className="num">
+                        <span className="adm-money">{vnd(order.total_amount)}</span>
+                      </td>
+                      <td>
+                        <small style={{ color: "#64748b" }}>
+                          {new Date(order.created_at).toLocaleString("vi-VN")}
+                        </small>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div className="adm-pagination" aria-label="Phân trang đơn hàng">
+            <span>
+              Trang <strong>{page}</strong> / {pageCount} · Tổng{" "}
+              <strong>{orders.total.toLocaleString("vi-VN")}</strong> đơn hàng
+            </span>
+            <div className="adm-pagination-btns">
+              <button
+                type="button"
+                className="adm-btn adm-btn-sm"
+                disabled={page <= 1}
+                onClick={() => setPage((current) => current - 1)}
+              >
+                Trước
+              </button>
+              <button
+                type="button"
+                className="adm-btn adm-btn-sm"
+                disabled={page >= pageCount}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Tiếp
+              </button>
+            </div>
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }
 
 const SYSTEM_HEALTH_ENDPOINTS = [
-  { label: "FastAPI Backend REST API", path: "/health" },
-  { label: "PostgreSQL Database", path: "/ready" },
+  {
+    label: "FastAPI Backend REST API",
+    description: "Cổng dịch vụ nghiệp vụ thương mại điện tử và xác thực.",
+    path: "/health",
+    icon: Server,
+  },
+  {
+    label: "PostgreSQL Database",
+    description: "Kết nối lưu trữ chính (readiness check qua backend).",
+    path: "/ready",
+    icon: Database,
+  },
 ] as const;
 
 type HealthState = "checking" | "active" | "unavailable";
 
-export function AdminSystemPage() {
-  const [health, setHealth] = useState<Record<string, HealthState>>({});
+interface HealthProbe {
+  state: HealthState;
+  latencyMs: number | null;
+}
 
-  useEffect(() => {
+export function AdminSystemPage() {
+  const [probes, setProbes] = useState<Record<string, HealthProbe>>({});
+  const [checking, setChecking] = useState(false);
+
+  const runHealthCheck = useCallback(() => {
     let active = true;
-    Promise.all(SYSTEM_HEALTH_ENDPOINTS.map(async ({ path }) => {
-      try {
-        const response = await fetch(`${API_BASE_URL.replace(/\/$/, "")}${path}`);
-        const body = response.ok ? await response.json() as { status?: string } : null;
-        return [path, body?.status === "ok" || body?.status === "ready" ? "active" : "unavailable"] as const;
-      } catch {
-        return [path, "unavailable"] as const;
-      }
-    })).then((results) => {
-      if (active) setHealth(Object.fromEntries(results));
-    });
-    return () => { active = false; };
+    setChecking(true);
+    setProbes(
+      Object.fromEntries(
+        SYSTEM_HEALTH_ENDPOINTS.map(({ path }) => [
+          path,
+          { state: "checking" as HealthState, latencyMs: null },
+        ]),
+      ),
+    );
+    Promise.all(
+      SYSTEM_HEALTH_ENDPOINTS.map(async ({ path }) => {
+        const startedAt = performance.now();
+        try {
+          const response = await fetch(
+            `${API_BASE_URL.replace(/\/$/, "")}${path}`,
+          );
+          const body = response.ok
+            ? ((await response.json()) as { status?: string })
+            : null;
+          const elapsed = Math.round(performance.now() - startedAt);
+          const ok = body?.status === "ok" || body?.status === "ready";
+          return [
+            path,
+            {
+              state: ok ? ("active" as HealthState) : ("unavailable" as HealthState),
+              latencyMs: elapsed,
+            },
+          ] as const;
+        } catch {
+          return [
+            path,
+            { state: "unavailable" as HealthState, latencyMs: null },
+          ] as const;
+        }
+      }),
+    )
+      .then((results) => {
+        if (active) setProbes(Object.fromEntries(results));
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
+  useEffect(() => {
+    return runHealthCheck();
+  }, [runHealthCheck]);
+
   return (
-    <>
-      <PageHeading
-        title="Cấu hình hệ thống"
-        description="Thông tin kết nối máy chủ và trạng thái API."
+    <div className="adm-page">
+      <AdminPageHeader
+        eyebrow="HẠ TẦNG & KẾT NỐI"
+        title="Kiểm tra hệ thống"
+        description="Giám sát tình trạng hoạt động và độ trễ phản hồi của các dịch vụ lõi."
+        actions={
+          <button
+            type="button"
+            className="adm-btn"
+            onClick={() => runHealthCheck()}
+            disabled={checking}
+          >
+            <RefreshCw size={14} className={checking ? "rec-spin" : ""} />
+            {checking ? "Đang kiểm tra…" : "Kiểm tra lại"}
+          </button>
+        }
       />
-      <div className="workspace-card">
-        <h3>Tình trạng kết nối dịch vụ</h3>
-        {SYSTEM_HEALTH_ENDPOINTS.map(({ label, path }) => (
-          <div className="workspace-row" key={path}>
-            <span>{label}</span>
-            <Pill status={health[path] ?? "checking"} />
-          </div>
-        ))}
-        <p className="muted" style={{ marginTop: 12 }}>
-          Trạng thái xác thực JWT và RBAC không được endpoint health hiện tại kiểm tra riêng.
-        </p>
+
+      <div className="adm-health-grid">
+        {SYSTEM_HEALTH_ENDPOINTS.map(({ label, description, path, icon: Icon }) => {
+          const probe = probes[path] ?? { state: "checking", latencyMs: null };
+          return (
+            <section className="adm-health-card" key={path}>
+              <div className="adm-health-head">
+                <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                  <span className="adm-kpi-icon">
+                    <Icon size={17} />
+                  </span>
+                  <div>
+                    <h3>{label}</h3>
+                    <p className="adm-subtitle" style={{ marginTop: 4 }}>
+                      {description}
+                    </p>
+                  </div>
+                </div>
+                <AdminStatusBadge status={probe.state} />
+              </div>
+
+              <div className="adm-health-meta">
+                <code className="adm-mono">GET {path}</code>
+                <span>
+                  <Activity size={13} style={{ verticalAlign: "-2px", marginRight: 5 }} />
+                  {probe.latencyMs !== null ? `${probe.latencyMs} ms` : "—"}
+                </span>
+              </div>
+            </section>
+          );
+        })}
       </div>
-    </>
+
+      <div className="adm-alert info" role="note">
+        <span className="adm-alert-main">
+          <ShieldAlert size={17} />
+          <span>
+            API Base URL hiện tại: <code className="adm-mono">{API_BASE_URL}</code>. Trạng thái
+            xác thực JWT và RBAC không được endpoint health hiện tại kiểm tra riêng.
+          </span>
+        </span>
+      </div>
+    </div>
   );
 }
 
 const AUDIT_PAGE_SIZE = 25;
 
-function auditActionTone(action: string): "ok" | "error" | "warn" | "customer" | "neutral" {
+function auditActionTone(
+  action: string,
+): "ok" | "error" | "warn" | "customer" | "neutral" {
   if (action.includes("approved") || action.includes("activated")) return "ok";
-  if (action.includes("rejected") || action.includes("deleted") || action.includes("suspended")) return "error";
-  if (action.includes("status_changed") || action.includes("moderated")) return "warn";
+  if (
+    action.includes("rejected") ||
+    action.includes("deleted") ||
+    action.includes("suspended")
+  )
+    return "error";
+  if (action.includes("status_changed") || action.includes("moderated"))
+    return "warn";
   if (action.includes("export")) return "customer";
   return "neutral";
 }
@@ -191,8 +409,14 @@ function CopyableShortId({ value }: { value: string }) {
 
   return (
     <span className="ai-copy-chip" title={value}>
-      <span>{value.length > 14 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value}</span>
-      <button type="button" onClick={() => void onCopy()} aria-label={`Sao chép ${value}`}>
+      <span>
+        {value.length > 14 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value}
+      </span>
+      <button
+        type="button"
+        onClick={() => void onCopy()}
+        aria-label={`Sao chép ${value}`}
+      >
         {copied ? <Check size={12} /> : <Copy size={12} />}
       </button>
     </span>
@@ -230,8 +454,12 @@ export function AdminAuditPage() {
         action: appliedFilters.action || undefined,
         entity_type: appliedFilters.entityType || undefined,
         actor_search: appliedFilters.actorSearch || undefined,
-        date_from: appliedFilters.dateFrom ? `${appliedFilters.dateFrom}T00:00:00Z` : undefined,
-        date_to: appliedFilters.dateTo ? `${appliedFilters.dateTo}T23:59:59Z` : undefined,
+        date_from: appliedFilters.dateFrom
+          ? `${appliedFilters.dateFrom}T00:00:00Z`
+          : undefined,
+        date_to: appliedFilters.dateTo
+          ? `${appliedFilters.dateTo}T23:59:59Z`
+          : undefined,
       })
       .then((result) => setData(result))
       .catch(() => setError("Không thể tải nhật ký kiểm toán."))
@@ -255,7 +483,13 @@ export function AdminAuditPage() {
     setDateFrom("");
     setDateTo("");
     setPage(1);
-    setAppliedFilters({ action: "", entityType: "", actorSearch: "", dateFrom: "", dateTo: "" });
+    setAppliedFilters({
+      action: "",
+      entityType: "",
+      actorSearch: "",
+      dateFrom: "",
+      dateTo: "",
+    });
   }
 
   async function onExportCsv() {
@@ -265,8 +499,12 @@ export function AdminAuditPage() {
         action: appliedFilters.action || undefined,
         entity_type: appliedFilters.entityType || undefined,
         actor_search: appliedFilters.actorSearch || undefined,
-        date_from: appliedFilters.dateFrom ? `${appliedFilters.dateFrom}T00:00:00Z` : undefined,
-        date_to: appliedFilters.dateTo ? `${appliedFilters.dateTo}T23:59:59Z` : undefined,
+        date_from: appliedFilters.dateFrom
+          ? `${appliedFilters.dateFrom}T00:00:00Z`
+          : undefined,
+        date_to: appliedFilters.dateTo
+          ? `${appliedFilters.dateTo}T23:59:59Z`
+          : undefined,
       });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
@@ -276,22 +514,37 @@ export function AdminAuditPage() {
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
+      toast.success("Đã xuất file CSV nhật ký kiểm toán.");
       loadLogs();
     } catch {
-      setError("Không thể xuất file CSV nhật ký kiểm toán.");
+      toast.error("Không thể xuất file CSV nhật ký kiểm toán.");
     } finally {
       setExporting(false);
     }
   }
 
-  const pageCount = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
+  const pageCount = data
+    ? Math.max(1, Math.ceil(data.total / data.page_size))
+    : 1;
 
   return (
-    <div className="audit-admin-page">
-      <PageHeading
+    <div className="adm-page audit-admin-page">
+      <AdminPageHeader
         eyebrow="KIỂM TOÁN & TRUY VẾT"
         title="Nhật ký kiểm toán (Audit Logs)"
+        count={data?.total}
         description="Tra cứu, lọc và xuất báo cáo các thao tác quản trị quan trọng được ghi nhận trong PostgreSQL."
+        actions={
+          <button
+            type="button"
+            className="adm-btn"
+            onClick={() => void onExportCsv()}
+            disabled={exporting}
+          >
+            <Download size={14} />
+            {exporting ? "Đang xuất…" : "Xuất CSV"}
+          </button>
+        }
       />
 
       <form className="audit-filter-bar" onSubmit={onSubmitFilters}>
@@ -331,7 +584,9 @@ export function AdminAuditPage() {
           </div>
 
           <div className="audit-filter-field">
-            <label htmlFor="audit-search-filter">Quản trị viên / Mã đối tượng</label>
+            <label htmlFor="audit-search-filter">
+              Quản trị viên / Mã đối tượng
+            </label>
             <input
               id="audit-search-filter"
               className="ai-input"
@@ -367,113 +622,130 @@ export function AdminAuditPage() {
 
         <div className="audit-filter-actions">
           <div className="ai-toolbar-group">
-            <button type="submit" className="ai-btn primary">
+            <button type="submit" className="adm-btn adm-btn-sm adm-btn-primary">
               <Search size={14} />
               Áp dụng lọc
             </button>
-            <button type="button" className="ai-btn" onClick={onResetFilters}>
+            <button
+              type="button"
+              className="adm-btn adm-btn-sm"
+              onClick={onResetFilters}
+            >
               <RotateCcw size={14} />
               Đặt lại
             </button>
           </div>
-          <button
-            type="button"
-            className="ai-btn"
-            onClick={() => void onExportCsv()}
-            disabled={exporting}
-          >
-            <Download size={14} />
-            {exporting ? "Đang xuất…" : "Xuất CSV"}
-          </button>
         </div>
       </form>
 
       {loading ? (
-        <div className="workspace-card"><p>Đang tải nhật ký kiểm toán...</p></div>
+        <div className="adm-card adm-card-pad" role="status">
+          <p className="adm-subtitle" style={{ margin: 0 }}>
+            Đang tải nhật ký kiểm toán...
+          </p>
+        </div>
       ) : error ? (
-        <div className="workspace-card">
-          <p role="alert">{error}</p>
-          <button type="button" className="ai-btn" onClick={loadLogs}>Thử lại</button>
+        <div className="adm-alert error" role="alert">
+          <span className="adm-alert-main">
+            <AlertTriangle size={16} />
+            <span>{error}</span>
+          </span>
+          <button type="button" className="adm-btn adm-btn-sm" onClick={loadLogs}>
+            Thử lại
+          </button>
         </div>
       ) : !data || data.items.length === 0 ? (
-        <div className="workspace-card">
-          <p>Không có bản ghi nhật ký kiểm toán nào phù hợp với bộ lọc.</p>
-        </div>
+        <AdminEmptyState
+          icon={<ScrollText size={22} />}
+          title="Không có bản ghi phù hợp"
+          description="Không có bản ghi nhật ký kiểm toán nào phù hợp với bộ lọc hiện tại."
+        />
       ) : (
         <>
-          <div className="workspace-card table-scroll">
-            <table className="workspace-table">
-              <thead>
-                <tr>
-                  <th>Thời gian</th>
-                  <th>Quản trị viên</th>
-                  <th>Hành động</th>
-                  <th>Đối tượng</th>
-                  <th>Tóm tắt</th>
-                  <th>Chi tiết</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((log) => {
-                  const route = entityDetailRoute(log.entity_type, log.entity_id);
-                  return (
-                    <tr key={log.id}>
-                      <td>
-                        <small>{new Date(log.created_at).toLocaleString("vi-VN")}</small>
-                      </td>
-                      <td>
-                        <div>
-                          <strong>{log.actor_email || "Không rõ email"}</strong>
-                        </div>
-                        <CopyableShortId value={log.actor_id} />
-                      </td>
-                      <td>
-                        <span className={`ai-badge ${auditActionTone(log.action)}`}>
-                          {log.action}
-                        </span>
-                      </td>
-                      <td>
-                        <div>
-                          <strong>{log.entity_type}</strong>
-                        </div>
-                        {route ? (
-                          <Link to={route}>
-                            <small>{log.entity_id.slice(0, 8)}…</small>
-                          </Link>
-                        ) : (
-                          <CopyableShortId value={log.entity_id} />
-                        )}
-                      </td>
-                      <td>
-                        <div className="audit-summary-text" title={summarizeAuditDetail(log.detail)}>
-                          {summarizeAuditDetail(log.detail)}
-                        </div>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="ai-btn"
-                          onClick={() => setSelectedLog(log)}
-                        >
-                          <Eye size={13} />
-                          Xem
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <section className="adm-card">
+            <div className="adm-table-wrap">
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th>Thời gian</th>
+                    <th>Quản trị viên</th>
+                    <th>Hành động</th>
+                    <th>Đối tượng</th>
+                    <th>Tóm tắt</th>
+                    <th className="actions-col">Chi tiết</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.items.map((log) => {
+                    const route = entityDetailRoute(log.entity_type, log.entity_id);
+                    return (
+                      <tr key={log.id}>
+                        <td>
+                          <small style={{ color: "#64748b" }}>
+                            {new Date(log.created_at).toLocaleString("vi-VN")}
+                          </small>
+                        </td>
+                        <td>
+                          <div style={{ marginBottom: 4 }}>
+                            <strong>{log.actor_email || "Không rõ email"}</strong>
+                          </div>
+                          <CopyableShortId value={log.actor_id} />
+                        </td>
+                        <td>
+                          <span className={`ai-badge ${auditActionTone(log.action)}`}>
+                            {log.action}
+                          </span>
+                        </td>
+                        <td>
+                          <div style={{ marginBottom: 4 }}>
+                            <strong>{log.entity_type}</strong>
+                          </div>
+                          {route ? (
+                            <Link
+                              to={route}
+                              style={{ color: "#1e3a5f", fontWeight: 700, fontSize: 12 }}
+                            >
+                              {log.entity_id.slice(0, 8)}…
+                            </Link>
+                          ) : (
+                            <CopyableShortId value={log.entity_id} />
+                          )}
+                        </td>
+                        <td>
+                          <div
+                            className="audit-summary-text"
+                            title={summarizeAuditDetail(log.detail)}
+                          >
+                            {summarizeAuditDetail(log.detail)}
+                          </div>
+                        </td>
+                        <td className="actions-col">
+                          <button
+                            type="button"
+                            className="adm-btn adm-btn-sm"
+                            onClick={() => setSelectedLog(log)}
+                          >
+                            <Eye size={13} />
+                            Xem
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
-          <div className="ai-pagination" aria-label="Phân trang nhật ký kiểm toán">
+          <div className="adm-pagination" aria-label="Phân trang nhật ký kiểm toán">
             <span>
-              Trang {data.page} / {pageCount} · Tổng {data.total.toLocaleString("vi-VN")} bản ghi
+              Trang <strong>{data.page}</strong> / {pageCount} · Tổng{" "}
+              <strong>{data.total.toLocaleString("vi-VN")}</strong> bản ghi
             </span>
-            <div className="ai-pagination-buttons">
+            <div className="adm-pagination-btns">
               <button
                 type="button"
-                className="ai-btn"
+                className="adm-btn adm-btn-sm"
                 disabled={page <= 1}
                 onClick={() => setPage((current) => current - 1)}
               >
@@ -481,7 +753,7 @@ export function AdminAuditPage() {
               </button>
               <button
                 type="button"
-                className="ai-btn"
+                className="adm-btn adm-btn-sm"
                 disabled={page >= pageCount}
                 onClick={() => setPage((current) => current + 1)}
               >
@@ -505,7 +777,7 @@ export function AdminAuditPage() {
               <h3>Chi tiết bản ghi Audit</h3>
               <button
                 type="button"
-                className="ai-btn"
+                className="adm-btn adm-btn-sm"
                 onClick={() => setSelectedLog(null)}
                 aria-label="Đóng"
               >
@@ -520,7 +792,9 @@ export function AdminAuditPage() {
               </div>
               <div className="audit-diff-item">
                 <strong>Thời gian</strong>
-                <span>{new Date(selectedLog.created_at).toLocaleString("vi-VN")}</span>
+                <span>
+                  {new Date(selectedLog.created_at).toLocaleString("vi-VN")}
+                </span>
               </div>
               <div className="audit-diff-item">
                 <strong>Người thực hiện</strong>
@@ -531,11 +805,14 @@ export function AdminAuditPage() {
               </div>
               <div className="audit-diff-item">
                 <strong>Đối tượng</strong>
-                <span>{selectedLog.entity_type} · {selectedLog.entity_id}</span>
+                <span>
+                  {selectedLog.entity_type} · {selectedLog.entity_id}
+                </span>
               </div>
             </div>
 
-            {(selectedLog.detail.before !== undefined || selectedLog.detail.after !== undefined) && (
+            {(selectedLog.detail.before !== undefined ||
+              selectedLog.detail.after !== undefined) && (
               <div className="audit-diff-box">
                 <div className="audit-diff-item">
                   <strong>Trước thay đổi (before)</strong>
@@ -548,15 +825,25 @@ export function AdminAuditPage() {
               </div>
             )}
 
-            {typeof selectedLog.detail.reason === "string" && selectedLog.detail.reason.trim() && (
-              <div className="audit-diff-item">
-                <strong>Lý do ghi nhận</strong>
-                <span>{selectedLog.detail.reason}</span>
-              </div>
-            )}
+            {typeof selectedLog.detail.reason === "string" &&
+              selectedLog.detail.reason.trim() && (
+                <div className="audit-diff-item">
+                  <strong>Lý do ghi nhận</strong>
+                  <span>{selectedLog.detail.reason}</span>
+                </div>
+              )}
 
             <div>
-              <strong style={{ display: "block", fontSize: 12, marginBottom: 6, color: "#475569" }}>
+              <strong
+                style={{
+                  display: "block",
+                  fontSize: 11.5,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.04em",
+                  marginBottom: 8,
+                  color: "#64748b",
+                }}
+              >
                 Dữ liệu chi tiết (JSON)
               </strong>
               <pre className="audit-json-pre">

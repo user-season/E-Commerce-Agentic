@@ -9,7 +9,6 @@ import {
   Copy,
   Cpu,
   RefreshCw,
-  ShieldCheck,
   Users,
 } from "lucide-react";
 import {
@@ -20,7 +19,7 @@ import {
   type AiModeFilter,
   type AiStatusFilter,
 } from "../../lib/api";
-import { PageHeading } from "../../features/marketplace/components/WorkspaceLayout";
+import { AdminPageHeader } from "../../features/admin/components/AdminUi";
 import "../../styles/admin-ai-analytics.css";
 
 type ActiveTab = "overview" | "turns";
@@ -166,8 +165,8 @@ function DailyTurnsChart({ series }: { series: AiDailyPoint[] }) {
                   y={customerY}
                   width={barW}
                   height={customerH}
-                  rx={2}
-                  fill="#2563eb"
+                  rx={3}
+                  fill="#1e3a5f"
                 />
               )}
               {sellerH > 0 && (
@@ -176,8 +175,8 @@ function DailyTurnsChart({ series }: { series: AiDailyPoint[] }) {
                   y={sellerY}
                   width={barW}
                   height={sellerH}
-                  rx={2}
-                  fill="#0d9488"
+                  rx={3}
+                  fill="#0f766e"
                 />
               )}
               {point.error_turns > 0 && (
@@ -185,7 +184,7 @@ function DailyTurnsChart({ series }: { series: AiDailyPoint[] }) {
                   cx={x + barW / 2}
                   cy={Math.max(padTop + 4, baseY - totalH - 6)}
                   r={3.5}
-                  fill="#dc2626"
+                  fill="#e11d48"
                 />
               )}
               {showLabel && (
@@ -272,20 +271,26 @@ export default function AdminAiAnalyticsPage() {
     : 1;
 
   return (
-    <div className="ai-admin-page">
-      <PageHeading
+    <div className="adm-page ai-admin-page">
+      <AdminPageHeader
         eyebrow="GIÁM SÁT AI ASSISTANT"
         title="Thống kê lượt hỏi & Hiệu năng AI"
         description="Theo dõi lưu lượng hỏi đáp, độ trễ phản hồi, mức tiêu thụ token, tần suất sử dụng tool và tỷ lệ lỗi."
+        actions={
+          <button
+            type="button"
+            className="adm-btn"
+            onClick={() => {
+              loadOverview();
+              if (tab === "turns") loadTurns();
+            }}
+            disabled={loadingOverview || loadingTurns}
+          >
+            <RefreshCw size={14} className={loadingOverview || loadingTurns ? "rec-spin" : ""} />
+            Làm mới
+          </button>
+        }
       />
-
-      {/* <div className="ai-privacy-banner" role="note">
-        <ShieldCheck size={18} />
-        <span>
-          <strong>Chế độ chỉ thống kê:</strong> Trang này chỉ tổng hợp số liệu vận hành và telemetry kỹ thuật,
-          không cho phép xem nội dung tin nhắn hay xóa hội thoại của người dùng.
-        </span>
-      </div> */}
 
       <div className="ai-toolbar">
         <div className="ai-toolbar-group">
@@ -317,18 +322,6 @@ export default function AdminAiAnalyticsPage() {
             ))}
           </div>
         </div>
-        <button
-          type="button"
-          className="ai-btn"
-          onClick={() => {
-            loadOverview();
-            if (tab === "turns") loadTurns();
-          }}
-          disabled={loadingOverview || loadingTurns}
-        >
-          <RefreshCw size={14} />
-          Làm mới
-        </button>
       </div>
 
       <div className="ai-tabs" role="tablist">

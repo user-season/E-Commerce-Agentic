@@ -76,6 +76,19 @@ def login(db: Session, data: LoginRequest) -> tuple[TokenResponse, str]:
     return TokenResponse(access_token=create_access_token(user.id)), refresh_token
 
 
+def change_password(db: Session, user: User, current_password: str, new_password: str) -> None:
+    if not verify_password(current_password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+
+    now = datetime.now(timezone.utc)
+    db.query(RefreshSession).filter(
+        RefreshSession.user_id == user.id,
+        RefreshSession.revoked_at.is_(None),
+    ).update({RefreshSession.revoked_at: now}, synchronize_session=False)
+    user.password_hash = hash_password(new_password)
+    db.commit()
+
+
 def refresh_session(db: Session, token: str) -> tuple[TokenResponse, str]:
     session = db.scalar(
         select(RefreshSession)

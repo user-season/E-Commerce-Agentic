@@ -10,14 +10,16 @@ export interface AddressCreate {
   recipient_name: string;
   recipient_phone: string;
   province: string;
-  district: string;
-  ward: string;
+  district?: string;
+  ward?: string;
   address_line: string;
   is_default?: boolean;
 }
 
 export interface AddressRead extends AddressCreate {
   id: string;
+  district: string;
+  ward: string;
 }
 
 // ─── Service functions ───────────────────────────────────────────────────────

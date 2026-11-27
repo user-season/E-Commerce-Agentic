@@ -100,6 +100,13 @@ export default function CartPage() {
         <ChevronRight size={15} />
         <span>Giỏ hàng</span>
       </nav>
+      <div className="checkout-steps" aria-label="Tiến trình đặt hàng">
+        <div className="checkout-step active"><span>1</span> Giỏ hàng</div>
+        <span className="checkout-step-sep" aria-hidden="true" />
+        <div className="checkout-step"><span>2</span> Thanh toán</div>
+        <span className="checkout-step-sep" aria-hidden="true" />
+        <div className="checkout-step"><span>3</span> Hoàn tất</div>
+      </div>
       <div className="cart-page-heading">
         <div>
           <span className="eyebrow">NAOH SHOP</span>

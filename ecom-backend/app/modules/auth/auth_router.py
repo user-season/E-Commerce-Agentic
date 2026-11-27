@@ -66,6 +66,19 @@ def login(payload: auth_schemas.LoginRequest, db: DB, response: Response):
     return token_response
 
 
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT, response_class=FastAPIResponse)
+def change_password(
+    payload: auth_schemas.ChangePasswordRequest,
+    user: CurrentUser,
+    db: DB,
+    response: Response,
+):
+    auth_service.change_password(db, user, payload.current_password, payload.new_password)
+    _clear_refresh_cookie(response)
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
+
+
 @router.post("/refresh", response_model=auth_schemas.TokenResponse)
 def refresh(request: Request, response: Response, db: DB):
     _require_allowed_origin(request)

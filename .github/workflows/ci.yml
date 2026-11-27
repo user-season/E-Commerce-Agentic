@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  backend:
+    name: Backend (ecom-backend)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ecom-backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ecom-backend/pyproject.toml
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint (syntax & undefined names)
+        # TODO: widen to full `ruff check app tests` after cleaning existing lint backlog.
+        run: ruff check --select E9,F63,F7,F82 app tests
+
+      - name: Run tests
+        run: pytest -q
+
+      - name: SQLite migration smoke check
+        env:
+          APP_ENV: test
+          DATABASE_URL: sqlite+pysqlite:///./migration_check.db
+          JWT_SECRET: test-only-secret-not-for-production-12345
+        run: |
+          python -m alembic upgrade head
+          python -m alembic downgrade base
+
+  agent:
+    name: Agent (ecom-agent)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ecom-agent
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ecom-agent/pyproject.toml
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint (syntax & undefined names)
+        # TODO: widen to full `ruff check app tests` after cleaning existing lint backlog.
+        run: ruff check --select E9,F63,F7,F82 app tests
+
+      - name: Run tests
+        run: pytest -q
+
+  recommendation:
+    name: Recommendation (ecom-recommendation)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ecom-recommendation
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ecom-recommendation/pyproject.toml
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check app tests
+
+      - name: Run tests
+        run: pytest -q
+
+  frontend:
+    name: Frontend (ecom-frontend)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ecom-frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ecom-frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build

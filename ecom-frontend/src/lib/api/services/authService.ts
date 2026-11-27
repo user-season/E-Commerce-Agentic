@@ -19,6 +19,11 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
 export interface TokenResponse {
   access_token: string;
   token_type: string;
@@ -102,6 +107,12 @@ export async function restoreSession(): Promise<UserResponse> {
 /** Lấy thông tin user hiện tại bằng access token trong bộ nhớ. */
 export async function getMe(): Promise<UserResponse> {
   return apiGet<UserResponse>("/auth/me");
+}
+
+export async function changePassword(
+  payload: ChangePasswordRequest,
+): Promise<void> {
+  return apiPost<void>("/auth/change-password", payload);
 }
 
 /** Thu hồi phiên trên server và xóa access token trong bộ nhớ. */

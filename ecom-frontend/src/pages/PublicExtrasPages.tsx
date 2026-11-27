@@ -4,7 +4,6 @@ import { Store, Heart, MessageCircle, Tag } from 'lucide-react';
 import { useMarketplace } from '../app/providers/MarketplaceProvider';
 import { mapListingSummary } from '../app/providers/marketplaceCatalog';
 import { ProductCard } from '../components/product/ProductCard';
-import { useShop } from '../app/providers/ShopProvider';
 import { usePublicShop } from '../features/shop-search/hooks/usePublicShop';
 import { useShopProducts } from '../features/shop-search/hooks/useShopProducts';
 import { ListingPagination } from '../features/product-listing/components/ListingPagination';
@@ -177,22 +176,3 @@ export function PromotionsPage() {
   );
 }
 
-export function VerifyEmailPage() {
-  const shop = useShop();
-  return (
-    <main className="container public-extra">
-      <div className="workspace-card workspace-form">
-        <span className="eyebrow">XÁC MINH EMAIL</span>
-        <h1>Xác minh địa chỉ email</h1>
-        <p>Liên kết xác minh đã được cấu hình qua tài khoản đăng ký.</p>
-        <button
-          className="btn btn-dark"
-          onClick={() => shop.notify('Đã gửi liên kết xác minh qua email của bạn.')}
-        >
-          Gửi lại liên kết xác minh
-        </button>
-        <Link to="/account">Quay về tài khoản →</Link>
-      </div>
-    </main>
-  );
-}

@@ -170,6 +170,8 @@ WITH product_seed AS (
      JOIN product_seed existing_seed ON existing_seed.variant_id = v.id
  ) v ON v.id = p.variant_id
  ON CONFLICT (id) DO UPDATE SET url=EXCLUDED.url
+ WHERE product_images.product_id=EXCLUDED.product_id
+   AND product_images.variant_id=EXCLUDED.variant_id
  RETURNING id
 )
 INSERT INTO inventories (id,variant_id,quantity_on_hand,quantity_reserved)

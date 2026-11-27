@@ -15,10 +15,17 @@ export default function CheckoutPage() {
         <ChevronRight size={15} />
         <span>Thanh toán</span>
       </nav>
+      <div className="checkout-steps" aria-label="Tiến trình đặt hàng">
+        <Link to="/cart" className="checkout-step done"><span>✓</span> Giỏ hàng</Link>
+        <span className="checkout-step-sep" aria-hidden="true" />
+        <div className="checkout-step active"><span>2</span> Thanh toán</div>
+        <span className="checkout-step-sep" aria-hidden="true" />
+        <div className="checkout-step"><span>3</span> Hoàn tất</div>
+      </div>
       <div className="checkout-heading">
-        <span className="eyebrow">NAOH · CHECKOUT</span>
+        <span className="eyebrow">NAOH · THANH TOÁN</span>
         <h1>Thông tin thanh toán</h1>
-        <p>Kiểm tra địa chỉ và sản phẩm trước khi xác nhận đơn COD.</p>
+        <p>Kiểm tra địa chỉ nhận hàng và sản phẩm trước khi xác nhận đơn.</p>
       </div>
       {checkout.recovering ? <section className="checkout-card">
         <h2>Kiểm tra kết quả đơn vừa gửi</h2>

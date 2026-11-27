@@ -1,6 +1,7 @@
-import { SlidersHorizontal, Search } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ProductSort } from "../types";
+
 type Props = {
   query: string;
   sort: ProductSort;
@@ -8,6 +9,7 @@ type Props = {
   onSortChange: (value: ProductSort) => void;
   onOpenFilters: () => void;
 };
+
 export function ListingToolbar({
   query,
   sort,
@@ -17,10 +19,11 @@ export function ListingToolbar({
 }: Props) {
   const [input, setInput] = useState(query);
   useEffect(() => setInput(query), [query]);
+
   return (
     <div className="listing-toolbar">
       <div className="listing-search">
-        <Search size={18} />
+        <Search size={17} aria-hidden="true" />
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -33,15 +36,34 @@ export function ListingToolbar({
             onChange={(event) => setInput(event.target.value)}
             placeholder="Tìm tên sản phẩm, cửa hàng..."
           />
+          {input && (
+            <button
+              type="button"
+              className="search-clear"
+              aria-label="Xóa từ khóa"
+              onClick={() => {
+                setInput("");
+                if (query) onSearch("");
+              }}
+            >
+              <X size={14} />
+            </button>
+          )}
           <button type="submit">Tìm</button>
         </form>
       </div>
-      <button className="listing-filter-toggle" onClick={onOpenFilters}>
-        <SlidersHorizontal size={18} /> Bộ lọc
+
+      <button type="button" className="listing-filter-toggle" onClick={onOpenFilters}>
+        <SlidersHorizontal size={16} /> Bộ lọc
       </button>
+
       <label className="listing-sort">
         <span>Sắp xếp:</span>
-        <select aria-label="Sắp xếp sản phẩm" value={sort} onChange={(event) => onSortChange(event.target.value as ProductSort)}>
+        <select
+          aria-label="Sắp xếp sản phẩm"
+          value={sort}
+          onChange={(event) => onSortChange(event.target.value as ProductSort)}
+        >
           <option value="newest">Mới nhất</option>
           <option value="price-asc">Giá tăng dần</option>
           <option value="price-desc">Giá giảm dần</option>

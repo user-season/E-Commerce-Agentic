@@ -1,0 +1,193 @@
+/* ==========================================================================
+   NAOH Shop — System Toast Notification Viewport
+   ========================================================================== */
+
+.sys-toast-viewport {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(392px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.sys-toast {
+  --toast-accent: var(--success, #157a57);
+  --toast-icon-bg: var(--success-soft, #eaf7f1);
+  --toast-border: rgba(21, 122, 87, 0.22);
+
+  position: relative;
+  overflow: hidden;
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 13px 14px 15px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--ink, #181c20);
+  border: 1px solid var(--toast-border);
+  box-shadow:
+    0 14px 34px rgba(24, 28, 32, 0.14),
+    0 2px 8px rgba(24, 28, 32, 0.06);
+  animation: sys-toast-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sys-toast::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--toast-accent);
+}
+
+.sys-toast.is-closing {
+  animation: sys-toast-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.sys-toast--success {
+  --toast-accent: var(--success, #157a57);
+  --toast-icon-bg: var(--success-soft, #eaf7f1);
+  --toast-border: rgba(21, 122, 87, 0.24);
+}
+
+.sys-toast--error {
+  --toast-accent: var(--danger, #c43e32);
+  --toast-icon-bg: var(--danger-soft, #fdf0ee);
+  --toast-border: rgba(196, 62, 50, 0.28);
+}
+
+.sys-toast--warning {
+  --toast-accent: var(--warning, #b86b14);
+  --toast-icon-bg: var(--warning-soft, #fff6e6);
+  --toast-border: rgba(184, 107, 20, 0.28);
+}
+
+.sys-toast--info {
+  --toast-accent: #2563eb;
+  --toast-icon-bg: #eff6ff;
+  --toast-border: rgba(37, 99, 235, 0.24);
+}
+
+.sys-toast__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--toast-icon-bg);
+  color: var(--toast-accent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.sys-toast__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sys-toast__title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink, #181c20);
+}
+
+.sys-toast__message {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2, #363d45);
+  word-break: break-word;
+}
+
+.sys-toast__close {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted, #868e96);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.sys-toast__close:hover {
+  background: rgba(24, 28, 32, 0.06);
+  color: var(--ink, #181c20);
+}
+
+.sys-toast__progress {
+  position: absolute;
+  left: 4px;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--toast-accent);
+  opacity: 0.35;
+  transform-origin: left center;
+  animation: sys-toast-progress var(--toast-duration, 4000ms) linear forwards;
+}
+
+.sys-toast:hover .sys-toast__progress,
+.sys-toast:focus-within .sys-toast__progress {
+  animation-play-state: paused;
+}
+
+@keyframes sys-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, -6px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sys-toast-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0) scale(0.97);
+  }
+}
+
+@keyframes sys-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .sys-toast-viewport {
+    top: 12px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sys-toast,
+  .sys-toast.is-closing {
+    animation: none;
+  }
+}

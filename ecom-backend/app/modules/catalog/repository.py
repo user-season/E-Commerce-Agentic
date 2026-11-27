@@ -103,6 +103,45 @@ def public_product_stats(db: Session, product_id: UUID) -> tuple[float, int, int
     return float(average_rating), int(review_count), int(sold_count)
 
 
+def public_shop_stats(db: Session, shop_id: UUID) -> tuple[int, float, int]:
+    product_count = db.scalar(
+        select(func.count(Product.id))
+        .join(Category, Category.id == Product.category_id)
+        .where(
+            Product.shop_id == shop_id,
+            Product.status == "approved",
+            Category.is_active.is_(True),
+        )
+    ) or 0
+    average_rating, review_count = db.execute(
+        select(
+            func.coalesce(func.avg(ProductReview.rating), 0),
+            func.count(ProductReview.id),
+        )
+        .join(Product, Product.id == ProductReview.product_id)
+        .where(
+            Product.shop_id == shop_id,
+            ProductReview.status == "visible",
+        )
+    ).one()
+    return int(product_count), float(average_rating), int(review_count)
+
+
+def category_path_names(db: Session, category: Category) -> list[str]:
+    names: list[str] = [category.name]
+    visited = {category.id}
+    parent_id = category.parent_id
+    while parent_id is not None and parent_id not in visited and len(names) < 10:
+        parent = db.get(Category, parent_id)
+        if parent is None:
+            break
+        visited.add(parent.id)
+        names.append(parent.name)
+        parent_id = parent.parent_id
+    names.reverse()
+    return names
+
+
 def public_shop_ids(
     db: Session, *, product_search: str | None = None, category_id: UUID | None = None,
     brand: str | None = None, min_price: Decimal | None = None,

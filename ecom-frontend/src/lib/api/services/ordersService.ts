@@ -24,6 +24,19 @@ export interface CheckoutRequest extends CheckoutQuoteRequest {
   idempotency_key: string;
 }
 
+export interface DirectCheckoutQuoteRequest {
+  address_id: string;
+  payment_method: 'COD';
+  variant_id: string;
+  quantity: number;
+}
+
+export interface DirectCheckoutRequest extends DirectCheckoutQuoteRequest {
+  expected_total: string;
+  quote_token: string;
+  idempotency_key: string;
+}
+
 export interface CheckoutQuote {
   quote_token: string;
   subtotal_amount: number;
@@ -32,6 +45,16 @@ export interface CheckoutQuote {
   shipping_policy: string;
   shops: Array<{ shop_id: string; subtotal_amount: number; shipping_amount: number; total_amount: number }>;
   lines: Array<{ cart_item_id: string; quantity: number; unit_price: number; total_amount: number }>;
+}
+
+export interface DirectCheckoutQuote {
+  quote_token: string;
+  subtotal_amount: number;
+  shipping_amount: number;
+  total_amount: number;
+  shipping_policy: string;
+  shops: Array<{ shop_id: string; subtotal_amount: number; shipping_amount: number; total_amount: number }>;
+  line: { variant_id: string; quantity: number; unit_price: number; total_amount: number };
 }
 
 export async function quoteCheckout(payload: CheckoutQuoteRequest): Promise<CheckoutQuote> {
@@ -44,6 +67,29 @@ export async function quoteCheckout(payload: CheckoutQuoteRequest): Promise<Chec
     shipping_amount: normalizeMoney(value.shipping_amount), total_amount: normalizeMoney(value.total_amount) });
   return { ...quote, ...amounts(quote), shops: quote.shops.map((shop) => ({ ...shop, ...amounts(shop) })),
     lines: quote.lines.map((line) => ({ ...line, unit_price: normalizeMoney(line.unit_price), total_amount: normalizeMoney(line.total_amount) })) };
+}
+
+export async function quoteDirectCheckout(payload: DirectCheckoutQuoteRequest): Promise<DirectCheckoutQuote> {
+  type Amounts = { subtotal_amount: MoneyInput; shipping_amount: MoneyInput; total_amount: MoneyInput };
+  const quote = await apiPost<Omit<DirectCheckoutQuote, keyof Amounts | 'shops' | 'line'> & Amounts & {
+    shops: Array<Amounts & { shop_id: string }>;
+    line: { variant_id: string; quantity: number; unit_price: MoneyInput; total_amount: MoneyInput };
+  }>('/checkout/direct/quote', payload);
+  const amounts = (value: Amounts) => ({
+    subtotal_amount: normalizeMoney(value.subtotal_amount),
+    shipping_amount: normalizeMoney(value.shipping_amount),
+    total_amount: normalizeMoney(value.total_amount),
+  });
+  return {
+    ...quote,
+    ...amounts(quote),
+    shops: quote.shops.map((shop) => ({ ...shop, ...amounts(shop) })),
+    line: {
+      ...quote.line,
+      unit_price: normalizeMoney(quote.line.unit_price),
+      total_amount: normalizeMoney(quote.line.total_amount),
+    },
+  };
 }
 
 export interface OrderRead {
@@ -120,6 +166,16 @@ export async function checkout(payload: CheckoutRequest): Promise<OrderRead> {
   // response money is malformed; never turn a committed checkout into a retry prompt.
   let total = Number.NaN;
   try { total = normalizeMoney(order.total_amount); } catch { /* fetch order detail to recover display; preserve committed ID */ }
+  return { ...order, total_amount: total };
+}
+
+/**
+ * Đặt hàng trực tiếp từ trang sản phẩm (không cần đi qua giỏ hàng).
+ */
+export async function directCheckout(payload: DirectCheckoutRequest): Promise<OrderRead> {
+  const order = await apiPost<OrderResponse>("/checkout/direct", payload);
+  let total = Number.NaN;
+  try { total = normalizeMoney(order.total_amount); } catch { /* preserve committed ID */ }
   return { ...order, total_amount: total };
 }
 

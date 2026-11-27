@@ -14,6 +14,7 @@ import { ApiError, sellerService } from "../../lib/api";
 import type { ConversationRead } from "../../lib/api/services/sellerService";
 import { mergeMessages } from "../../features/marketplace/utils/messages";
 import { MessageHistoryButton } from "../../features/marketplace/components/MessageHistoryButton";
+import { CustomerNotificationsWorkspace } from "../../features/notifications/CustomerNotificationsWorkspace";
 
 export function WishlistPage() {
   const m = useMarketplace();
@@ -242,58 +243,7 @@ export function LoyaltyPage() {
 }
 
 export function NotificationsPage() {
-  const m = useMarketplace();
-
-  return (
-    <>
-      <PageHeading
-        title="Thông báo"
-        action={
-          m.notifications.length > 0 ? (
-            <button
-              type="button"
-              className="mini-link"
-              onClick={() =>
-                m.setNotifications((s) => s.map((n) => ({ ...n, read: true })))
-              }
-            >
-              Đánh dấu tất cả đã đọc
-            </button>
-          ) : undefined
-        }
-      />
-      {m.notifications.length === 0 ? (
-        <div className="workspace-card">
-          <p>Bạn không có thông báo mới nào.</p>
-        </div>
-      ) : (
-        <div className="workspace-stack">
-          {m.notifications.map((n) => (
-            <div key={n.id} className="workspace-card workspace-row">
-              <div>
-                <strong>
-                  {n.read ? "" : "● "}
-                  {n.title}
-                </strong>
-                <p>{n.body}</p>
-                <small>{n.createdAt}</small>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  m.setNotifications((s) =>
-                    s.map((x) => (x.id === n.id ? { ...x, read: !x.read } : x)),
-                  )
-                }
-              >
-                {n.read ? "Chưa đọc" : "Đã đọc"}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </>
-  );
+  return <CustomerNotificationsWorkspace />;
 }
 
 export function CustomerMessagesPage() {

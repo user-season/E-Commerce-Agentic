@@ -1,4 +1,5 @@
 import { Headphones, RotateCcw, ShieldCheck, Truck } from "lucide-react";
+
 const benefits = [
   {
     Icon: Truck,
@@ -7,26 +8,29 @@ const benefits = [
   },
   {
     Icon: RotateCcw,
-    title: "Đổi trả dễ dàng",
-    text: "Theo chính sách cửa hàng",
+    title: "Đổi trả linh hoạt",
+    text: "Hỗ trợ nhanh trong 7 ngày",
   },
   {
     Icon: ShieldCheck,
-    title: "An tâm mua sắm",
-    text: "Trải nghiệm demo an toàn",
+    title: "Mua sắm an tâm",
+    text: "Sản phẩm kiểm duyệt & rõ nguồn gốc",
   },
   {
     Icon: Headphones,
-    title: "Hỗ trợ tận tâm",
-    text: "Sẵn sàng giải đáp thắc mắc",
+    title: "Trợ lý AI 24/7",
+    text: "Tư vấn sản phẩm & tra cứu đơn ngay",
   },
 ];
+
 export function BenefitsSection() {
   return (
     <section className="benefits container" aria-label="Lợi ích mua sắm">
       {benefits.map(({ Icon, title, text }) => (
         <div key={title}>
-          <Icon size={26} />
+          <div className="benefit-icon" aria-hidden="true">
+            <Icon size={21} />
+          </div>
           <span>
             <b>{title}</b>
             <small>{text}</small>

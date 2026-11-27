@@ -122,13 +122,13 @@
 
 .rec-kpi-card {
   background: #fff;
-  border: 1px solid #e5e8ed;
-  border-radius: 10px;
-  padding: 18px 18px 16px;
+  border: 1px solid #e3e7ee;
+  border-radius: 14px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 4px 16px rgba(30, 41, 55, 0.03);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: border-color 0.15s, transform 0.15s;
 }
 
@@ -285,10 +285,10 @@
 /* Cards */
 .rec-card {
   background: #fff;
-  border: 1px solid #e5e8ed;
-  border-radius: 10px;
+  border: 1px solid #e3e7ee;
+  border-radius: 14px;
   padding: 22px 24px;
-  box-shadow: 0 4px 18px rgba(30, 41, 55, 0.03);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .rec-card-head {
@@ -318,14 +318,14 @@
 
 /* Active Deployment Hero */
 .rec-active-hero {
-  background: linear-gradient(125deg, #1f2b3d 0%, #2d4059 100%);
+  background: linear-gradient(135deg, #162232 0%, #233750 100%);
   color: #fff;
-  border-radius: 10px;
+  border-radius: 14px;
   padding: 22px 24px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  box-shadow: 0 10px 26px rgba(30, 41, 55, 0.14);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
 }
 
 .rec-active-hero.empty {

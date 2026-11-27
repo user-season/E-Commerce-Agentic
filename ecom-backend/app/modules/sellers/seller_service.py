@@ -9,6 +9,7 @@ from app.core.errors import conflict, not_found
 from app.modules.access.models import Role, UserRole
 from app.modules.catalog.models import Product, ProductVariant
 from app.modules.inventory.models import Inventory
+from app.modules.notifications.service import notify_user
 from app.modules.orders.models import OrderItem, ShopOrder
 from app.modules.reviews.models import ProductReview
 from app.modules.sellers.seller_models import SellerApplication, Shop, ShopMember, ShopConversation, ShopMessage
@@ -177,6 +178,17 @@ def send_message(db: Session, sender: User, conversation_id: UUID, body: str):
         raise conflict("Message cannot be empty")
     db.add(message)
     conversation.updated_at = datetime.now(timezone.utc)
+    if sender.id != conversation.customer_id:
+        shop = db.get(Shop, conversation.shop_id)
+        shop_name = shop.name if shop else "Gian hàng"
+        notify_user(
+            db,
+            user_id=conversation.customer_id,
+            category="message",
+            title=f"Tin nhắn mới từ {shop_name}",
+            body=message.body[:180],
+            link_url=f"/account/messages?shopId={conversation.shop_id}",
+        )
     db.commit()
     db.refresh(message)
     return MessageRead(
@@ -235,6 +247,14 @@ def approve(db: Session, admin: User, application_id: UUID) -> Shop:
         db.flush()
     if db.get(UserRole, (application.applicant_id, role.id)) is None:
         db.add(UserRole(user_id=application.applicant_id, role_id=role.id))
+    notify_user(
+        db,
+        user_id=application.applicant_id,
+        category="seller",
+        title="Hồ sơ mở gian hàng đã được phê duyệt",
+        body=f"Gian hàng {shop.name} đã sẵn sàng hoạt động. Bạn có thể truy cập kênh người bán để đăng sản phẩm.",
+        link_url="/seller/shop",
+    )
     try:
         db.commit()
     except IntegrityError as exc:

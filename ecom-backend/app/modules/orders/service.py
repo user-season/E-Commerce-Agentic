@@ -14,6 +14,7 @@ from app.core.config import get_settings
 from app.modules.carts.models import Cart, CartItem
 from app.modules.catalog.models import Product, ProductVariant, Category
 from app.modules.inventory.models import Inventory, InventoryMovement
+from app.modules.notifications.service import notify_user
 from app.modules.orders.models import Order, OrderItem, ShopOrder, OrderStatusHistory
 from app.modules.orders.repository import (
     order_lines, order_lines_for_shop_orders, shop_orders, shop_orders_for_orders,
@@ -161,6 +162,169 @@ def checkout_quote(db: Session, user: User, address_id: UUID, payment_method: st
     return _checkout_data(db, user, address_id, payment_method, cart_item_ids)[4]
 
 
+def _direct_checkout_data(db: Session, user: User, address_id: UUID, payment_method: str,
+                          variant_id: UUID, quantity: int):
+    """Shared direct-checkout quote/commit validation. Never mutates cart or inventory."""
+    if payment_method != "COD":
+        raise conflict("Only COD is implemented. Online payment gateway is not connected")
+    if quantity < 1 or quantity > 99:
+        raise conflict("Quantity must be between 1 and 99")
+    address = db.scalar(select(Address).where(Address.id == address_id, Address.user_id == user.id)
+                        .with_for_update().execution_options(populate_existing=True))
+    if not address:
+        raise not_found("Address")
+    # Preserve the exact entity-type lock ordering used by cart checkout:
+    # ProductVariant -> Product -> Shop -> Category -> Inventory.
+    variant = db.scalar(
+        select(ProductVariant).where(ProductVariant.id == variant_id)
+        .order_by(ProductVariant.id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if not variant or not variant.is_active:
+        raise conflict("Variant is no longer available")
+    product = db.scalar(
+        select(Product).where(Product.id == variant.product_id)
+        .order_by(Product.id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if not product:
+        raise conflict("A product is no longer available")
+    shop = db.scalar(
+        select(Shop).where(Shop.id == product.shop_id)
+        .order_by(Shop.id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    category = db.scalar(
+        select(Category).where(Category.id == product.category_id)
+        .order_by(Category.id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if (product.status != "approved" or not shop or shop.status != "active" or shop.is_on_vacation
+            or not category or not category.is_active):
+        raise conflict("A product is no longer available")
+    stock = db.scalar(
+        select(Inventory).where(Inventory.variant_id == variant.id)
+        .order_by(Inventory.variant_id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if stock is None or stock.quantity_on_hand - stock.quantity_reserved < quantity:
+        raise conflict(f"Insufficient inventory for SKU {variant.sku}")
+
+    subtotal = variant.price * quantity
+    snapshot = {key: getattr(address, key) for key in (
+        "recipient_name", "recipient_phone", "province", "district", "ward", "address_line")}
+    quote_line = [str(variant.id), str(shop.id), quantity, format(variant.price, ".2f")]
+    quote = {
+        "subtotal_amount": subtotal,
+        "shipping_amount": Decimal("0.00"),
+        "total_amount": subtotal,
+        "shipping_policy": "FREE_SHIPPING",
+        "shops": [{
+            "shop_id": shop.id,
+            "subtotal_amount": subtotal,
+            "shipping_amount": Decimal("0.00"),
+            "total_amount": subtotal,
+        }],
+        "line": {
+            "variant_id": variant.id,
+            "quantity": quantity,
+            "unit_price": variant.price,
+            "total_amount": subtotal,
+        },
+    }
+    consent = json.dumps({
+        "user": str(user.id),
+        "address_id": str(address_id),
+        "address": snapshot,
+        "line": quote_line,
+        "shipping_policy": quote["shipping_policy"],
+        "shipping_amount": "0.00",
+        "payment_method": payment_method,
+    }, sort_keys=True, separators=(",", ":"))
+    quote["quote_token"] = hmac.new(
+        get_settings().JWT_SECRET.encode(),
+        ("direct-checkout-quote:" + consent).encode(),
+        hashlib.sha256,
+    ).hexdigest()
+    return product, variant, shop, stock, snapshot, quote
+
+
+def direct_checkout_quote(db: Session, user: User, address_id: UUID, payment_method: str,
+                          variant_id: UUID, quantity: int):
+    return _direct_checkout_data(db, user, address_id, payment_method, variant_id, quantity)[5]
+
+
+def direct_checkout(db: Session, user: User, address_id: UUID, payment_method: str,
+                    variant_id: UUID, quantity: int, expected_total: Decimal,
+                    quote_token: str, idempotency_key: UUID) -> Order:
+    request_hash = hashlib.sha256(json.dumps({
+        "mode": "direct",
+        "address": str(address_id),
+        "payment": payment_method,
+        "variant_id": str(variant_id),
+        "quantity": quantity,
+        "expected_total": format(expected_total, ".2f"),
+        "quote": quote_token,
+    }, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    db.get(User, user.id, with_for_update=True, populate_existing=True)
+    existing = db.scalar(select(Order).where(Order.user_id == user.id, Order.idempotency_key == idempotency_key))
+    if existing:
+        if existing.checkout_request_hash != request_hash:
+            raise conflict("Idempotency key was already used for a different checkout")
+        return existing
+    product, variant, shop, stock, snapshot, quote = _direct_checkout_data(
+        db, user, address_id, payment_method, variant_id, quantity,
+    )
+    if expected_total != quote["total_amount"] or not hmac.compare_digest(quote_token, quote["quote_token"]):
+        raise conflict("Product prices changed or quote expired. Refresh the quote and confirm the new total")
+    stock.quantity_reserved += quantity
+    total = quote["total_amount"]
+    order = Order(
+        user_id=user.id,
+        order_number=f"NAOH-{uuid4().hex[:16].upper()}",
+        status="PENDING",
+        total_amount=total,
+        shipping_address_snapshot=snapshot,
+        shipping_amount=quote["shipping_amount"],
+        shipping_policy=quote["shipping_policy"],
+        idempotency_key=idempotency_key,
+        checkout_request_hash=request_hash,
+    )
+    db.add(order)
+    db.flush()
+    shop_order = ShopOrder(
+        order_id=order.id,
+        shop_id=shop.id,
+        status="PENDING",
+        subtotal_amount=total,
+    )
+    db.add(shop_order)
+    db.flush()
+    db.add(OrderItem(
+        shop_order_id=shop_order.id,
+        product_id=product.id,
+        variant_id=variant.id,
+        product_name=product.name,
+        sku_snapshot=variant.sku,
+        attributes_snapshot=dict(variant.attributes),
+        unit_price=variant.price,
+        quantity=quantity,
+        total_amount=total,
+    ))
+    db.add(Payment(order_id=order.id, method="COD", amount=total, status="PENDING"))
+    notify_user(
+        db,
+        user_id=user.id,
+        category="order",
+        title="Đặt hàng thành công",
+        body=f"Đơn hàng #{order.order_number} đã được ghi nhận và đang chờ gian hàng xác nhận.",
+        link_url=f"/account/orders/{order.id}",
+    )
+    db.commit()
+    db.refresh(order)
+    return order
+
+
 def checkout(db: Session, user: User, address_id: UUID, payment_method: str,
              cart_item_ids: list[UUID], expected_total: Decimal,
              quote_token: str, idempotency_key: UUID) -> Order:
@@ -201,6 +365,14 @@ def checkout(db: Session, user: User, address_id: UUID, payment_method: str,
                              attributes_snapshot=dict(variant.attributes), unit_price=variant.price,
                              quantity=qty, total_amount=line_total))
     db.add(Payment(order_id=order.id, method="COD", amount=total, status="PENDING"))
+    notify_user(
+        db,
+        user_id=user.id,
+        category="order",
+        title="Đặt hàng thành công",
+        body=f"Đơn hàng #{order.order_number} đã được ghi nhận và đang chờ gian hàng xác nhận.",
+        link_url=f"/account/orders/{order.id}",
+    )
     for item in items:
         db.delete(item)
     db.commit()
@@ -355,6 +527,15 @@ def _release_stock(db: Session, part: ShopOrder, *, consume: bool) -> None:
             ))
 
 
+ORDER_NOTIFICATION_COPY = {
+    "CONFIRMED": ("Đơn hàng đã được xác nhận", "đã được gian hàng xác nhận."),
+    "PROCESSING": ("Đơn hàng đang chuẩn bị", "đang được gian hàng đóng gói và chuẩn bị giao."),
+    "SHIPPED": ("Đơn hàng đang được giao", "đã bàn giao cho đơn vị vận chuyển."),
+    "DELIVERED": ("Đơn hàng đã giao thành công", "đã giao thành công. Bạn có thể vào trang sản phẩm để đánh giá."),
+    "CANCELLED": ("Đơn hàng đã bị hủy", "đã chuyển sang trạng thái hủy."),
+}
+
+
 def _set_status(db: Session, actor: User, part: ShopOrder, new_status: str):
     old = part.status
     part.status = new_status
@@ -365,6 +546,16 @@ def _set_status(db: Session, actor: User, part: ShopOrder, new_status: str):
     order = db.get(Order, part.order_id)
     db.flush()
     _order_summary(db, order)
+    if order is not None and new_status in ORDER_NOTIFICATION_COPY:
+        title, suffix = ORDER_NOTIFICATION_COPY[new_status]
+        notify_user(
+            db,
+            user_id=order.user_id,
+            category="order",
+            title=title,
+            body=f"Đơn hàng #{order.order_number} {suffix}",
+            link_url=f"/account/orders/{order.id}",
+        )
     db.commit()
     db.refresh(part)
     return part

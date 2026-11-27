@@ -297,7 +297,14 @@ def test_seller_admin_customer_end_to_end(client, db):
     public_reviews = client.get(f'/api/v1/reviews/product/{product_id}').json()
     assert public_reviews['review_count'] == 1
     assert len(public_reviews['items']) == 1
-    assert set(public_reviews['items'][0]) == {'rating', 'comment', 'created_at'}
+    assert set(public_reviews['items'][0]) == {
+        'id',
+        'rating',
+        'comment',
+        'created_at',
+        'seller_reply',
+        'seller_replied_at',
+    }
 
 
 def test_seller_can_cancel_before_shipment_and_releases_inventory(client, db):

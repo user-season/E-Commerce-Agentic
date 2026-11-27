@@ -22,6 +22,22 @@ def checkout_quote(payload: schemas.CheckoutQuoteRequest, db: DB, user: CurrentU
     return service.checkout_quote(db, user, payload.address_id, payload.payment_method, payload.cart_item_ids)
 
 
+@router.post("/checkout/direct/quote", response_model=schemas.DirectCheckoutQuoteRead)
+def direct_checkout_quote(payload: schemas.DirectCheckoutQuoteRequest, db: DB, user: CurrentUser):
+    return service.direct_checkout_quote(
+        db, user, payload.address_id, payload.payment_method, payload.variant_id, payload.quantity,
+    )
+
+
+@router.post("/checkout/direct", response_model=schemas.OrderRead, status_code=201)
+def direct_checkout(payload: schemas.DirectCheckoutRequest, db: DB, user: CurrentUser):
+    return service.direct_checkout(
+        db, user, payload.address_id, payload.payment_method, payload.variant_id, payload.quantity,
+        expected_total=payload.expected_total, quote_token=payload.quote_token,
+        idempotency_key=payload.idempotency_key,
+    )
+
+
 @router.get("/orders", response_model=schemas.OrderPage)
 def my_orders(
     db: DB,

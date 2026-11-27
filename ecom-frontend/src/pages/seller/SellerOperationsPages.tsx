@@ -9,6 +9,7 @@ import type {
 } from "../../lib/api/services/sellerService";
 import { mergeMessages } from "../../features/marketplace/utils/messages";
 import { MessageHistoryButton } from "../../features/marketplace/components/MessageHistoryButton";
+import { SellerReviewsWorkspace } from "../../features/reviews/SellerReviewsWorkspace";
 import { vnd } from "../../data/store";
 import {
   Field,
@@ -512,126 +513,7 @@ export function SellerVoucherPage() {
 }
 
 export function SellerReviewsPage() {
-  const m = useMarketplace();
-  const [shops, setShops] = useState<ShopRead[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [productsLoading, setProductsLoading] = useState(false);
-  const [productsError, setProductsError] = useState<string | null>(null);
-  const [retry, setRetry] = useState(0);
-  const [replies, setReplies] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    sellerService
-      .getMyShops()
-      .then((data) => setShops(data))
-      .catch(() => setShops([]))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const productIds = [...new Set(m.reviews.map((review) => review.productId))];
-  const missingIds = productIds.filter((id) =>
-    !m.products.some(
-      (product) => String(product.id) === String(id) && !product.summaryOnly,
-    ),
-  );
-  useEffect(() => {
-    let active = true;
-    if (!missingIds.length) {
-      setProductsLoading(false);
-      setProductsError(null);
-      return () => { active = false; };
-    }
-    setProductsLoading(true);
-    setProductsError(null);
-    m.ensureProducts(missingIds).catch(() => {
-      if (active) {
-        setProductsError(
-          "Không thể tải thông tin sản phẩm đánh giá. Vui lòng thử lại.",
-        );
-      }
-    }).finally(() => {
-      if (active) setProductsLoading(false);
-    });
-    return () => { active = false; };
-  }, [m.ensureProducts, JSON.stringify(missingIds), retry]);
-
-  const activeShop = shops[0];
-  const ownReviews = activeShop
-    ? m.reviews.filter((r) =>
-        m.products.some(
-          (p) => String(p.id) === String(r.productId) && p.sellerId === activeShop.id,
-        ),
-      )
-    : [];
-
-  return (
-    <>
-      <PageHeading
-        title="Đánh giá của khách hàng"
-        description="Xem phản hồi và phản hồi đánh giá từ người mua."
-      />
-
-      {loading ? (
-        <div className="workspace-card">
-          <p>Đang tải đánh giá...</p>
-        </div>
-      ) : shops.length === 0 ? (
-        <div className="workspace-card">
-          <p>Bạn chưa có gian hàng nào.</p>
-        </div>
-      ) : productsLoading ? (
-        <div className="workspace-card"><p role="status">Đang tải thông tin sản phẩm đánh giá...</p></div>
-      ) : productsError ? (
-        <div className="workspace-card" role="alert"><p>{productsError}</p><button type="button" onClick={() => setRetry((value) => value + 1)}>Thử lại</button></div>
-      ) : ownReviews.length === 0 ? (
-        <div className="workspace-card">
-          <p>Chưa có đánh giá nào cho sản phẩm thuộc gian hàng của bạn.</p>
-        </div>
-      ) : (
-        <div className="workspace-stack">
-          {ownReviews.map((r) => (
-            <div className="workspace-card" key={r.id}>
-              <div className="workspace-row">
-                <b>
-                  {m.products.find((p) => String(p.id) === String(r.productId))?.name ||
-                    "Sản phẩm"}
-                </b>
-                <Pill status={r.status} />
-              </div>
-              <p>
-                ★ {r.rating}/5 · {r.author}
-              </p>
-              <p>{r.comment}</p>
-              {r.reply && <blockquote>Đã phản hồi: {r.reply}</blockquote>}
-              <div className="actions">
-                <input
-                  placeholder="Phản hồi đánh giá..."
-                  value={replies[r.id] ?? ""}
-                  onChange={(e) =>
-                    setReplies((s) => ({ ...s, [r.id]: e.target.value }))
-                  }
-                />
-                <button
-                  onClick={() => {
-                    m.setReviews((x) =>
-                      x.map((y) =>
-                        y.id === r.id
-                          ? { ...y, reply: replies[r.id] ?? "" }
-                          : y,
-                      ),
-                    );
-                    setReplies((s) => ({ ...s, [r.id]: "" }));
-                  }}
-                >
-                  Gửi phản hồi
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </>
-  );
+  return <SellerReviewsWorkspace />;
 }
 
 export function SellerMessagesPage() {

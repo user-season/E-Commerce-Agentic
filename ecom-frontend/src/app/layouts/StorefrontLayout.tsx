@@ -1,5 +1,4 @@
 import { Outlet, useNavigate, useLocation } from 'react-router';
-import { BadgeCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
@@ -8,6 +7,7 @@ import { useShop } from '../providers/ShopProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useMarketplace } from '../providers/MarketplaceProvider';
 import { ChatWidget } from '../../components/chat/ChatWidget';
+import { ToastViewport } from '../../components/ui/ToastViewport';
 
 export function StorefrontLayout() {
   const navigate = useNavigate();
@@ -47,6 +47,7 @@ export function StorefrontLayout() {
         isAdmin={auth.isAdmin}
         isSeller={auth.isSeller}
         isCustomer={auth.isCustomer}
+        categories={market.categories}
         onLogout={() => {
           auth.logout();
           shop.notify('Đã đăng xuất thành công');
@@ -56,15 +57,7 @@ export function StorefrontLayout() {
       <Footer />
       <CartDrawer open={open} onClose={() => setOpen(false)} />
       <ChatWidget key={auth.user?.id ?? "guest"} />
-      {shop.toast && (
-        <div className="toast" role="status">
-          <BadgeCheck size={18} />
-          {shop.toast}
-          <button onClick={shop.dismissToast} aria-label="Đóng thông báo">
-            <X size={16} />
-          </button>
-        </div>
-      )}
+      <ToastViewport legacyMessage={shop.toast} onDismissLegacy={shop.dismissToast} />
     </>
   );
 }

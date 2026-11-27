@@ -45,7 +45,7 @@ export function AddressSection({ addresses, loading, selected, onChange }: Props
                   {a.recipient_name} · {a.recipient_phone}
                 </strong>
                 <small>
-                  {a.address_line}, {a.ward}, {a.district}, {a.province}
+                  {[a.address_line, a.ward, a.district, a.province].filter(Boolean).join(', ')}
                 </small>
                 {a.is_default && <em>Mặc định</em>}
               </span>

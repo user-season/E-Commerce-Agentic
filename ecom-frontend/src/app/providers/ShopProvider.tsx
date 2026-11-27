@@ -5,6 +5,12 @@ import { useAuth } from './AuthProvider';
 import { ApiError, cartService, usersService } from '../../lib/api';
 import type { CartRead as ApiCartRead } from '../../lib/api/services/cartService';
 import { mapCartLine } from '../../features/cart/utils/mapCartLine';
+import {
+  toast as toastStore,
+  useToasts,
+  type ToastOptions,
+  type ToastVariant,
+} from '../../lib/toast';
 
 export type CartItem = { productId: number | string; variantId: string; quantity: number };
 export type CartLine = CartItem & { key: string; cartItemId?: string; product: Product; variant: Variant; unitPrice: number; lineTotal: number };
@@ -97,8 +103,8 @@ type ShopContextValue = {
   wishlist: Array<number | string>;
   toggleWishlist: (id: number | string) => void;
   toast: string;
-  notify: (message: string) => void;
-  dismissToast: () => void;
+  notify: (message: string, options?: ToastVariant | ToastOptions) => void;
+  dismissToast: (id?: string) => void;
   prepareCheckout: (keys: string[]) => void;
   selectedCheckoutLines: () => CartLine[];
   clearSelectedCheckout: () => void;
@@ -130,7 +136,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [serverWishlist, setServerWishlist] = useState<Array<number | string>>([]);
   const wishlistMutations = useRef(new Set<string>());
   const [wishlistAccount, setWishlistAccount] = useState<string | null>(null);
-  const [toast, setToast] = useState('');
+  const activeToasts = useToasts();
+  const toast = activeToasts.find((item) => !item.closing)?.message ?? '';
+  const notify = useCallback((message: string, options?: ToastVariant | ToastOptions) => {
+    toastStore.notify(message, options);
+  }, []);
+  const dismissToast = useCallback((id?: string) => {
+    toastStore.dismiss(id);
+  }, []);
   const displayedWishlist = auth.status === 'authenticated'
     ? wishlistAccount === accountKey ? serverWishlist : []
     : auth.status === 'unauthenticated' ? wishlist : [];
@@ -164,7 +177,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!guestProductIds.length || isServerCart) return;
     market.ensureProducts(guestProductIds)
-      .catch(() => setToast('Không thể tải sản phẩm trong giỏ hàng. Vui lòng thử lại.'));
+      .catch(() => toastStore.error('Không thể tải sản phẩm trong giỏ hàng. Vui lòng thử lại.'));
   }, [guestProductKey, isServerCart, market.ensureProducts]);
   useEffect(() => persist(GUEST_WISHLIST_KEY, wishlist), [wishlist]);
   useEffect(() => {
@@ -185,15 +198,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         setWishlistAccount(accountKey);
       }
     }).catch((error: unknown) => {
-      if (active) setToast(error instanceof ApiError ? error.message : 'Không thể tải danh sách yêu thích.');
+      if (active) toastStore.error(error instanceof ApiError ? error.message : 'Không thể tải danh sách yêu thích.');
     });
     return () => { active = false; };
   }, [auth.status, accountKey]);
-  useEffect(() => {
-    if (!toast) return;
-    const t = window.setTimeout(() => setToast(''), 3400);
-    return () => window.clearTimeout(t);
-  }, [toast]);
 
   const cartLines = useMemo(() => isServerCart
     ? (loadedAccount === accountKey ? serverCart.items.map(mapCartLine) : [])
@@ -240,12 +248,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       const message = error instanceof ApiError ? error.message : 'Không thể cập nhật giỏ hàng.';
       setCartError(message);
-      setToast(message);
+      toastStore.error(message);
       throw error;
     }
     // The mutation already succeeded. A failed GET must not invite duplicate writes.
     try { await refreshCart(); }
-    catch { setToast('Đã lưu thay đổi. Chưa đồng bộ được giỏ hàng; vui lòng tải lại giỏ.'); }
+    catch { toastStore.warning('Đã lưu thay đổi. Chưa đồng bộ được giỏ hàng; vui lòng tải lại giỏ.'); }
   }, [refreshCart]);
 
   const addItem = async (productId: number | string, quantity = 1, variantId?: string, productOverride?: Product) => {
@@ -254,7 +262,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       ? product?.variants.find((item) => item.id === variantId)
       : product && defaultVariant(product);
     if (!variant || !product || variant.stock <= 0) {
-      setToast('Sản phẩm không khả dụng hoặc đã hết hàng');
+      toastStore.warning('Sản phẩm không khả dụng hoặc đã hết hàng');
       return;
     }
     if (productOverride) {
@@ -274,7 +282,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         return [...previous, { productId: product.id, variantId: variant.id, quantity: Math.min(quantity, variant.stock, 99) }];
       });
     }
-    setToast('Đã thêm sản phẩm vào giỏ hàng');
+    toastStore.success('Đã thêm sản phẩm vào giỏ hàng');
   };
 
   const setQuantity = async (key: string, quantity: number) => {
@@ -317,11 +325,15 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const toggleWishlist = async (id: number | string) => {
     const strId = String(id);
     if (!isServerCart) {
-      setWishlist(previous => {
-        const exists = previous.some(x => String(x) === strId);
-        setToast(exists ? 'Đã xóa khỏi danh sách yêu thích' : 'Đã thêm vào danh sách yêu thích');
-        return exists ? previous.filter(x => String(x) !== strId) : [...previous, id];
-      });
+      const exists = wishlist.some(x => String(x) === strId);
+      setWishlist(previous =>
+        exists ? previous.filter(x => String(x) !== strId) : [...previous, id],
+      );
+      if (exists) {
+        toastStore.info('Đã xóa khỏi danh sách yêu thích');
+      } else {
+        toastStore.success('Đã thêm vào danh sách yêu thích');
+      }
       return;
     }
     if (wishlistAccount !== accountKey) return;
@@ -335,10 +347,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setServerWishlist(previous => exists
         ? previous.filter(x => String(x) !== strId)
         : [...previous, strId]);
-      setToast(exists ? 'Đã xóa khỏi danh sách yêu thích' : 'Đã thêm vào danh sách yêu thích');
+      if (exists) {
+        toastStore.info('Đã xóa khỏi danh sách yêu thích');
+      } else {
+        toastStore.success('Đã thêm vào danh sách yêu thích');
+      }
     } catch (error) {
       if (currentAccount.current === accountKey) {
-        setToast(error instanceof ApiError ? error.message : 'Không thể cập nhật danh sách yêu thích.');
+        toastStore.error(error instanceof ApiError ? error.message : 'Không thể cập nhật danh sách yêu thích.');
       }
     } finally {
       wishlistMutations.current.delete(strId);
@@ -389,8 +405,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     wishlist: displayedWishlist,
     toggleWishlist,
     toast,
-    notify: setToast,
-    dismissToast: () => setToast(''),
+    notify,
+    dismissToast,
     prepareCheckout,
     selectedCheckoutLines,
     clearSelectedCheckout,

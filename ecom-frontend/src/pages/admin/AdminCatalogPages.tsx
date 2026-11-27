@@ -1,8 +1,26 @@
 import { useEffect, useState } from "react";
+import {
+  Check,
+  Eye,
+  FolderTree,
+  PackageCheck,
+  Search,
+  Tag,
+  X,
+} from "lucide-react";
 import { Link } from "react-router";
-import { adminService, catalogService, type ProductModerationItem } from "../../lib/api";
+import {
+  adminService,
+  catalogService,
+  type ProductModerationItem,
+} from "../../lib/api";
 import { useShop } from "../../app/providers/ShopProvider";
-import { PageHeading, Pill } from "../../features/marketplace/components/WorkspaceLayout";
+import {
+  AdminEmptyState,
+  AdminPageHeader,
+  AdminStatusBadge,
+  shortUuid,
+} from "../../features/admin/components/AdminUi";
 
 export function AdminModerationPage() {
   const [items, setItems] = useState<ProductModerationItem[]>([]);
@@ -22,11 +40,19 @@ export function AdminModerationPage() {
     loadPending();
   }, []);
 
-  const handleModerate = async (productId: string, decision: "approved" | "rejected") => {
-    const reason = decision === "rejected" ? window.prompt("Lý do từ chối:") || "Không đáp ứng tiêu chuẩn" : undefined;
+  const handleModerate = async (
+    productId: string,
+    decision: "approved" | "rejected",
+  ) => {
+    const reason =
+      decision === "rejected"
+        ? window.prompt("Lý do từ chối:") || "Không đáp ứng tiêu chuẩn"
+        : undefined;
     try {
       await adminService.moderateProduct(productId, decision, reason);
-      shop.notify(`Đã ${decision === "approved" ? "phê duyệt" : "từ chối"} sản phẩm`);
+      shop.notify(
+        `Đã ${decision === "approved" ? "phê duyệt" : "từ chối"} sản phẩm`,
+      );
       loadPending();
     } catch {
       shop.notify("Kiểm duyệt thất bại");
@@ -34,68 +60,102 @@ export function AdminModerationPage() {
   };
 
   return (
-    <>
-      <PageHeading
+    <div className="adm-page">
+      <AdminPageHeader
+        eyebrow="KIỂM DUYỆT HÀNG HÓA"
         title="Kiểm duyệt sản phẩm"
-        description="Duyệt hoặc từ chối các sản phẩm người bán đã gửi lên hệ thống."
+        count={items.length}
+        countTone={items.length > 0 ? "warn" : "default"}
+        description="Kiểm tra nội dung, hình ảnh và biến thể trước khi cho phép sản phẩm hiển thị trên sàn."
       />
+
       {loading ? (
-        <div className="workspace-card"><p>Đang tải danh sách chờ duyệt từ database...</p></div>
+        <div className="adm-card adm-card-pad" role="status">
+          <p className="adm-subtitle" style={{ margin: 0 }}>
+            Đang tải danh sách chờ duyệt từ database...
+          </p>
+        </div>
       ) : items.length === 0 ? (
-        <div className="workspace-card">
-          <p>Không có sản phẩm nào đang chờ kiểm duyệt.</p>
-        </div>
+        <AdminEmptyState
+          icon={<PackageCheck size={22} />}
+          title="Hàng đợi kiểm duyệt trống"
+          description="Không có sản phẩm nào đang chờ kiểm duyệt."
+        />
       ) : (
-        <div className="workspace-card table-scroll">
-          <table className="workspace-table">
-            <thead>
-              <tr>
-                <th>Tên sản phẩm</th>
-                <th>Slug</th>
-                <th>Shop ID</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((p) => (
-                <tr key={p.id}>
-                  <td><strong>{p.name}</strong></td>
-                  <td>{p.slug}</td>
-                  <td><small>{p.shop_id}</small></td>
-                  <td><Pill status={p.status} /></td>
-                  <td>
-                    <div className="actions">
-                      <Link className="mini-link" to={`/admin/moderation/${p.id}`}>Xem chi tiết</Link>
-                      <button
-                        type="button"
-                        className="btn btn-dark"
-                        onClick={() => handleModerate(p.id, "approved")}
-                      >
-                        Phê duyệt
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleModerate(p.id, "rejected")}
-                      >
-                        Từ chối
-                      </button>
-                    </div>
-                  </td>
+        <section className="adm-card">
+          <div className="adm-table-wrap">
+            <table className="adm-table">
+              <thead>
+                <tr>
+                  <th>Sản phẩm</th>
+                  <th>Slug</th>
+                  <th>Shop ID</th>
+                  <th>Trạng thái</th>
+                  <th className="actions-col">Thao tác</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {items.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <div className="adm-entity-meta">
+                        <strong>{p.name}</strong>
+                        <small>{shortUuid(p.id)}</small>
+                      </div>
+                    </td>
+                    <td>
+                      <code className="adm-mono">{p.slug}</code>
+                    </td>
+                    <td>
+                      <code className="adm-mono" title={p.shop_id}>
+                        {shortUuid(p.shop_id)}
+                      </code>
+                    </td>
+                    <td>
+                      <AdminStatusBadge status={p.status} />
+                    </td>
+                    <td className="actions-col">
+                      <div className="adm-row-actions">
+                        <Link
+                          className="adm-btn adm-btn-sm"
+                          to={`/admin/moderation/${p.id}`}
+                        >
+                          <Eye size={13} />
+                          Xem chi tiết
+                        </Link>
+                        <button
+                          type="button"
+                          className="adm-btn adm-btn-sm adm-btn-success"
+                          onClick={() => handleModerate(p.id, "approved")}
+                        >
+                          <Check size={13} />
+                          Phê duyệt
+                        </button>
+                        <button
+                          type="button"
+                          className="adm-btn adm-btn-sm adm-btn-danger"
+                          onClick={() => handleModerate(p.id, "rejected")}
+                        >
+                          <X size={13} />
+                          Từ chối
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
-    </>
+    </div>
   );
 }
-
 export function AdminCatalogPage() {
   const [categories, setCategories] = useState<string[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     Promise.allSettled([
@@ -112,56 +172,105 @@ export function AdminCatalogPage() {
     });
   }, []);
 
+  const term = query.trim().toLowerCase();
+  const filteredCategories = term
+    ? categories.filter((c) => c.toLowerCase().includes(term))
+    : categories;
+  const filteredBrands = term
+    ? brands.filter((b) => b.toLowerCase().includes(term))
+    : brands;
+
   return (
-    <>
-      <PageHeading
-        title="Danh mục & thương hiệu"
-        description="Dữ liệu danh mục và thương hiệu được đồng bộ từ cơ sở dữ liệu."
+    <div className="adm-page">
+      <AdminPageHeader
+        eyebrow="PHÂN LOẠI SẢN PHẨM"
+        title="Danh mục & Thương hiệu"
+        description="Dữ liệu danh mục ngành hàng và thương hiệu đang được đồng bộ từ cơ sở dữ liệu."
       />
+
+      <div className="adm-toolbar">
+        <div className="adm-search-box">
+          <Search size={15} />
+          <input
+            placeholder="Lọc nhanh danh mục hoặc thương hiệu..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Lọc danh mục hoặc thương hiệu"
+          />
+        </div>
+        <div className="adm-summary-strip">
+          <span className="adm-summary-pill">
+            Danh mục <strong>{categories.length}</strong>
+          </span>
+          <span className="adm-summary-pill">
+            Thương hiệu <strong>{brands.length}</strong>
+          </span>
+        </div>
+      </div>
+
       {loading ? (
-        <div className="workspace-card"><p>Đang tải dữ liệu từ database...</p></div>
+        <div className="adm-card adm-card-pad" role="status">
+          <p className="adm-subtitle" style={{ margin: 0 }}>
+            Đang tải dữ liệu từ database...
+          </p>
+        </div>
       ) : (
-        <div className="address-grid">
-          <div className="workspace-card workspace-form">
-            <h3>Danh mục ({categories.length})</h3>
-            {categories.length === 0 ? (
-              <p>Chưa có danh mục nào trong cơ sở dữ liệu.</p>
+        <div className="adm-split-grid">
+          <section className="adm-card">
+            <div className="adm-card-head">
+              <h3>
+                <FolderTree size={16} />
+                Danh mục ({filteredCategories.length})
+              </h3>
+            </div>
+            {filteredCategories.length === 0 ? (
+              <div className="adm-card-pad">
+                <p className="adm-subtitle" style={{ margin: 0 }}>
+                  Chưa có danh mục nào phù hợp.
+                </p>
+              </div>
             ) : (
-              categories.map((c) => (
-                <div className="workspace-row" key={c}>
-                  <span>{c}</span>
-                </div>
-              ))
+              <div className="adm-chip-list">
+                {filteredCategories.map((c, idx) => (
+                  <span className="adm-catalog-chip" key={c}>
+                    <span className="adm-catalog-index">
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    {c}
+                  </span>
+                ))}
+              </div>
             )}
-          </div>
-          <div className="workspace-card workspace-form">
-            <h3>Thương hiệu ({brands.length})</h3>
-            {brands.length === 0 ? (
-              <p>Chưa có thương hiệu nào trong cơ sở dữ liệu.</p>
+          </section>
+
+          <section className="adm-card">
+            <div className="adm-card-head">
+              <h3>
+                <Tag size={16} />
+                Thương hiệu ({filteredBrands.length})
+              </h3>
+            </div>
+            {filteredBrands.length === 0 ? (
+              <div className="adm-card-pad">
+                <p className="adm-subtitle" style={{ margin: 0 }}>
+                  Chưa có thương hiệu nào phù hợp.
+                </p>
+              </div>
             ) : (
-              brands.map((b) => (
-                <div className="workspace-row" key={b}>
-                  <span>{b}</span>
-                </div>
-              ))
+              <div className="adm-chip-list">
+                {filteredBrands.map((b, idx) => (
+                  <span className="adm-catalog-chip" key={b}>
+                    <span className="adm-catalog-index">
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    {b}
+                  </span>
+                ))}
+              </div>
             )}
-          </div>
+          </section>
         </div>
       )}
-    </>
-  );
-}
-
-export function AdminReviewReportsPage() {
-  return (
-    <>
-      <PageHeading
-        title="Kiểm duyệt đánh giá"
-        description="Xem nhận xét và xử lý vi phạm nội dung."
-      />
-      <div className="workspace-card">
-        <p>Không có báo cáo đánh giá vi phạm nào cần xử lý.</p>
-      </div>
-    </>
+    </div>
   );
 }

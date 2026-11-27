@@ -21,6 +21,7 @@ def add_address(payload: AddressCreate, db: DB, user: CurrentUser):
     if payload.is_default:
         for address in db.scalars(select(Address).where(Address.user_id == user.id)).all():
             address.is_default = False
+        db.flush()
     record = Address(user_id=user.id, **payload.model_dump())
     db.add(record)
     db.commit()

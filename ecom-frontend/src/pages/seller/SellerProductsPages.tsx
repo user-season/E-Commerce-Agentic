@@ -5,6 +5,7 @@ import { listBrands, listCategories, type BrandRead, type CategoryRead } from ".
 import { addSellerImage, addSellerVariant, adjustSellerStock, parseVariantInput, editableProduct, createSellerDraft, getSellerProduct, listSellerProducts, submitSellerProduct, saveSellerMetadata, SavedButRefreshFailed, type SellerProduct, type SellerProductDetail, type SellerVariant } from "../../lib/api/services/sellerProductsService";
 import { vnd } from "../../data/store";
 import { PageHeading, Field } from "../../features/marketplace/components/WorkspaceLayout";
+import { toast } from "../../lib/toast";
 
 const statusNames: Record<string, string> = { draft: "Bản nháp", pending: "Chờ duyệt", rejected: "Bị từ chối", approved: "Đã duyệt", archived: "Đã lưu trữ" };
 const errorText = (error: unknown) => error instanceof Error ? error.message : "Không thể kết nối máy chủ. Vui lòng thử tải lại.";
@@ -76,8 +77,6 @@ export function SellerProductFormPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [stale, setStale] = useState(false);
   const [reload, setReload] = useState(0);
 
@@ -111,20 +110,21 @@ export function SellerProductFormPage() {
   // A committed write remains successful if its subsequent GET fails. Do not suggest resending it.
   const mutate = async (operation: () => Promise<SellerProductDetail | void>, success: string, onSaved?: () => void) => {
     if (!id || lock.current || stale) return;
-    lock.current = true; setBusy(true); setError(""); setMessage("");
+    lock.current = true; setBusy(true);
     try {
       const saved = await operation();
-      onSaved?.(); setMessage(success);
+      onSaved?.(); toast.success(success);
       // Product services already refreshed after committing the write. Only stock
       // operations return void and need a detail GET at this layer.
       if (saved) { setProduct(saved); setStale(false); }
-      else { try { await refresh(id); } catch (e) { setError(errorText(e)); } }
+      else { try { await refresh(id); } catch (e) { toast.warning(errorText(e)); } }
     } catch (e) {
       if (e instanceof SavedButRefreshFailed) {
-        onSaved?.(); setMessage(success); setStale(true); setError(errorText(e));
+        onSaved?.(); toast.success(success); setStale(true); toast.warning(errorText(e));
       } else {
-        setError(errorText(e));
-        try { await refresh(id); } catch (refreshError) { setError(`${errorText(e)} ${errorText(refreshError)}`); }
+        let errMessage = errorText(e);
+        try { await refresh(id); } catch (refreshError) { errMessage = `${errMessage} ${errorText(refreshError)}`; }
+        toast.error(errMessage);
       }
     } finally { lock.current = false; setBusy(false); }
   };
@@ -136,21 +136,21 @@ export function SellerProductFormPage() {
       if (product) await mutate(() => saveSellerMetadata(product, form.name, form.description.trim()), "Đã lưu tên và mô tả trên máy chủ.");
       return;
     }
-    lock.current = true; setBusy(true); setError(""); setMessage("");
+    lock.current = true; setBusy(true);
     try {
       const saved = await createSellerDraft({ ...form, name: form.name.trim(), description: form.description.trim() || null, brand_id: form.brand_id || null });
       // The server UUID immediately lives in the URL. Later SKU/image failures cannot create another draft.
       navigate(`/seller/products/${saved.id}/edit`, { replace: true });
-      setMessage("Đã tạo bản nháp trên máy chủ. Tiếp tục thêm SKU và ảnh bên dưới; bản nháp vẫn tồn tại nếu thao tác sau thất bại.");
-    } catch (e) { setError(errorText(e)); }
+      toast.success("Đã tạo bản nháp trên máy chủ. Tiếp tục thêm SKU và ảnh bên dưới; bản nháp vẫn tồn tại nếu thao tác sau thất bại.");
+    } catch (e) { toast.error(errorText(e)); }
     finally { lock.current = false; setBusy(false); }
   };
   const saveVariant = (event: FormEvent) => {
     event.preventDefault();
     let payload;
     try { payload = parseVariantInput(variant.sku, variant.price, variant.stock, variant.attributes); }
-    catch (e) { setError(errorText(e)); return; }
-    if (product?.variants.some((item) => item.sku === payload.sku)) { setError("SKU đã tồn tại trong sản phẩm này."); return; }
+    catch (e) { toast.warning(errorText(e)); return; }
+    if (product?.variants.some((item) => item.sku === payload.sku)) { toast.warning("SKU đã tồn tại trong sản phẩm này."); return; }
     void mutate(() => addSellerVariant(product!, payload), "Đã lưu SKU và tồn ban đầu trên máy chủ.", () => setVariant({ sku: "", price: "", stock: "0", attributes: "{}" }));
   };
   const saveImage = (event: FormEvent) => {
@@ -158,7 +158,7 @@ export function SellerProductFormPage() {
     void mutate(() => addSellerImage(product!, imageUrl), "Đã lưu URL ảnh trên máy chủ.", () => setImageUrl(""));
   };
   const submit = () => {
-    if (!product?.variants.some((item) => item.is_active)) { setError("Cần ít nhất một SKU hoạt động trước khi gửi duyệt."); return; }
+    if (!product?.variants.some((item) => item.is_active)) { toast.warning("Cần ít nhất một SKU hoạt động trước khi gửi duyệt."); return; }
     if (!window.confirm("Gửi sản phẩm cho quản trị viên? Tên, mô tả, SKU và ảnh sẽ bị khóa trong khi chờ và sau khi duyệt.")) return;
     void mutate(() => submitSellerProduct(product!), "Máy chủ đã nhận yêu cầu gửi duyệt.");
   };
@@ -169,8 +169,6 @@ export function SellerProductFormPage() {
       : loading ? <div className="workspace-card" role="status">Đang tải dữ liệu sản phẩm...</div>
       : shops.length === 0 ? <div className="workspace-card"><p>Bạn chưa có gian hàng.</p><Link to="/seller/register">Đăng ký mở gian hàng</Link></div>
       : <>
-        {error && <div className="workspace-card" role="alert">{error}</div>}
-        {message && <div className="workspace-card" role="status">{message}</div>}
         {stale && <button className="btn" disabled={busy} onClick={() => setReload((value) => value + 1)}>Tải lại dữ liệu máy chủ</button>}
         {product && <div className="workspace-card"><p>Trạng thái: <b>{statusNames[product.status] || product.status}</b> · ID: {product.id}</p>{product.status === "rejected" && <p role="alert">Lý do từ chối: {product.rejection_reason || "Máy chủ chưa cung cấp lý do."}</p>}{!editable && <p>Tên, mô tả, SKU và ảnh đang bị khóa. Backend chưa hỗ trợ sửa sản phẩm đã duyệt bằng quy trình revision. Chỉ được điều chỉnh tồn kho theo quyền hiện có.</p>}</div>}
         <form className="workspace-card workspace-form" onSubmit={(event) => void saveMetadata(event)}>

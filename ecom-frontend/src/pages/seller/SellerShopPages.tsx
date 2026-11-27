@@ -10,6 +10,7 @@ import {
   PageHeading,
   Pill,
 } from "../../features/marketplace/components/WorkspaceLayout";
+import { toast } from "../../lib/toast";
 
 export function SellerRegistrationPage() {
   const shop = useShop();
@@ -213,14 +214,10 @@ function ShopSettingsForm({ store }: { store: ShopRead }) {
     is_on_vacation: store.is_on_vacation,
   });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
-    setError("");
-    setMessage("");
     try {
       const saved = await sellerService.updateShop(store.id, {
         ...form,
@@ -231,7 +228,7 @@ function ShopSettingsForm({ store }: { store: ShopRead }) {
         description: saved.description || "",
         is_on_vacation: saved.is_on_vacation,
       });
-      setMessage("Đã lưu thông tin gian hàng.");
+      toast.success("Đã lưu thông tin gian hàng.");
       try {
         const fresh = (await sellerService.getMyShops()).find(
           (item) => item.id === store.id,
@@ -243,12 +240,12 @@ function ShopSettingsForm({ store }: { store: ShopRead }) {
           is_on_vacation: fresh.is_on_vacation,
         });
       } catch {
-        setError(
+        toast.warning(
           "Đã lưu nhưng chưa tải lại được. Tải lại trang để kiểm tra; không cần gửi lại thao tác.",
         );
       }
     } catch (cause) {
-      setError(
+      toast.error(
         cause instanceof Error
           ? cause.message
           : "Chưa xác nhận được kết quả lưu. Hãy tải lại trước khi gửi lại.",
@@ -299,22 +296,7 @@ function ShopSettingsForm({ store }: { store: ShopRead }) {
           {busy ? "Đang lưu..." : "Lưu gian hàng"}
         </button>
       </fieldset>
-      {message && <p role="status">{message}</p>}
-      {error && <p role="alert">{error}</p>}
     </form>
   );
 }
 
-export function SellerStaffPage() {
-  return (
-    <>
-      <PageHeading
-        title="Nhân viên & phân quyền"
-        description="Quản lý danh sách thành viên trong gian hàng."
-      />
-      <div className="workspace-card">
-        <p>Quản lý nhân viên nâng cao chưa được kết nối với API.</p>
-      </div>
-    </>
-  );
-}

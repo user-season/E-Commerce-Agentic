@@ -16,6 +16,7 @@ import type {
 } from "../../features/auth/types";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { useShop } from "../../app/providers/ShopProvider";
+import { toast } from "../../lib/toast";
 
 const emptyForm: RegisterFields = {
   name: "",
@@ -111,7 +112,11 @@ export default function RegisterPage() {
         />
       ) : (
         <>
-          <GoogleAuthButton onDemoClick={() => alert("Coming soon.")} />
+          <GoogleAuthButton
+            onDemoClick={() =>
+              toast.info("Tính năng đăng nhập bằng Google sẽ sớm ra mắt.")
+            }
+          />
           <div className="auth-divider">
             <span>hoặc đăng ký bằng email</span>
           </div>

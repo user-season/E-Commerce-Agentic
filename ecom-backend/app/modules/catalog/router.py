@@ -105,17 +105,40 @@ def detail(product_id: UUID, db: DB):
     images = db.scalars(select(ProductImage).where(ProductImage.product_id == product.id)
                         .order_by(ProductImage.sort_order, ProductImage.id)).all()
     average_rating, review_count, sold_count = repository.public_product_stats(db, product.id)
+    brand = db.get(Brand, product.brand_id) if product.brand_id else None
+    category_path = repository.category_path_names(db, category)
+    shop_product_count, shop_avg_rating, shop_review_count = repository.public_shop_stats(db, shop.id)
+    prices = [variant.price for variant in variants]
+    total_stock = sum(max(0, variant.available_quantity) for variant in variants)
     return schemas.PublicProductDetail(
         id=product.id, shop_id=shop.id, shop_name=shop.name,
         name=product.name, slug=product.slug, category_id=product.category_id,
-        min_price=min(variant.price for variant in variants),
+        min_price=min(prices),
+        max_price=max(prices),
+        total_stock=total_stock,
         thumbnail_url=images[0].url if images else None,
         selected_variant=selected_variant, description=product.description,
         variants=variants, images=images,
+        brand_id=product.brand_id,
+        brand_name=brand.name if brand else None,
+        category_name=category.name,
+        category_path=category_path,
         average_rating=average_rating,
         review_count=review_count,
         sold_count=sold_count,
+        published_at=product.published_at.isoformat() if product.published_at else None,
         created_at=product.created_at.isoformat() if product.created_at else None,
+        shop=schemas.PublicShopSummary(
+            id=shop.id,
+            name=shop.name,
+            slug=shop.slug,
+            description=shop.description,
+            logo_url=shop.logo_url,
+            product_count=shop_product_count,
+            average_rating=shop_avg_rating,
+            review_count=shop_review_count,
+            created_at=shop.created_at.isoformat() if shop.created_at else None,
+        ),
     )
 
 @router.get("/products/{product_id}/variants", response_model=list[schemas.VariantRead])

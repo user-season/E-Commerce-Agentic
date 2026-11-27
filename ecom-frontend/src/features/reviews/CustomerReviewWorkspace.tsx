@@ -1,77 +1,187 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { Star } from "lucide-react";
 import { ApiError } from "../../lib/api";
-import { writeReview, type ReviewRead } from "../../lib/api/services/reviewsService";
-import { Field, PageHeading } from "../marketplace/components/WorkspaceLayout";
+import type { ReviewRead } from "../../lib/api/services/reviewsService";
+import { Empty, PageHeading, Pill } from "../marketplace/components/WorkspaceLayout";
 import { loadCustomerReviews, type ReviewCandidate } from "./reviewData";
 
+function formatDateTime(value: string | null | undefined): string {
+  if (!value) return "";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString("vi-VN");
+}
+
+function ReviewStars({ rating }: { rating: number }) {
+  return (
+    <span className="seller-review-stars" aria-label={`${rating} trên 5 sao`}>
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Star
+          key={star}
+          size={14}
+          fill={star <= rating ? "currentColor" : "none"}
+          className={star <= rating ? "filled" : "empty"}
+        />
+      ))}
+      <span className="seller-review-rating-text">{rating}/5</span>
+    </span>
+  );
+}
+
 export function CustomerReviewWorkspace() {
-  const [data, setData] = useState<{ reviews: ReviewRead[]; candidates: ReviewCandidate[]; warning: string | null }>({ reviews: [], candidates: [], warning: null });
+  const [data, setData] = useState<{
+    reviews: ReviewRead[];
+    candidates: ReviewCandidate[];
+    warning: string | null;
+  }>({ reviews: [], candidates: [], warning: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
-  const [itemId, setItemId] = useState("");
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     let ignore = false;
     setLoading(true);
     setError("");
-    loadCustomerReviews().then((result) => { if (!ignore) setData(result); })
-      .catch((cause: unknown) => { if (!ignore) setError(cause instanceof ApiError ? cause.message : "Không thể tải đơn hàng và đánh giá."); })
-      .finally(() => { if (!ignore) setLoading(false); });
-    return () => { ignore = true; };
+    loadCustomerReviews()
+      .then((result) => {
+        if (!ignore) setData(result);
+      })
+      .catch((cause: unknown) => {
+        if (!ignore) {
+          setError(
+            cause instanceof ApiError
+              ? cause.message
+              : "Không thể tải đơn hàng và đánh giá.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
   }, [revision]);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (saving || loading || !data.candidates.some((item) => item.id === itemId)) return;
-    setSaving(true);
-    setError("");
-    setSuccess("");
-    try {
-      const review = await writeReview({ order_item_id: itemId, rating, comment: comment.trim() || undefined });
-      setData((current) => ({ ...current, reviews: [review, ...current.reviews], candidates: current.candidates.filter((item) => item.id !== review.order_item_id) }));
-      setItemId("");
-      setComment("");
-      setSuccess("Đã lưu đánh giá trên hệ thống.");
-      setRevision((value) => value + 1);
-    } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Không thể gửi đánh giá. Vui lòng thử lại.");
-      // A concurrent tab may already have reviewed this item. Refresh on demand, not by local deletion.
-    } finally {
-      setSaving(false);
-    }
-  }
+  return (
+    <>
+      <PageHeading
+        title="Đánh giá của tôi"
+        description="Để viết đánh giá cho sản phẩm đã mua, vui lòng vào trang chi tiết sản phẩm tương ứng. Mỗi dòng sản phẩm trong đơn đã nhận được đánh giá một lần."
+        action={
+          <button
+            type="button"
+            className="mini-link"
+            disabled={loading}
+            onClick={() => setRevision((value) => value + 1)}
+          >
+            {loading ? "Đang tải…" : "Tải lại dữ liệu"}
+          </button>
+        }
+      />
 
-  return <>
-    <PageHeading title="Đánh giá sản phẩm" description="Chọn đúng dòng sản phẩm trong đơn đã nhận. Mỗi dòng chỉ được đánh giá một lần." />
-    {success && <p role="status">{success}</p>}
-    {loading && <p role="status">Đang tải đơn hàng và đánh giá…</p>}
-    {error && <p role="alert">{error}</p>}
-    {data.warning && <p role="alert">{data.warning}</p>}
-    <button type="button" disabled={loading || saving} onClick={() => setRevision((value) => value + 1)}>Tải lại dữ liệu</button>
-    {!loading && !error && !data.candidates.length && <p>Chưa có dòng sản phẩm đã nhận nào chưa được đánh giá.</p>}
-    <form className="workspace-card workspace-form" onSubmit={(event) => void submit(event)}>
-      <h3>Viết đánh giá</h3>
-      <Field label="Sản phẩm trong đơn đã nhận">
-        <select aria-label="Sản phẩm trong đơn đã nhận" required value={itemId} disabled={loading || saving} onChange={(event) => setItemId(event.target.value)}>
-          <option value="">Chọn dòng sản phẩm</option>
-          {data.candidates.map((item) => <option key={item.id} value={item.id}>{item.orderNumber} · {item.shopName} · {item.productName} · {item.sku}</option>)}
-        </select>
-      </Field>
-      <Field label="Số sao"><select aria-label="Số sao" value={rating} disabled={saving} onChange={(event) => setRating(Number(event.target.value))}>{[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} sao</option>)}</select></Field>
-      <Field label="Nhận xét (không bắt buộc)"><textarea aria-label="Nhận xét" maxLength={2000} rows={3} disabled={saving} value={comment} onChange={(event) => setComment(event.target.value)} /></Field>
-      <button className="btn btn-dark" disabled={loading || saving || !data.candidates.some((item) => item.id === itemId)}>{saving ? "Đang gửi…" : "Gửi đánh giá"}</button>
-    </form>
-    <h3>Đánh giá đã gửi</h3>
-    {!loading && !error && !data.reviews.length && <p>Bạn chưa gửi đánh giá nào.</p>}
-    <div className="workspace-stack">{data.reviews.map((review) => <article className="workspace-card" key={review.id}>
-      <Link to={`/products/${review.product_id}`}>Xem sản phẩm</Link><p>{review.rating}/5 sao — {review.comment || "Không có nhận xét"}</p>
-      <small>Mã dòng mua: {review.order_item_id}</small>
-    </article>)}</div>
-  </>;
+      {loading && <p role="status">Đang tải đơn hàng và đánh giá…</p>}
+      {error && (
+        <p role="alert" className="checkout-error">
+          {error}
+        </p>
+      )}
+      {data.warning && <p role="alert">{data.warning}</p>}
+
+      <section className="customer-review-section">
+        <h3>Sản phẩm đã mua chờ đánh giá ({data.candidates.length})</h3>
+        {!loading && !error && !data.candidates.length ? (
+          <Empty
+            title="Không có sản phẩm chờ đánh giá"
+            detail="Khi đơn hàng chuyển sang trạng thái Đã giao, bạn có thể vào trang chi tiết sản phẩm để gửi đánh giá."
+          />
+        ) : (
+          <div className="workspace-stack">
+            {data.candidates.map((item) => (
+              <article className="workspace-card workspace-row" key={item.id}>
+                <div>
+                  <strong>
+                    <Link to={`/products/${item.productId}?tab=reviews&orderItemId=${item.id}`}>
+                      {item.productName}
+                    </Link>
+                  </strong>
+                  <p>
+                    Gian hàng: {item.shopName} · Đơn #{item.orderNumber} · SKU:{" "}
+                    <code>{item.sku}</code>
+                  </p>
+                </div>
+                <Link
+                  className="btn btn-dark"
+                  to={`/products/${item.productId}?tab=reviews&orderItemId=${item.id}`}
+                >
+                  Đánh giá tại trang sản phẩm →
+                </Link>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="customer-review-section">
+        <h3>Đánh giá đã gửi ({data.reviews.length})</h3>
+        {!loading && !error && !data.reviews.length ? (
+          <div className="workspace-card">
+            <p>Bạn chưa gửi đánh giá nào.</p>
+          </div>
+        ) : (
+          <div className="workspace-stack">
+            {data.reviews.map((review) => (
+              <article className="workspace-card seller-review-card" key={review.id}>
+                <div className="workspace-row seller-review-head">
+                  <div>
+                    <Link
+                      className="seller-review-product-link"
+                      to={`/products/${review.product_id}?tab=reviews`}
+                    >
+                      {review.product_name || "Xem sản phẩm"}
+                    </Link>
+                    <p className="seller-review-meta">
+                      {review.order_number && (
+                        <>
+                          Mã đơn: <code>{review.order_number}</code> ·{" "}
+                        </>
+                      )}
+                      {review.sku && (
+                        <>
+                          SKU: <code>{review.sku}</code> ·{" "}
+                        </>
+                      )}
+                      {formatDateTime(review.created_at)}
+                    </p>
+                  </div>
+                  <div className="seller-review-badges">
+                    <ReviewStars rating={review.rating} />
+                    {review.status && review.status !== "visible" && (
+                      <Pill status={review.status} />
+                    )}
+                  </div>
+                </div>
+
+                <p className="seller-review-comment">
+                  {review.comment || "Không có nhận xét chi tiết."}
+                </p>
+
+                {review.seller_reply && (
+                  <div className="seller-reply-box">
+                    <div className="seller-reply-box-head">
+                      <strong>Phản hồi của gian hàng</strong>
+                      {review.seller_replied_at && (
+                        <small>{formatDateTime(review.seller_replied_at)}</small>
+                      )}
+                    </div>
+                    <p>{review.seller_reply}</p>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
+  );
 }
