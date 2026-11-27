@@ -20,7 +20,7 @@ services:
       POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - ecommerce_data:/var/lib/postgresql/data
 
@@ -33,7 +33,7 @@ services:
       POSTGRES_PASSWORD: ${RECOMMENDATION_POSTGRES_PASSWORD}
       POSTGRES_DB: ${RECOMMENDATION_POSTGRES_DB:-recommendation_db}
     ports:
-      - "127.0.0.1:${RECOMMENDATION_POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${RECOMMENDATION_POSTGRES_PORT:-5433}:5432"
     volumes:
       - recommendation_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -43,7 +43,7 @@ services:
       retries: 10
 
   minio:
-    image: quay.io/minio/aistor/minio:latest
+    image: quay.io/minio/aistor/minio:RELEASE.2026-09-19T17-05-25Z
     restart: unless-stopped
     command: >
       server /data
@@ -99,7 +99,7 @@ services:
       API_KEY: ${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}
       STORAGE_BACKEND: minio
       TRAINING_EXECUTION: worker
-      RECOMMENDATION_DATABASE_URL: postgresql+psycopg://${RECOMMENDATION_POSTGRES_USER:-recommendation_user}:${RECOMMENDATION_POSTGRES_PASSWORD}@recommendation-postgres:5432/${RECOMMENDATION_POSTGRES_DB:-recommendation_db}
+      RECOMMENDATION_DATABASE_URL: postgresql+psycopg://${RECOMMENDATION_POSTGRES_USER:-recommendation_user}:${RECOMMENDATION_POSTGRES_PASSWORD}@recommendation-postgres:${RECOMMENDATION_POSTGRES_PORT:-5433}/${RECOMMENDATION_POSTGRES_DB:-recommendation_db}
       MINIO_ENDPOINT: minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in .env}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
@@ -132,10 +132,10 @@ services:
     env_file:
       - ./ecom-recommendation/.env.recommendation
     environment:
-      API_KEY: ${RECOMMENDATION_API_KEY:-${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}}
+      API_KEY: ${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}
       STORAGE_BACKEND: minio
       TRAINING_EXECUTION: worker
-      RECOMMENDATION_DATABASE_URL: postgresql+psycopg://${RECOMMENDATION_POSTGRES_USER}:${RECOMMENDATION_POSTGRES_PASSWORD}@recommendation-postgres:5432/${RECOMMENDATION_POSTGRES_DB}
+      RECOMMENDATION_DATABASE_URL: postgresql+psycopg://${RECOMMENDATION_POSTGRES_USER}:${RECOMMENDATION_POSTGRES_PASSWORD}@recommendation-postgres:${RECOMMENDATION_POSTGRES_PORT}/${RECOMMENDATION_POSTGRES_DB}
       MINIO_ENDPOINT: minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in .env}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
@@ -154,8 +154,6 @@ services:
     restart: unless-stopped
     environment:
       VITE_API_BASE_URL: http://127.0.0.1:${API_PORT:-8000}/api/v1
-      # AGENT_PROXY_TARGET: http://http://127.0.0.1:8002
-      AGENT_PROXY_TARGET: http://host.docker.internal:8002
     ports:
       - "127.0.0.1:5173:5173"
     volumes:
@@ -174,8 +172,7 @@ services:
 
   backend:
     build:
-      context: .
-      dockerfile: ecom-backend/Dockerfile
+      context: ./ecom-backend
     restart: unless-stopped
     environment:
       APP_ENV: ${APP_ENV:-development}
