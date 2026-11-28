@@ -23,6 +23,7 @@ import type { PublicProductDetail } from '../../../lib/api/services/catalogServi
 import { useProductOptions } from '../hooks/useProductOptions';
 import { formatVariantLabel } from '../utils/formatAttributes';
 import { DirectCheckoutModal } from './DirectCheckoutModal';
+import { toast } from '../../../lib/toast';
 
 type Props = {
   product: Product;
@@ -50,7 +51,6 @@ export function ProductPurchasePanel({
   const internalOptions = useProductOptions(product.variants);
   const [controlledQty, setControlledQty] = useState(1);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [directCheckoutOpen, setDirectCheckoutOpen] = useState(false);
   const lock = useRef(false);
@@ -108,12 +108,11 @@ export function ProductPurchasePanel({
     }
     lock.current = true;
     setBusy(true);
-    setError('');
     try {
       await shop.addItem(product.id, quantity, variant.id, product);
       if (goToCart) navigate('/cart');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Không thể thêm sản phẩm. Vui lòng thử lại.');
+      toast.error(cause instanceof Error ? cause.message : 'Không thể thêm sản phẩm. Vui lòng thử lại.');
     } finally {
       lock.current = false;
       setBusy(false);
@@ -124,15 +123,15 @@ export function ProductPurchasePanel({
     try {
       await navigator.clipboard.writeText(window.location.href);
       setCopiedLink(true);
+      toast.success('Đã sao chép liên kết sản phẩm.');
       window.setTimeout(() => setCopiedLink(false), 1800);
     } catch {
-      shop.notify('Không thể sao chép liên kết trên trình duyệt này.');
+      toast.error('Không thể sao chép liên kết trên trình duyệt này.');
     }
   };
 
   const handleDirectBuy = () => {
     if (!variant || busy) return;
-    setError('');
     if (!auth.isAuthenticated) {
       navigate('/auth/login', {
         state: { from: location.pathname + location.search },
@@ -140,7 +139,7 @@ export function ProductPurchasePanel({
       return;
     }
     if (!auth.isCustomer) {
-      setError('Chỉ tài khoản khách hàng mới có thể đặt mua trực tiếp.');
+      toast.warning('Chỉ tài khoản khách hàng mới có thể đặt mua trực tiếp.');
       return;
     }
     setDirectCheckoutOpen(true);
@@ -280,11 +279,6 @@ export function ProductPurchasePanel({
         <b>Số lượng</b>
         <span>{variant ? `Tồn khả dụng: ${variant.stock}` : 'Không còn SKU khả dụng'}</span>
       </div>
-      {error && (
-        <p className="detail-error-msg" role="alert">
-          {error}
-        </p>
-      )}
       <div className="detail-actions">
         <div className="detail-quantity">
           <button

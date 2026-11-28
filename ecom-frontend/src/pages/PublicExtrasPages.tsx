@@ -7,6 +7,7 @@ import { ProductCard } from '../components/product/ProductCard';
 import { usePublicShop } from '../features/shop-search/hooks/usePublicShop';
 import { useShopProducts } from '../features/shop-search/hooks/useShopProducts';
 import { ListingPagination } from '../features/product-listing/components/ListingPagination';
+import { toast, useErrorToast } from '../lib/toast';
 
 export function ShopDetailPage() {
   const { shopId } = useParams();
@@ -20,6 +21,8 @@ export function ShopDetailPage() {
     return summaries.map((summary) => mapListingSummary(summary, categoryNames));
   }, [summaries, m.categoryNamesById]);
   const { shop, loading, error, refetch } = usePublicShop(shopId);
+  useErrorToast(error, { id: 'public-shop-error' });
+  useErrorToast(productsError, { id: 'public-shop-products-error' });
 
   useEffect(() => {
     if (totalPages > 0 && page > totalPages) {
@@ -70,11 +73,16 @@ export function ShopDetailPage() {
           <button
             className="btn btn-outline"
             type="button"
-            onClick={() =>
+            onClick={() => {
               m.setFollowedShops((v) =>
                 followed ? v.filter((x) => x !== shop.id) : [...v, shop.id],
-              )
-            }
+              );
+              if (followed) {
+                toast.info(`Đã bỏ theo dõi ${shop.name}.`);
+              } else {
+                toast.success(`Đã theo dõi ${shop.name}.`);
+              }
+            }}
           >
             <Heart size={16} aria-hidden="true" />
             {followed ? 'Đang theo dõi' : 'Theo dõi cửa hàng'}
@@ -148,9 +156,15 @@ export function PromotionsPage() {
               <button
                 className="btn btn-dark"
                 onClick={() => {
+                  const alreadySaved = m.savedVouchers.includes(v.code);
+                  if (alreadySaved) {
+                    toast.info(`Bạn đã lưu voucher ${v.code}.`);
+                    return;
+                  }
                   m.setSavedVouchers((s) =>
                     s.includes(v.code) ? s : [...s, v.code],
                   );
+                  toast.success(`Đã lưu voucher ${v.code}.`);
                 }}
               >
                 {m.savedVouchers.includes(v.code) ? 'Đã lưu' : 'Lưu voucher'}

@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { ArrowRight, Store } from 'lucide-react';
 import type { ShopRead } from '../../../lib/api/services/sellerService';
 import { useShopSearch } from '../hooks/useShopSearch';
+import { useErrorToast } from '../../../lib/toast';
 import '../shop-search.css';
 
 export function ShopSearchCard({ shop }: { shop: ShopRead }) {
@@ -20,6 +21,7 @@ export function ShopSearchCard({ shop }: { shop: ShopRead }) {
 
 export function ShopSearchResults({ query }: { query: string }) {
   const { data, loading, error, refetch } = useShopSearch(query, 1, 2, Boolean(query.trim()));
+  useErrorToast(error, { id: 'shop-search-error' });
   if (!query.trim()) return null;
   return (
     <section className="shop-search-results" aria-label="Cửa hàng phù hợp">

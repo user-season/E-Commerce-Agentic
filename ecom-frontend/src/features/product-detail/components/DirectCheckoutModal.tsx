@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { vnd, type Product, type Variant } from "../../../data/store";
 import { useDirectCheckout } from "../hooks/useDirectCheckout";
+import { toast } from "../../../lib/toast";
 
 type Props = {
   open: boolean;
@@ -50,12 +51,10 @@ export function DirectCheckoutModal({
   const [district, setDistrict] = useState("");
   const [ward, setWard] = useState("");
   const [addressLine, setAddressLine] = useState("");
-  const [formError, setFormError] = useState("");
 
   useEffect(() => {
     if (!open) {
       setShowNewAddress(false);
-      setFormError("");
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -76,10 +75,9 @@ export function DirectCheckoutModal({
   const handleSaveAddress = async (event: FormEvent) => {
     event.preventDefault();
     if (!recipientName.trim() || !recipientPhone.trim() || !province.trim() || !addressLine.trim()) {
-      setFormError("Vui lòng điền đầy đủ họ tên, số điện thoại, tỉnh/thành và địa chỉ chi tiết.");
+      toast.warning("Vui lòng điền đầy đủ họ tên, số điện thoại, tỉnh/thành và địa chỉ chi tiết.");
       return;
     }
-    setFormError("");
     const ok = await checkout.createInlineAddress({
       recipient_name: recipientName.trim(),
       recipient_phone: recipientPhone.trim(),
@@ -246,11 +244,6 @@ export function DirectCheckoutModal({
                     required
                   />
                 </div>
-                {(formError || checkout.addressError) && (
-                  <p className="direct-checkout-error" role="alert">
-                    {formError || checkout.addressError}
-                  </p>
-                )}
                 <button
                   type="submit"
                   className="btn btn-dark direct-address-save"
@@ -318,8 +311,7 @@ export function DirectCheckoutModal({
               </p>
             )}
             {checkout.quoteError && (
-              <div className="direct-checkout-error" role="alert">
-                <span>{checkout.quoteError}</span>
+              <div className="direct-checkout-status">
                 <button
                   type="button"
                   className="direct-checkout-retry-link"
@@ -328,11 +320,6 @@ export function DirectCheckoutModal({
                   <RefreshCw size={13} /> Tải lại báo giá
                 </button>
               </div>
-            )}
-            {checkout.error && (
-              <p className="direct-checkout-error" role="alert">
-                {checkout.error}
-              </p>
             )}
           </section>
         </div>

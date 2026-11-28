@@ -28,7 +28,14 @@ export function SellerProductsPage() {
       setShops(items);
       setShopId((current) => items.some((shop) => shop.id === current) ? current : items[0]?.id || "");
       setShopsLoaded(true);
-    }).catch((e: unknown) => { if (!ignore) { setError(errorText(e)); setLoading(false); } });
+    }).catch((e: unknown) => {
+      if (!ignore) {
+        const message = errorText(e);
+        setError(message);
+        toast.error(message, { id: "seller-products-shops-error" });
+        setLoading(false);
+      }
+    });
     return () => { ignore = true; };
   }, [reload]);
 
@@ -40,7 +47,13 @@ export function SellerProductsPage() {
     setError("");
     setProducts([]);
     listSellerProducts(shopId).then((items) => { if (!ignore) setProducts(items); })
-      .catch((e: unknown) => { if (!ignore) setError(errorText(e)); })
+      .catch((e: unknown) => {
+        if (!ignore) {
+          const message = errorText(e);
+          setError(message);
+          toast.error(message, { id: "seller-products-load-error" });
+        }
+      })
       .finally(() => { if (!ignore) setLoading(false); });
     return () => { ignore = true; };
   }, [shopId, shopsLoaded, reload]);
@@ -90,7 +103,13 @@ export function SellerProductFormPage() {
         if (ignore) return;
         setShops(shopItems); setCategories(categoryItems); setBrands(brandItems); setProduct(saved); setStale(false);
         setForm(saved ? { shop_id: saved.shop_id, category_id: saved.category_id, brand_id: saved.brand_id || "", name: saved.name, slug: saved.slug, description: saved.description || "" } : { shop_id: shopItems.find((shop) => shop.status === "active")?.id || "", category_id: "", brand_id: "", name: "", slug: "", description: "" });
-      }).catch((e: unknown) => { if (!ignore) setLoadError(errorText(e)); })
+      }).catch((e: unknown) => {
+        if (!ignore) {
+          const message = errorText(e);
+          setLoadError(message);
+          toast.error(message, { id: "seller-product-form-load-error" });
+        }
+      })
       .finally(() => { if (!ignore) setLoading(false); });
     return () => { ignore = true; };
   }, [id, reload]);

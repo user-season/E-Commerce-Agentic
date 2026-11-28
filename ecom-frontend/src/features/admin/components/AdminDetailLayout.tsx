@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { Link } from "react-router";
 import { AdminPageHeader } from "./AdminUi";
+import { useErrorToast } from "../../../lib/toast";
 import "../admin-detail.css";
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function AdminDetailLayout({ title, backTo, loading, error, retry, children }: Props) {
+  useErrorToast(error, { id: "admin-detail-error" });
   return (
     <div className="adm-page admin-detail-page">
       <div className="admin-detail-top">

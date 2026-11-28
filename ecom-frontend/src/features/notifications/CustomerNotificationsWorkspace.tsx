@@ -73,11 +73,12 @@ export function CustomerNotificationsWorkspace() {
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setError(
+          const message =
             cause instanceof ApiError
               ? cause.message
-              : "Không thể tải danh sách thông báo.",
-          );
+              : "Không thể tải danh sách thông báo.";
+          setError(message);
+          toast.error(message, { id: "notifications-load-error" });
           setData(null);
         }
       })

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { AuthField } from "../../features/auth/components/AuthField";
 import { AuthShell } from "../../features/auth/components/AuthShell";
 import { isValidEmail } from "../../features/auth/utils/validation";
+import { toast } from "../../lib/toast";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -12,10 +13,13 @@ export default function ForgotPasswordPage() {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!isValidEmail(email)) {
-      setError("Vui lòng nhập email hợp lệ.");
+      const message = "Vui lòng nhập email hợp lệ.";
+      setError(message);
+      toast.warning(message, { id: "forgot-email-validation" });
       return;
     }
     setSubmitted(true);
+    toast.info("Tính năng khôi phục mật khẩu sẽ sớm ra mắt.");
   };
   return (
     <AuthShell

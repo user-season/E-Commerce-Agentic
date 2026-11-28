@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { Bot, ChevronDown, History, Plus, Send, Trash2, X } from "lucide-react";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { ApiError } from "../../lib/api/errors";
+import { toast } from "../../lib/toast";
 import {
   deleteConversation,
   getConversation,
@@ -106,7 +107,6 @@ export function ChatWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<string>();
   const [isSending, setIsSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>("Trợ lý đang trả lời…");
   const [showHistory, setShowHistory] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -156,7 +156,6 @@ export function ChatWidget() {
     setMessages([]);
     setConversations([]);
     setShowHistory(false);
-    setError(null);
     setIsSending(false);
     setStreamingAnswer("");
     setStatusMessage("Trợ lý đang trả lời…");
@@ -179,7 +178,6 @@ export function ChatWidget() {
     requestVersion.current += 1;
     setConversationId(undefined);
     setMessages([]);
-    setError(null);
     setIsSending(false);
     setStreamingAnswer("");
     setShowHistory(false);
@@ -188,7 +186,6 @@ export function ChatWidget() {
 
   const openConversation = useCallback(async (id: string) => {
     if (typeof getConversation !== "function") return;
-    setError(null);
     setIsLoadingHistory(true);
     try {
       const detail = await getConversation(id, chatMode);
@@ -202,7 +199,7 @@ export function ChatWidget() {
       );
       setShowHistory(false);
     } catch {
-      setError("Không thể tải lịch sử cuộc trò chuyện.");
+      toast.error("Không thể tải lịch sử cuộc trò chuyện.");
     } finally {
       setIsLoadingHistory(false);
     }
@@ -217,8 +214,9 @@ export function ChatWidget() {
         setConversationId(undefined);
         setMessages([]);
       }
+      toast.success("Đã xóa cuộc trò chuyện.");
     } catch {
-      setError("Không thể xóa cuộc trò chuyện.");
+      toast.error("Không thể xóa cuộc trò chuyện.");
     }
   }, [chatMode, conversationId]);
 
@@ -237,7 +235,6 @@ export function ChatWidget() {
     const version = requestVersion.current;
     const previousConversationId = conversationId;
     setInput("");
-    setError(null);
     setShowHistory(false);
     setStatusMessage("Trợ lý đang trả lời…");
     setStreamingAnswer("");
@@ -287,7 +284,7 @@ export function ChatWidget() {
       if (version !== requestVersion.current) return;
       setStreamingAnswer("");
       setInput(message);
-      setError(
+      toast.error(
         cause instanceof ApiError && cause.status === 401
           ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
           : "Không thể gửi tin nhắn lúc này. Vui lòng thử lại.",
@@ -497,7 +494,6 @@ export function ChatWidget() {
                 {isSending && !streamingAnswer && (
                   <p className="chat-status" role="status">{statusMessage}</p>
                 )}
-                {error && <p className="chat-error" role="alert">{error}</p>}
                 <div ref={messagesEndRef} />
               </>
             )}

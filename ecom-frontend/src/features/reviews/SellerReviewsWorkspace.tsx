@@ -14,6 +14,7 @@ import {
   PageHeading,
   Pill,
 } from "../marketplace/components/WorkspaceLayout";
+import { toast } from "../../lib/toast";
 
 type ReplyFilter = "all" | "unreplied" | "replied";
 
@@ -61,8 +62,6 @@ export function SellerReviewsWorkspace() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [editingIds, setEditingIds] = useState<Record<string, boolean>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
-  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
-  const [actionNotices, setActionNotices] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -81,11 +80,12 @@ export function SellerReviewsWorkspace() {
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setShopsError(
+          const message =
             cause instanceof ApiError
               ? cause.message
-              : "Không thể tải danh sách gian hàng.",
-          );
+              : "Không thể tải danh sách gian hàng.";
+          setShopsError(message);
+          toast.error(message, { id: "seller-reviews-shops-error" });
           setShops([]);
         }
       })
@@ -128,11 +128,12 @@ export function SellerReviewsWorkspace() {
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setError(
+          const message =
             cause instanceof ApiError
               ? cause.message
-              : "Không thể tải danh sách đánh giá gian hàng.",
-          );
+              : "Không thể tải danh sách đánh giá gian hàng.";
+          setError(message);
+          toast.error(message, { id: "seller-reviews-load-error" });
           setReviewPage(null);
         }
       })
@@ -154,25 +155,12 @@ export function SellerReviewsWorkspace() {
     if (!activeShop || submittingId) return;
     const text = (drafts[review.id] ?? "").trim();
     if (!text) {
-      setActionErrors((current) => ({
-        ...current,
-        [review.id]: "Vui lòng nhập nội dung phản hồi.",
-      }));
+      toast.warning("Vui lòng nhập nội dung phản hồi.");
       return;
     }
 
     const wasUnreplied = !review.seller_reply;
     setSubmittingId(review.id);
-    setActionErrors((current) => {
-      const next = { ...current };
-      delete next[review.id];
-      return next;
-    });
-    setActionNotices((current) => {
-      const next = { ...current };
-      delete next[review.id];
-      return next;
-    });
 
     try {
       const updated = await reviewsService.replySellerReview(
@@ -202,23 +190,20 @@ export function SellerReviewsWorkspace() {
       });
       setDrafts((current) => ({ ...current, [review.id]: "" }));
       setEditingIds((current) => ({ ...current, [review.id]: false }));
-      setActionNotices((current) => ({
-        ...current,
-        [review.id]: wasUnreplied
+      toast.success(
+        wasUnreplied
           ? "Đã gửi phản hồi công khai tới khách hàng."
           : "Đã cập nhật phản hồi của gian hàng.",
-      }));
+      );
       if (replyFilter === "unreplied") {
         setRefreshKey((value) => value + 1);
       }
     } catch (cause: unknown) {
-      setActionErrors((current) => ({
-        ...current,
-        [review.id]:
-          cause instanceof ApiError
-            ? cause.message
-            : "Không thể gửi phản hồi. Vui lòng thử lại.",
-      }));
+      toast.error(
+        cause instanceof ApiError
+          ? cause.message
+          : "Không thể gửi phản hồi. Vui lòng thử lại.",
+      );
     } finally {
       setSubmittingId(null);
     }
@@ -439,17 +424,6 @@ export function SellerReviewsWorkspace() {
                           </button>
                         </div>
                       </div>
-                    )}
-
-                    {actionNotices[review.id] && (
-                      <p role="status" className="seller-review-notice">
-                        {actionNotices[review.id]}
-                      </p>
-                    )}
-                    {actionErrors[review.id] && (
-                      <p role="alert" className="checkout-error">
-                        {actionErrors[review.id]}
-                      </p>
                     )}
 
                     {showComposer && (

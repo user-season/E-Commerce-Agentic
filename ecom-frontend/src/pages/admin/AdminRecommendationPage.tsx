@@ -269,7 +269,6 @@ export default function AdminRecommendationPage() {
   const [extractions, setExtractions] = useState<DatasetExtractionRead[]>([]);
   const [models, setModels] = useState<RecommendationModelSummary[]>([]);
   const [activeDeployment, setActiveDeployment] = useState<ActiveDeploymentRead | null>(null);
-  const [modelError, setModelError] = useState<string | null>(null);
   const [activatingVersion, setActivatingVersion] = useState<string | null>(null);
   const [deletingModelVersion, setDeletingModelVersion] = useState<string | null>(null);
   const [lookbackDays, setLookbackDays] = useState(180);
@@ -280,7 +279,6 @@ export default function AdminRecommendationPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const refreshExtractions = useCallback(async () => {
     try {
@@ -288,7 +286,7 @@ export default function AdminRecommendationPage() {
       setExtractions(rows);
       return rows;
     } catch (cause) {
-      setError(errorMessage(cause));
+      toast.error(errorMessage(cause), { id: "rec-extractions-error" });
       return [];
     }
   }, []);
@@ -301,9 +299,8 @@ export default function AdminRecommendationPage() {
       ]);
       setModels([...modelRows].sort((a, b) => b.computed_at.localeCompare(a.computed_at)));
       setActiveDeployment(active);
-      setModelError(null);
     } catch (cause) {
-      setModelError(errorMessage(cause));
+      toast.error(errorMessage(cause), { id: "rec-models-error" });
     }
   }, []);
 
@@ -317,10 +314,9 @@ export default function AdminRecommendationPage() {
           refreshModels(),
         ]);
         setJobs(rows);
-        setError(null);
         setSelectedId((current) => current ?? rows[0]?.job_id ?? null);
       } catch (cause) {
-        setError(errorMessage(cause));
+        toast.error(errorMessage(cause), { id: "rec-jobs-error" });
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -373,7 +369,6 @@ export default function AdminRecommendationPage() {
 
   async function submitExtraction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     setExtracting(true);
     try {
       const created = await adminService.createDatasetExtraction({ lookback_days: lookbackDays });
@@ -393,7 +388,6 @@ export default function AdminRecommendationPage() {
     );
     if (!confirmed) return;
 
-    setError(null);
     setDeletingExtractionId(job.job_id);
     try {
       await adminService.deleteDatasetExtraction(job.job_id);
@@ -409,7 +403,6 @@ export default function AdminRecommendationPage() {
 
   async function submitTraining(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     setSubmitting(true);
     const payload: TrainingJobCreate = { dataset_id: datasetId.trim() };
     try {
@@ -436,7 +429,6 @@ export default function AdminRecommendationPage() {
           right.created_at.localeCompare(left.created_at),
         ),
       );
-      setError(null);
       if (TERMINAL_STATUSES.has(updated.status)) {
         void refreshModels();
       }
@@ -446,7 +438,6 @@ export default function AdminRecommendationPage() {
   }
 
   async function activateModel(modelVersion: string) {
-    setError(null);
     setActivatingVersion(modelVersion);
     try {
       const deployment = await adminService.activateRecommendationModel(modelVersion);
@@ -466,7 +457,6 @@ export default function AdminRecommendationPage() {
     );
     if (!confirmed) return;
 
-    setError(null);
     setDeletingModelVersion(modelVersion);
     try {
       await adminService.deleteRecommendationModel(modelVersion);
@@ -516,18 +506,6 @@ export default function AdminRecommendationPage() {
           </div>
         }
       />
-
-      {error && (
-        <div className="rec-banner error" role="alert">
-          <span className="rec-banner-main">
-            <AlertTriangle size={16} />
-            <span>{error}</span>
-          </span>
-          <button type="button" className="rec-banner-close" onClick={() => setError(null)}>
-            Đóng
-          </button>
-        </div>
-      )}
 
       {/* KPI Summary Strip */}
       <div className="rec-kpi-grid">
@@ -635,15 +613,6 @@ export default function AdminRecommendationPage() {
       {/* TAB 1: MODELS & ACTIVE DEPLOYMENT */}
       {activeTab === "models" && (
         <>
-          {modelError && (
-            <div className="rec-banner warning" role="alert">
-              <span className="rec-banner-main">
-                <AlertTriangle size={16} />
-                <span>{modelError}</span>
-              </span>
-            </div>
-          )}
-
           {activeDeployment ? (
             <section className="rec-active-hero" aria-label="Mô hình đang phục vụ">
               <div className="rec-active-hero-top">

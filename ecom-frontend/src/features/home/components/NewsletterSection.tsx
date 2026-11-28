@@ -1,13 +1,19 @@
 import { useState, type FormEvent } from "react";
 import { Mail, ArrowRight } from "lucide-react";
+import { toast } from "../../../lib/toast";
 
 export function NewsletterSection() {
   const [email, setEmail] = useState("");
-  const [done, setDone] = useState(false);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (email.trim()) setDone(true);
+    const trimmed = email.trim();
+    if (!trimmed) {
+      toast.warning("Vui lòng nhập địa chỉ email của bạn.");
+      return;
+    }
+    setEmail("");
+    toast.success("Đã đăng ký thành công! Cảm ơn bạn đã đồng hành cùng NAOH.");
   };
 
   return (
@@ -31,10 +37,7 @@ export function NewsletterSection() {
               type="email"
               value={email}
               required
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setDone(false);
-              }}
+              onChange={(e) => setEmail(e.target.value)}
               placeholder="Nhập địa chỉ email của bạn..."
               aria-label="Địa chỉ email"
             />
@@ -42,10 +45,8 @@ export function NewsletterSection() {
               Đăng ký <ArrowRight size={15} />
             </button>
           </div>
-          <small className={done ? "subscribed" : ""}>
-            {done
-              ? "Đã đăng ký thành công! Cảm ơn bạn đã đồng hành cùng NAOH."
-              : "Không gửi thư rác — bạn có thể hủy đăng ký bất cứ lúc nào."}
+          <small>
+            Không gửi thư rác — bạn có thể hủy đăng ký bất cứ lúc nào.
           </small>
         </form>
       </div>

@@ -22,6 +22,7 @@ import {
 import { useAuth } from "../../../app/providers/AuthProvider";
 import { useShop } from "../../../app/providers/ShopProvider";
 import { ToastViewport } from "../../../components/ui/ToastViewport";
+import { toast } from "../../../lib/toast";
 import { initials } from "./AdminUi";
 import "../../../styles/admin.css";
 
@@ -101,6 +102,7 @@ export function AdminLayout() {
 
   const handleLogout = () => {
     auth.logout();
+    toast.success("Đã đăng xuất thành công");
     navigate("/auth/login");
   };
 

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { authService, ApiError } from "../../lib/api";
 import type { UserResponse } from "../../lib/api/services/authService";
+import { toast } from "../../lib/toast";
 
 // ─── Context types ───────────────────────────────────────────────────────────
 
@@ -160,7 +161,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("unauthenticated");
     void authService.logout().catch(() => {
       if (operation === authOperation.current) {
-        setAuthError("Không thể thu hồi phiên đăng nhập trên máy chủ");
+        const message = "Không thể thu hồi phiên đăng nhập trên máy chủ";
+        setAuthError(message);
+        toast.error(message);
       }
     });
   }, []);

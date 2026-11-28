@@ -130,7 +130,6 @@ export default function CartPage() {
         </div>
       ) : (
         <div className="cart-page-layout">
-          {cartError && <p role="alert" className="cart-page-error">{cartError}</p>}
           {cartLoading && <p role="status">Đang đồng bộ giỏ hàng...</p>}
           <section className="cart-page-list">
             <div className="cart-page-list-toolbar">

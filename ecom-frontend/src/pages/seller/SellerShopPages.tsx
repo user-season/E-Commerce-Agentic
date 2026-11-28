@@ -32,7 +32,9 @@ export function SellerRegistrationPage() {
       .then(setApplications)
       .catch(() => {
         setApplications([]);
-        setLoadError("Không thể tải hồ sơ. Vui lòng thử lại.");
+        const message = "Không thể tải hồ sơ. Vui lòng thử lại.";
+        setLoadError(message);
+        toast.error(message, { id: "seller-apps-load-error" });
       })
       .finally(() => setLoading(false));
   };
@@ -169,10 +171,12 @@ export function SellerShopSettingsPage() {
         if (active) setShops(data);
       })
       .catch((cause: unknown) => {
-        if (active)
-          setError(
-            cause instanceof Error ? cause.message : "Không thể tải gian hàng.",
-          );
+        if (active) {
+          const message =
+            cause instanceof Error ? cause.message : "Không thể tải gian hàng.";
+          setError(message);
+          toast.error(message, { id: "seller-shop-settings-load-error" });
+        }
       })
       .finally(() => {
         if (active) setLoading(false);

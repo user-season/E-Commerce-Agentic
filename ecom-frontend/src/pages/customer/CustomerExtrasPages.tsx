@@ -15,6 +15,7 @@ import type { ConversationRead } from "../../lib/api/services/sellerService";
 import { mergeMessages } from "../../features/marketplace/utils/messages";
 import { MessageHistoryButton } from "../../features/marketplace/components/MessageHistoryButton";
 import { CustomerNotificationsWorkspace } from "../../features/notifications/CustomerNotificationsWorkspace";
+import { toast } from "../../lib/toast";
 
 export function WishlistPage() {
   const m = useMarketplace();
@@ -39,7 +40,11 @@ export function WishlistPage() {
     m.ensureProducts(missingIds).then((products) => {
       if (active) setLoadedProducts(products);
     }).catch(() => {
-      if (active) setError("Không thể tải sản phẩm yêu thích. Vui lòng thử lại.");
+      if (active) {
+        const message = "Không thể tải sản phẩm yêu thích. Vui lòng thử lại.";
+        setError(message);
+        toast.error(message, { id: "wishlist-load-error" });
+      }
     }).finally(() => {
       if (active) setLoading(false);
     });
@@ -102,9 +107,10 @@ export function FollowingPage() {
               </Link>
               <button
                 type="button"
-                onClick={() =>
-                  m.setFollowedShops((v) => v.filter((id) => id !== shop.id))
-                }
+                onClick={() => {
+                  m.setFollowedShops((v) => v.filter((id) => id !== shop.id));
+                  toast.info(`Đã bỏ theo dõi ${shop.name}.`);
+                }}
               >
                 Bỏ theo dõi
               </button>
@@ -127,7 +133,10 @@ export function SearchHistoryPage() {
             <button
               type="button"
               className="mini-link"
-              onClick={() => m.setSearchHistory([])}
+              onClick={() => {
+                m.setSearchHistory([]);
+                toast.info("Đã xóa toàn bộ lịch sử tìm kiếm.");
+              }}
             >
               Xóa toàn bộ lịch sử
             </button>
@@ -200,13 +209,17 @@ export function VoucherPage() {
               <button
                 type="button"
                 className="btn btn-dark"
-                onClick={() =>
+                onClick={() => {
+                  const saved = m.savedVouchers.includes(v.code);
                   m.setSavedVouchers((s) =>
-                    s.includes(v.code)
-                      ? s.filter((x) => x !== v.code)
-                      : [...s, v.code],
-                  )
-                }
+                    saved ? s.filter((x) => x !== v.code) : [...s, v.code],
+                  );
+                  if (saved) {
+                    toast.info(`Đã bỏ lưu voucher ${v.code}.`);
+                  } else {
+                    toast.success(`Đã lưu voucher ${v.code}.`);
+                  }
+                }}
               >
                 {m.savedVouchers.includes(v.code) ? "Bỏ lưu" : "Lưu voucher"}
               </button>
@@ -258,7 +271,6 @@ export function CustomerMessagesPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
 
   const selectionVersion = useRef(0);
   const sendLock = useRef(false);
@@ -267,7 +279,6 @@ export function CustomerMessagesPage() {
     let cancelled = false;
     const version = ++selectionVersion.current;
     setLoading(true);
-    setError("");
     setConversations([]);
     setConversation(null);
     setShopId("");
@@ -292,12 +303,13 @@ export function CustomerMessagesPage() {
           setShopId(selected?.shop_id ?? "");
         }
       } catch (cause) {
-        if (!cancelled && version === selectionVersion.current)
-          setError(
+        if (!cancelled && version === selectionVersion.current) {
+          toast.error(
             cause instanceof ApiError
               ? cause.message
               : "Không thể tải tin nhắn.",
           );
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -354,14 +366,12 @@ export function CustomerMessagesPage() {
     setShopId(nextShopId);
     setConversation(selected);
     setMessage("");
-    setError("");
   };
   const send = async () => {
     if (!selectedConversation || !message.trim() || sendLock.current) return;
     sendLock.current = true;
     const text = message;
     setSending(true);
-    setError("");
     try {
       const saved = await sellerService.sendConversationMessage(
         selectedConversation.id,
@@ -375,7 +385,7 @@ export function CustomerMessagesPage() {
       );
       // POST already returned the durable message; polling synchronizes later.
     } catch (cause) {
-      setError(
+      toast.error(
         cause instanceof ApiError ? cause.message : "Không thể gửi tin nhắn.",
       );
     } finally {
@@ -390,11 +400,6 @@ export function CustomerMessagesPage() {
         title="Tin nhắn với người bán"
         description="Trao đổi thông tin trực tiếp với gian hàng."
       />
-      {error && (
-        <p role="alert" className="checkout-error">
-          {error}
-        </p>
-      )}
       {loading ? (
         <p role="status">Đang tải hội thoại…</p>
       ) : conversations.length === 0 ? (
@@ -421,7 +426,7 @@ export function CustomerMessagesPage() {
               key={selectedConversation.id}
               conversationId={selectedConversation.id}
               oldestId={selectedConversation.messages[0]?.id}
-              onError={setError}
+              onError={(errMsg) => toast.error(errMsg)}
               onMessages={(messages) =>
                 setConversation((current) =>
                   current?.id === selectedConversation.id

@@ -27,6 +27,7 @@ import {
   initials,
   shortUuid,
 } from "../../features/admin/components/AdminUi";
+import { toast } from "../../lib/toast";
 
 export function AdminCustomersPage() {
   const [users, setUsers] = useState<AdminUserRead[]>([]);
@@ -39,7 +40,12 @@ export function AdminCustomersPage() {
     adminService
       .listUsers()
       .then((data) => setUsers(data))
-      .catch(() => setUsers([]))
+      .catch(() => {
+        setUsers([]);
+        toast.error("Không thể tải danh sách người dùng.", {
+          id: "admin-users-load-error",
+        });
+      })
       .finally(() => setLoading(false));
   };
 
@@ -202,7 +208,12 @@ export function AdminSellersPage() {
     adminService
       .listShops()
       .then((data) => setShops(data))
-      .catch(() => setShops([]))
+      .catch(() => {
+        setShops([]);
+        toast.error("Không thể tải danh sách gian hàng.", {
+          id: "admin-shops-load-error",
+        });
+      })
       .finally(() => setLoading(false));
   };
 
@@ -328,7 +339,12 @@ export function AdminSellerApprovalsPage() {
     adminService
       .listPendingSellerApplications()
       .then((data) => setApplications(data))
-      .catch(() => setApplications([]))
+      .catch(() => {
+        setApplications([]);
+        toast.error("Không thể tải hồ sơ chờ duyệt.", {
+          id: "admin-approvals-load-error",
+        });
+      })
       .finally(() => setLoading(false));
   };
 

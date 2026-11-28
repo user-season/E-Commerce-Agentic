@@ -30,7 +30,6 @@ export default function CheckoutPage() {
       {checkout.recovering ? <section className="checkout-card">
         <h2>Kiểm tra kết quả đơn vừa gửi</h2>
         <p>Hệ thống giữ nguyên yêu cầu trước. Kiểm tra lại không tạo thêm đơn hoặc tính tiền lần nữa.</p>
-        {checkout.error && <p role="alert">{checkout.error}</p>}
         <button disabled={checkout.submitting} onClick={() => void checkout.placeOrder()}>
           {checkout.submitting ? 'Đang kiểm tra...' : 'Kiểm tra lại đơn vừa gửi'}
         </button>

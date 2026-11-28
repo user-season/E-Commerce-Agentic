@@ -55,7 +55,11 @@ export function AdminOrdersPage() {
         if (active) setOrders(data);
       })
       .catch(() => {
-        if (active) setError("Không thể tải danh sách đơn hàng.");
+        if (active) {
+          const message = "Không thể tải danh sách đơn hàng.";
+          setError(message);
+          toast.error(message, { id: "admin-orders-load-error" });
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -401,9 +405,10 @@ function CopyableShortId({ value }: { value: string }) {
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
+      toast.success("Đã sao chép mã.");
       window.setTimeout(() => setCopied(false), 1400);
     } catch {
-      // Clipboard unavailable
+      toast.error("Không thể sao chép vào bộ nhớ tạm.");
     }
   }
 
@@ -462,7 +467,11 @@ export function AdminAuditPage() {
           : undefined,
       })
       .then((result) => setData(result))
-      .catch(() => setError("Không thể tải nhật ký kiểm toán."))
+      .catch(() => {
+        const message = "Không thể tải nhật ký kiểm toán.";
+        setError(message);
+        toast.error(message, { id: "admin-audit-load-error" });
+      })
       .finally(() => setLoading(false));
   }, [appliedFilters, page]);
 

@@ -14,6 +14,7 @@ import {
   Field,
   uid,
 } from "../../features/marketplace/components/WorkspaceLayout";
+import { toast, useErrorToast } from "../../lib/toast";
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
   PENDING: "Chờ xác nhận",
@@ -48,6 +49,7 @@ function formatShippingAddress(address: Record<string, unknown>) {
 export function OrdersPage() {
   const auth = useAuth();
   const { orders, page, totalPages, loading, error, setPage } = useOrders(auth.isAuthenticated);
+  useErrorToast(error, { id: "customer-orders-load-error" });
   return (
     <>
       <PageHeading
@@ -57,9 +59,10 @@ export function OrdersPage() {
       {loading || auth.status === "loading" ? (
         <p role="status">Đang tải đơn hàng…</p>
       ) : error ? (
-        <p role="alert" className="checkout-error">
-          {error}
-        </p>
+        <Empty
+          title="Chưa thể tải danh sách đơn hàng"
+          detail="Vui lòng tải lại trang hoặc thử lại sau ít phút."
+        />
       ) : !orders.length ? (
         <Empty
           title="Bạn chưa đặt đơn hàng nào"
@@ -110,7 +113,7 @@ export function OrderDetailAccountPage() {
     id,
     auth.isAuthenticated,
   );
-  const [actionError, setActionError] = useState("");
+  useErrorToast(error, { id: "customer-order-detail-error" });
   const [workingPartId, setWorkingPartId] = useState<string | null>(null);
   const [reviewedItemIds, setReviewedItemIds] = useState<Set<string>>(
     () => new Set(),
@@ -147,14 +150,18 @@ export function OrderDetailAccountPage() {
     partId: string,
     action: "cancel" | "received",
   ) => {
-    setActionError("");
     setWorkingPartId(partId);
     try {
       if (action === "cancel") await ordersService.cancelShopOrder(partId);
       else await ordersService.confirmReceived(partId);
+      toast.success(
+        action === "cancel"
+          ? "Đã hủy phần đơn hàng thành công."
+          : "Đã xác nhận nhận hàng thành công.",
+      );
       refetch();
     } catch (cause) {
-      setActionError(
+      toast.error(
         cause instanceof ApiError
           ? cause.message
           : "Không thể cập nhật trạng thái đơn hàng.",
@@ -194,11 +201,6 @@ export function OrderDetailAccountPage() {
           <b>{vnd(Number(order.order.total_amount))}</b>
         </div>
         {address && <p>Địa chỉ nhận hàng: {address}</p>}
-        {actionError && (
-          <p role="alert" className="checkout-error">
-            {actionError}
-          </p>
-        )}
         {order.shop_orders.map((part) => (
           <section key={part.order.id}>
             <div className="workspace-row">
@@ -369,7 +371,7 @@ export function ReturnsPage() {
               },
               ...v,
             ]);
-            shop.notify("Đã gửi yêu cầu đổi trả demo");
+            toast.success("Đã gửi yêu cầu đổi trả demo");
             setOrderId("");
             setDetails("");
           }}

@@ -12,6 +12,7 @@ import type {
   DirectCheckoutRequest,
 } from "../../../lib/api/services/ordersService";
 import { moneyDecimal } from "../../../lib/money";
+import { toast } from "../../../lib/toast";
 
 export type DirectCheckoutInput = {
   open: boolean;
@@ -78,11 +79,12 @@ export function useDirectCheckout({
       })
       .catch((cause: unknown) => {
         if (active) {
-          setAddressError(
+          const message =
             cause instanceof ApiError
               ? cause.message
-              : "Không thể tải danh sách địa chỉ giao hàng.",
-          );
+              : "Không thể tải danh sách địa chỉ giao hàng.";
+          setAddressError(message);
+          toast.error(message, { id: "direct-checkout-address-error" });
         }
       })
       .finally(() => {
@@ -109,14 +111,16 @@ export function useDirectCheckout({
       })
       .catch((cause: unknown) => {
         if (active) {
+          const message =
+            cause instanceof ApiError
+              ? cause.message
+              : "Không thể tải báo giá COD. Vui lòng thử lại.";
           setQuoteState({
             key: quoteKey,
             quote: null,
-            error:
-              cause instanceof ApiError
-                ? cause.message
-                : "Không thể tải báo giá COD. Vui lòng thử lại.",
+            error: message,
           });
+          toast.error(message, { id: "direct-checkout-quote-error" });
         }
       })
       .finally(() => {
@@ -137,13 +141,15 @@ export function useDirectCheckout({
       });
       setAddresses((prev) => [created, ...prev]);
       setAddressId(created.id);
+      toast.success("Đã lưu địa chỉ giao hàng mới.");
       return true;
     } catch (cause: unknown) {
-      setAddressError(
+      const message =
         cause instanceof ApiError
           ? cause.message
-          : "Không thể lưu địa chỉ giao hàng. Vui lòng thử lại.",
-      );
+          : "Không thể lưu địa chỉ giao hàng. Vui lòng thử lại.";
+      setAddressError(message);
+      toast.error(message);
       return false;
     } finally {
       setSavingAddress(false);
@@ -156,15 +162,21 @@ export function useDirectCheckout({
     const retry = pendingRef.current;
     if (!retry) {
       if (!ready || !quote || quoteLoading || currentQuoteKey.current !== quoteKey) {
-        setError("Vui lòng chờ báo giá COD hoàn tất trước khi đặt hàng.");
+        const message = "Vui lòng chờ báo giá COD hoàn tất trước khi đặt hàng.";
+        setError(message);
+        toast.warning(message);
         return;
       }
       if (!addresses.some((item) => item.id === addressId)) {
-        setError("Vui lòng chọn địa chỉ nhận hàng.");
+        const message = "Vui lòng chọn địa chỉ nhận hàng.";
+        setError(message);
+        toast.warning(message);
         return;
       }
       if (quantity > maxStock) {
-        setError("Số lượng vượt quá tồn kho khả dụng.");
+        const message = "Số lượng vượt quá tồn kho khả dụng.";
+        setError(message);
+        toast.warning(message);
         return;
       }
     }
@@ -188,6 +200,7 @@ export function useDirectCheckout({
       const order = await ordersService.directCheckout(payload);
       pendingRef.current = null;
       setPendingPayload(null);
+      toast.success("Đặt hàng thành công!");
       onSuccess?.();
       navigate(`/orders/${order.id}/success`, { replace: true });
     } catch (cause: unknown) {
@@ -203,17 +216,20 @@ export function useDirectCheckout({
         currentQuoteKey.current = "";
         setQuoteState({ key: "", quote: null, error: "" });
         if (cause.status === 409 && cause.message.includes("prices changed")) {
-          setError(
-            "Giá sản phẩm vừa thay đổi. Vui lòng xem báo giá mới và bấm đặt hàng lần nữa để xác nhận.",
-          );
+          const message =
+            "Giá sản phẩm vừa thay đổi. Vui lòng xem báo giá mới và bấm đặt hàng lần nữa để xác nhận.";
+          setError(message);
+          toast.warning(message);
         } else {
           setError(cause.message);
+          toast.error(cause.message);
         }
         setRevision((value) => value + 1);
       } else {
-        setError(
-          "Chưa xác nhận được kết quả đặt hàng. Bấm “Kiểm tra lại đơn vừa gửi” để thử lại an toàn, không tạo đơn trùng.",
-        );
+        const message =
+          "Chưa xác nhận được kết quả đặt hàng. Bấm “Kiểm tra lại đơn vừa gửi” để thử lại an toàn, không tạo đơn trùng.";
+        setError(message);
+        toast.error(message);
       }
     } finally {
       lock.current = false;

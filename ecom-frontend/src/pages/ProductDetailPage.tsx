@@ -16,6 +16,7 @@ import {
 } from '../features/reviews/ProductReviewInformation';
 import { useProductReviews } from '../features/reviews/useProductReviews';
 import { RelatedProducts } from '../features/product-detail/components/RelatedProducts';
+import { useErrorToast } from '../lib/toast';
 
 function mapDetail(data: NonNullable<ReturnType<typeof useProduct>['product']>): Product {
   const minPrice = Number(data.min_price);
@@ -54,6 +55,7 @@ export default function ProductDetailPage() {
   const openReviewsDirectly = requestedTab === 'reviews' || Boolean(requestedOrderItemId);
 
   const { product: data, loading, error, refetch } = useProduct(productId);
+  useErrorToast(error, { id: 'product-detail-error' });
   const { categoryNamesById } = useMarketplace();
   const reviewState = useProductReviews(productId);
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');

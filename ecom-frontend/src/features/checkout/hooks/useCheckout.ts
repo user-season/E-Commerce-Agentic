@@ -7,6 +7,7 @@ import { useShop } from '../../../app/providers/ShopProvider';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { getCheckoutTotals } from '../utils/checkoutTotals';
 import { moneyDecimal } from '../../../lib/money';
+import { toast } from '../../../lib/toast';
 import { submitCheckout } from '../utils/submitCheckout';
 import { readPendingCheckout, storePendingCheckout } from '../utils/pendingCheckout';
 
@@ -44,7 +45,11 @@ export function useCheckout() {
       setAddresses(items);
       setAddressId(items.find((item) => item.is_default)?.id || items[0]?.id || '');
     }).catch((cause: unknown) => {
-      if (active) setError(cause instanceof ApiError ? cause.message : 'Không thể tải địa chỉ giao hàng.');
+      if (active) {
+        const message = cause instanceof ApiError ? cause.message : 'Không thể tải địa chỉ giao hàng.';
+        setError(message);
+        toast.error(message, { id: 'checkout-address-error' });
+      }
     }).finally(() => { if (active) setAddressesLoading(false); });
     return () => { active = false; };
   }, [account]);
@@ -58,8 +63,11 @@ export function useCheckout() {
     ordersService.quoteCheckout(request).then((value) => {
       if (active) setQuoteState({ key: quoteKey, quote: value, error: '' });
     }).catch((cause: unknown) => {
-      if (active) setQuoteState({ key: quoteKey, quote: null,
-        error: cause instanceof ApiError ? cause.message : 'Không thể tải tổng COD. Vui lòng thử lại.' });
+      if (active) {
+        const message = cause instanceof ApiError ? cause.message : 'Không thể tải tổng COD. Vui lòng thử lại.';
+        setQuoteState({ key: quoteKey, quote: null, error: message });
+        toast.error(message, { id: 'checkout-quote-error' });
+      }
     }).finally(() => { if (active) setQuoteLoading(false); });
     return () => { active = false; };
   }, [quoteKey, ready, !!retryPayload]);
@@ -80,9 +88,24 @@ export function useCheckout() {
     // An uncertain POST is retried byte-for-byte even before React rerenders.
     const retry = pendingRef.current;
     if (!retry) {
-      if (!ready || !quote || quoteLoading || currentQuoteKey.current !== quoteKey) { setError('Vui lòng chờ báo giá cuối và kiểm tra giỏ hàng.'); return; }
-      if (!addresses.some((item) => item.id === addressId)) { setError('Vui lòng chọn địa chỉ nhận hàng.'); return; }
-      if (lines.some((line) => line.quantity > line.variant.stock)) { setError('Một SKU không đủ tồn khả dụng. Vui lòng điều chỉnh số lượng trong giỏ.'); return; }
+      if (!ready || !quote || quoteLoading || currentQuoteKey.current !== quoteKey) {
+        const message = 'Vui lòng chờ báo giá cuối và kiểm tra giỏ hàng.';
+        setError(message);
+        toast.warning(message);
+        return;
+      }
+      if (!addresses.some((item) => item.id === addressId)) {
+        const message = 'Vui lòng chọn địa chỉ nhận hàng.';
+        setError(message);
+        toast.warning(message);
+        return;
+      }
+      if (lines.some((line) => line.quantity > line.variant.stock)) {
+        const message = 'Một SKU không đủ tồn khả dụng. Vui lòng điều chỉnh số lượng trong giỏ.';
+        setError(message);
+        toast.warning(message);
+        return;
+      }
     }
     const payload: CheckoutRequest = retry ?? {
       address_id: addressId, payment_method: 'COD', cart_item_ids: lines.map((line) => line.cartItemId ?? line.key),
@@ -96,6 +119,7 @@ export function useCheckout() {
         clearSelection: () => { savePending(null); shop.clearSelectedCheckout(); },
         openOrder: (id) => navigate(`/orders/${id}/success`, { replace: true }), warn: shop.notify,
       });
+      toast.success('Đặt hàng thành công!');
     } catch (cause) {
       if (cause instanceof ApiError && cause.status >= 400 && cause.status < 500 && cause.status !== 408 && cause.status !== 429) {
         savePending(null);
@@ -103,14 +127,21 @@ export function useCheckout() {
         currentQuoteKey.current = '';
         setQuoteState({ key: '', quote: null, error: '' });
         if (cause.status === 409) {
-          setError(cause.message.includes('prices changed')
+          const message = cause.message.includes('prices changed')
             ? 'Giá hoặc thông tin đơn đã thay đổi. Hãy kiểm tra báo giá mới và bấm đặt hàng lần nữa để xác nhận.'
-            : `${cause.message} Vui lòng kiểm tra giỏ trước khi đặt lại.`);
+            : `${cause.message} Vui lòng kiểm tra giỏ trước khi đặt lại.`;
+          setError(message);
+          toast.warning(message);
           try { await shop.refreshCart(); } catch { /* Provider exposes its retry error. */ }
-        } else setError(cause.message);
+        } else {
+          setError(cause.message);
+          toast.error(cause.message);
+        }
         setRevision((value) => value + 1);
       } else {
-        setError('Chưa xác nhận được kết quả đặt hàng. Bấm “Kiểm tra lại đơn vừa gửi” để thử lại an toàn, không tạo đơn mới.');
+        const message = 'Chưa xác nhận được kết quả đặt hàng. Bấm “Kiểm tra lại đơn vừa gửi” để thử lại an toàn, không tạo đơn mới.';
+        setError(message);
+        toast.error(message);
       }
     } finally { lock.current = false; setSubmitting(false); }
   };

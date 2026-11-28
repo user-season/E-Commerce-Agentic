@@ -17,6 +17,7 @@ import {
   Pill,
   uid,
 } from "../../features/marketplace/components/WorkspaceLayout";
+import { toast } from "../../lib/toast";
 
 const SELLER_STATUS_LABELS: Record<string, string> = {
   PENDING: "Chờ xác nhận",
@@ -49,7 +50,9 @@ export function SellerOrdersPage() {
       }
     }).catch((cause: unknown) => {
       if (!cancelled) {
-        setError(cause instanceof ApiError ? cause.message : "Không thể tải gian hàng.");
+        const message = cause instanceof ApiError ? cause.message : "Không thể tải gian hàng.";
+        setError(message);
+        toast.error(message, { id: "seller-orders-shops-error" });
         setLoading(false);
       }
     });
@@ -72,7 +75,9 @@ export function SellerOrdersPage() {
       }
     }).catch((cause: unknown) => {
       if (!cancelled) {
-        setError(cause instanceof ApiError ? cause.message : "Không thể tải đơn hàng gian hàng.");
+        const message = cause instanceof ApiError ? cause.message : "Không thể tải đơn hàng gian hàng.";
+        setError(message);
+        toast.error(message, { id: "seller-orders-load-error" });
         setOrders([]);
       }
     }).finally(() => {
@@ -83,13 +88,17 @@ export function SellerOrdersPage() {
 
   const updateOrder = async (partId: string, action: "advance" | "cancel") => {
     setWorkingId(partId);
-    setError(null);
     try {
       if (action === "cancel") await sellerService.cancelShopOrder(partId);
       else await sellerService.advanceShopOrder(partId);
+      toast.success(
+        action === "cancel"
+          ? "Đã hủy đơn hàng thành công."
+          : "Đã cập nhật trạng thái đơn hàng thành công.",
+      );
       refetchOrders();
     } catch (cause) {
-      setError(
+      toast.error(
         cause instanceof ApiError
           ? cause.message
           : "Không thể cập nhật trạng thái đơn hàng.",
@@ -105,11 +114,6 @@ export function SellerOrdersPage() {
         title="Đơn hàng gian hàng"
         description="Xử lý xác nhận, chuẩn bị và giao hàng cho người mua."
       />
-      {error && (
-        <p role="alert" className="checkout-error">
-          {error}
-        </p>
-      )}
       {loading ? (
         <div className="workspace-card">
           <p role="status">Đang tải danh sách đơn hàng...</p>
@@ -266,7 +270,11 @@ export function SellerReturnsPage() {
     setProductsLoading(true);
     setProductsError(null);
     m.ensureProducts(missingIds).catch(() => {
-      if (active) setProductsError("Không thể tải thông tin sản phẩm đổi trả. Vui lòng thử lại.");
+      if (active) {
+        const message = "Không thể tải thông tin sản phẩm đổi trả. Vui lòng thử lại.";
+        setProductsError(message);
+        toast.error(message, { id: "seller-returns-products-error" });
+      }
     }).finally(() => {
       if (active) setProductsLoading(false);
     });
@@ -322,24 +330,26 @@ export function SellerReturnsPage() {
                 <>
                   <button
                     className="btn btn-dark"
-                    onClick={() =>
+                    onClick={() => {
                       m.setReturns((x) =>
                         x.map((y) =>
                           y.id === r.id ? { ...y, status: "accepted" } : y,
                         ),
-                      )
-                    }
+                      );
+                      toast.success("Đã chấp nhận yêu cầu đổi trả.");
+                    }}
                   >
                     Chấp nhận
                   </button>
                   <button
-                    onClick={() =>
+                    onClick={() => {
                       m.setReturns((x) =>
                         x.map((y) =>
                           y.id === r.id ? { ...y, status: "rejected" } : y,
                         ),
-                      )
-                    }
+                      );
+                      toast.info("Đã từ chối yêu cầu đổi trả.");
+                    }}
                   >
                     Từ chối
                   </button>
@@ -347,13 +357,14 @@ export function SellerReturnsPage() {
               )}
               {r.status === "accepted" && (
                 <button
-                  onClick={() =>
+                  onClick={() => {
                     m.setReturns((x) =>
                       x.map((y) =>
                         y.id === r.id ? { ...y, status: "refunded" } : y,
                       ),
-                    )
-                  }
+                    );
+                    toast.success("Đã đánh dấu hoàn tiền thành công.");
+                  }}
                 >
                   Đánh dấu đã hoàn tiền
                 </button>
@@ -489,13 +500,18 @@ export function SellerVoucherPage() {
                       </td>
                       <td>
                         <button
-                          onClick={() =>
+                          onClick={() => {
                             m.setVouchers((a) =>
                               a.map((x) =>
                                 x.id === v.id ? { ...x, active: !x.active } : x,
                               ),
-                            )
-                          }
+                            );
+                            toast.info(
+                              v.active
+                                ? `Đã tạm dừng voucher ${v.code}.`
+                                : `Đã kích hoạt voucher ${v.code}.`,
+                            );
+                          }}
                         >
                           {v.active ? "Tạm dừng" : "Kích hoạt"}
                         </button>
@@ -522,7 +538,6 @@ export function SellerMessagesPage() {
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [message, setMessage] = useState<Record<string, string>>({});
-  const [error, setError] = useState("");
   const activeShop = shops[0];
   const [offset, setOffset] = useState(0);
   const sendLock = useRef(false);
@@ -550,12 +565,14 @@ export function SellerMessagesPage() {
             })),
           );
       } catch (cause) {
-        if (!cancelled)
-          setError(
+        if (!cancelled) {
+          toast.error(
             cause instanceof ApiError
               ? cause.message
               : "Không thể làm mới hộp thư.",
+            { id: "seller-messages-poll-error" },
           );
+        }
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -579,12 +596,14 @@ export function SellerMessagesPage() {
         // The page/poll effect owns the single in-flight conversation request.
       })
       .catch((cause: unknown) => {
-        if (!cancelled)
-          setError(
+        if (!cancelled) {
+          toast.error(
             cause instanceof ApiError
               ? cause.message
               : "Không thể tải hộp thư.",
+            { id: "seller-messages-shops-error" },
           );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -600,7 +619,6 @@ export function SellerMessagesPage() {
     sendLock.current = true;
     const draft = message[conversationId];
     setWorkingId(conversationId);
-    setError("");
     try {
       const saved = await sellerService.sendConversationMessage(
         conversationId,
@@ -619,7 +637,7 @@ export function SellerMessagesPage() {
         ),
       );
     } catch (cause) {
-      setError(
+      toast.error(
         cause instanceof ApiError ? cause.message : "Không thể gửi tin nhắn.",
       );
     } finally {
@@ -634,11 +652,6 @@ export function SellerMessagesPage() {
         title="Hộp thư khách hàng"
         description="Tư vấn và giải đáp thắc mắc cho người mua hàng."
       />
-      {error && (
-        <p role="alert" className="checkout-error">
-          {error}
-        </p>
-      )}
       {activeShop && (
         <div className="actions">
           <button
@@ -683,7 +696,7 @@ export function SellerMessagesPage() {
             <MessageHistoryButton
               conversationId={conversation.id}
               oldestId={conversation.messages[0]?.id}
-              onError={setError}
+              onError={(errMsg) => toast.error(errMsg)}
               onMessages={(messages) =>
                 setConversations((current) =>
                   current.map((item) =>

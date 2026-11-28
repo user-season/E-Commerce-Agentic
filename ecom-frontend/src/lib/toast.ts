@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type ToastVariant = "success" | "error" | "warning" | "info";
 
@@ -329,6 +329,27 @@ export function useToasts(): readonly ToastItem[] {
   }, []);
 
   return items;
+}
+
+export function useErrorToast(
+  error: string | null | undefined,
+  options?: Omit<ToastOptions, "variant">,
+): void {
+  const lastToasted = useRef<string | null>(null);
+  const title = options?.title;
+  const duration = options?.duration;
+  const id = options?.id;
+
+  useEffect(() => {
+    const trimmed = error?.trim() ?? "";
+    if (!trimmed) {
+      lastToasted.current = null;
+      return;
+    }
+    if (lastToasted.current === trimmed) return;
+    lastToasted.current = trimmed;
+    notifyToast(trimmed, { variant: "error", title, duration, id });
+  }, [error, title, duration, id]);
 }
 
 export const toast = {

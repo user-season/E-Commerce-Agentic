@@ -2,6 +2,7 @@ import { SlidersHorizontal, Star, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ProductFilters } from "../types";
 import type { CategoryRead } from "../../../lib/api/services/catalogService";
+import { toast, useErrorToast } from "../../../lib/toast";
 
 type Props = {
   filters: ProductFilters;
@@ -34,8 +35,8 @@ export function FilterSidebar({
 }: Props) {
   const [minPriceInput, setMinPriceInput] = useState(filters.minPrice?.toString() ?? "");
   const [maxPriceInput, setMaxPriceInput] = useState(filters.maxPrice?.toString() ?? "");
-  const [priceError, setPriceError] = useState<string | null>(null);
   const [minSoldInput, setMinSoldInput] = useState(filters.minSold?.toString() ?? "");
+  useErrorToast(categoryError, { id: "listing-category-error" });
 
   useEffect(() => {
     setMinPriceInput(filters.minPrice?.toString() ?? "");
@@ -98,7 +99,6 @@ export function FilterSidebar({
                   type="button"
                   className={`listing-preset-chip ${isActive ? "active" : ""}`}
                   onClick={() => {
-                    setPriceError(null);
                     updatePriceRange(preset.min, preset.max);
                   }}
                 >
@@ -117,14 +117,13 @@ export function FilterSidebar({
                 (min !== null && (!Number.isFinite(min) || min < 0)) ||
                 (max !== null && (!Number.isFinite(max) || max < 0))
               ) {
-                setPriceError("Vui lòng nhập giá trị không âm hợp lệ.");
+                toast.warning("Vui lòng nhập giá trị không âm hợp lệ.");
                 return;
               }
               if (min !== null && max !== null && min > max) {
-                setPriceError("Giá tối thiểu không được lớn hơn giá tối đa.");
+                toast.warning("Giá tối thiểu không được lớn hơn giá tối đa.");
                 return;
               }
-              setPriceError(null);
               updatePriceRange(
                 min === null ? null : String(min),
                 max === null ? null : String(max),
@@ -155,11 +154,6 @@ export function FilterSidebar({
                 placeholder="Tối đa"
               />
             </label>
-            {priceError && (
-              <p className="listing-price-error" role="alert">
-                {priceError}
-              </p>
-            )}
             <button type="submit" className="listing-apply-button">
               Áp dụng giá
             </button>
@@ -222,7 +216,6 @@ export function FilterSidebar({
 
         <div className="listing-filter-group">
           <h3>Danh mục</h3>
-          {categoryError && <p role="alert">{categoryError}</p>}
           {categories.map((category) => (
             <label className="listing-check" key={category.id}>
               <input

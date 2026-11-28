@@ -9,6 +9,7 @@ import {
   type ReviewCandidate,
   type ReviewRead,
 } from "../../lib/api/services/reviewsService";
+import { toast } from "../../lib/toast";
 
 const RATING_LABELS: Record<number, string> = {
   1: "Rất tệ",
@@ -43,8 +44,6 @@ export function ProductReviewComposer({
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState("");
-  const [submitSuccess, setSubmitSuccess] = useState("");
 
   useEffect(() => {
     if (!isAuthenticated || !productId) {
@@ -84,11 +83,12 @@ export function ProductReviewComposer({
       })
       .catch((cause: unknown) => {
         if (!ignore) {
-          setLoadError(
+          const message =
             cause instanceof ApiError
               ? cause.message
-              : "Không thể kiểm tra trạng thái mua hàng cho sản phẩm này.",
-          );
+              : "Không thể kiểm tra trạng thái mua hàng cho sản phẩm này.";
+          setLoadError(message);
+          toast.error(message, { id: "review-composer-load-error" });
         }
       })
       .finally(() => {
@@ -106,8 +106,6 @@ export function ProductReviewComposer({
     if (!targetId || !candidates.some((item) => item.id === targetId)) return;
 
     setSubmitting(true);
-    setSubmitError("");
-    setSubmitSuccess("");
     try {
       const saved = await writeReview({
         order_item_id: targetId,
@@ -120,11 +118,11 @@ export function ProductReviewComposer({
       );
       setComment("");
       setRating(5);
-      setSubmitSuccess("Cảm ơn bạn! Đánh giá của bạn đã được ghi nhận.");
+      toast.success("Cảm ơn bạn! Đánh giá của bạn đã được ghi nhận.");
       setRevision((value) => value + 1);
       onReviewSubmitted?.();
     } catch (cause: unknown) {
-      setSubmitError(
+      toast.error(
         cause instanceof ApiError
           ? cause.message
           : "Không thể gửi đánh giá. Vui lòng thử lại.",
@@ -195,17 +193,6 @@ export function ProductReviewComposer({
             </span>
           )}
         </div>
-
-        {submitSuccess && (
-          <p role="status" className="detail-review-feedback is-success">
-            {submitSuccess}
-          </p>
-        )}
-        {submitError && (
-          <p role="alert" className="detail-review-feedback is-error">
-            {submitError}
-          </p>
-        )}
 
         {candidates.length > 1 && (
           <label className="detail-review-field">
@@ -288,11 +275,6 @@ export function ProductReviewComposer({
           <CheckCircle2 size={16} />
           <strong>Bạn đã đánh giá sản phẩm này</strong>
         </div>
-        {submitSuccess && (
-          <p role="status" className="detail-review-feedback is-success">
-            {submitSuccess}
-          </p>
-        )}
         <p>
           Cảm ơn bạn đã chia sẻ đánh giá. Bạn có thể xem lại tất cả đánh giá tại{" "}
           <Link to="/account/reviews">Đánh giá của tôi</Link>.

@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2, PackageCheck } from "lucide-react";
 import { ApiError, ordersService } from "../lib/api";
 import type { OrderDetail } from "../lib/api/services/ordersService";
 import { vnd } from "../data/store";
+import { useErrorToast } from "../lib/toast";
 
 const STATUS_LABELS: Record<string, string> = {
   PENDING: "Chờ xác nhận",
@@ -32,6 +33,7 @@ export default function OrderSuccessPage() {
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  useErrorToast(error, { id: "order-success-load-error" });
 
   useEffect(() => {
     if (!orderId) {

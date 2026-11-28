@@ -20,6 +20,7 @@ import {
   type AiStatusFilter,
 } from "../../lib/api";
 import { AdminPageHeader } from "../../features/admin/components/AdminUi";
+import { toast } from "../../lib/toast";
 import "../../styles/admin-ai-analytics.css";
 
 type ActiveTab = "overview" | "turns";
@@ -71,9 +72,10 @@ function CopyableTraceId({ value }: { value: string }) {
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
+      toast.success("Đã sao chép Trace ID.");
       window.setTimeout(() => setCopied(false), 1400);
     } catch {
-      // Clipboard unavailable
+      toast.error("Không thể sao chép Trace ID.");
     }
   }
 
@@ -228,7 +230,11 @@ export default function AdminAiAnalyticsPage() {
     adminService
       .getAiOverview(days, mode)
       .then((data) => setOverview(data))
-      .catch(() => setOverviewError("Không thể tải dữ liệu thống kê AI Assistant."))
+      .catch(() => {
+        const message = "Không thể tải dữ liệu thống kê AI Assistant.";
+        setOverviewError(message);
+        toast.error(message, { id: "admin-ai-overview-error" });
+      })
       .finally(() => setLoadingOverview(false));
   }, [days, mode]);
 
@@ -244,7 +250,11 @@ export default function AdminAiAnalyticsPage() {
         error_type: turnErrorType || undefined,
       })
       .then((data) => setTurnsData(data))
-      .catch(() => setTurnsError("Không thể tải nhật ký telemetry lượt gọi AI."))
+      .catch(() => {
+        const message = "Không thể tải nhật ký telemetry lượt gọi AI.";
+        setTurnsError(message);
+        toast.error(message, { id: "admin-ai-turns-error" });
+      })
       .finally(() => setLoadingTurns(false));
   }, [mode, turnErrorType, turnPage, turnStatus]);
 

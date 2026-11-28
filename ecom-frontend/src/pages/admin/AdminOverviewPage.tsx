@@ -19,6 +19,7 @@ import {
 import { Link } from "react-router";
 import { adminService, type AdminDashboard } from "../../lib/api";
 import { AdminPageHeader, AdminStatusBadge } from "../../features/admin/components/AdminUi";
+import { toast } from "../../lib/toast";
 
 export default function AdminOverviewPage() {
   const [metrics, setMetrics] = useState<AdminDashboard | null>(null);
@@ -29,7 +30,13 @@ export default function AdminOverviewPage() {
     adminService
       .getDashboard()
       .then((data) => setMetrics(data))
-      .catch(() => setMetrics(null))
+      .catch(() => {
+        setMetrics(null);
+        toast.error(
+          "Không thể tải số liệu quản trị. Kiểm tra quyền truy cập hoặc kết nối rồi thử lại.",
+          { id: "admin-overview-error" },
+        );
+      })
       .finally(() => setLoading(false));
   };
 

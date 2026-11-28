@@ -172,7 +172,12 @@ export function AddressPage() {
     usersService
       .listAddresses()
       .then((data) => setAddresses(data))
-      .catch(() => setAddresses([]))
+      .catch(() => {
+        setAddresses([]);
+        toast.error("Không thể tải danh sách địa chỉ.", {
+          id: "addresses-load-error",
+        });
+      })
       .finally(() => setLoading(false));
   };
 

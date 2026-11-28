@@ -21,6 +21,7 @@ import {
   AdminStatusBadge,
   shortUuid,
 } from "../../features/admin/components/AdminUi";
+import { toast } from "../../lib/toast";
 
 export function AdminModerationPage() {
   const [items, setItems] = useState<ProductModerationItem[]>([]);
@@ -32,7 +33,12 @@ export function AdminModerationPage() {
     adminService
       .listPendingProducts()
       .then((data) => setItems(data))
-      .catch(() => setItems([]))
+      .catch(() => {
+        setItems([]);
+        toast.error("Không thể tải danh sách sản phẩm chờ duyệt.", {
+          id: "admin-moderation-load-error",
+        });
+      })
       .finally(() => setLoading(false));
   };
 
@@ -167,6 +173,11 @@ export function AdminCatalogPage() {
       }
       if (brandRes.status === "fulfilled" && Array.isArray(brandRes.value)) {
         setBrands(brandRes.value.map((b) => b.name));
+      }
+      if (catRes.status === "rejected" || brandRes.status === "rejected") {
+        toast.error("Không thể tải đầy đủ danh mục và thương hiệu.", {
+          id: "admin-catalog-load-error",
+        });
       }
       setLoading(false);
     });

@@ -27,7 +27,7 @@ import {
   type SellerDayWindow,
 } from "../../features/seller-dashboard/hooks/useSellerDashboard";
 import { vnd } from "../../data/store";
-import { toast } from "../../lib/toast";
+import { toast, useErrorToast } from "../../lib/toast";
 import "../../styles/seller-dashboard.css";
 
 const DAY_OPTIONS: { value: SellerDayWindow; label: string }[] = [
@@ -92,6 +92,11 @@ export default function SellerOverviewPage() {
     confirmOrder,
     restockVariant,
   } = useSellerDashboard();
+
+  useErrorToast(shopsError, { id: "seller-overview-shops-error" });
+  useErrorToast(analyticsError, { id: "seller-overview-analytics-error" });
+  useErrorToast(pendingOrdersError, { id: "seller-overview-orders-error" });
+  useErrorToast(lowStockError, { id: "seller-overview-stock-error" });
 
   useEffect(() => {
     if (!feedback) return;

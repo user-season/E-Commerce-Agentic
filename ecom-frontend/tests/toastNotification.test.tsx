@@ -8,6 +8,7 @@ import {
   getToastsSnapshot,
   inferToastVariant,
   toast,
+  useErrorToast,
 } from "../src/lib/toast";
 import { ToastViewport } from "../src/components/ui/ToastViewport";
 
@@ -127,5 +128,9 @@ describe("ToastViewport component rendering", () => {
     );
     const occurrences = dedupedHtml.split("Đã đăng xuất thành công").length - 1;
     expect(occurrences).toBe(1);
+  });
+
+  it("exports useErrorToast hook for declarative error-to-toast notifications", () => {
+    expect(typeof useErrorToast).toBe("function");
   });
 });

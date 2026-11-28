@@ -1,4 +1,4 @@
-import { useState, useCallback, type FormEvent } from "react";
+import { useState, useCallback, useEffect, type FormEvent } from "react";
 import { Link, useNavigate, useLocation } from "react-router";
 import { ArrowRight, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { AuthShell } from "../../features/auth/components/AuthShell";
@@ -7,7 +7,6 @@ import { PasswordChecklist } from "../../features/auth/components/PasswordCheckl
 import { GoogleAuthButton } from "../../features/auth/components/GoogleAuthButton";
 import { AuthenticatedNotice } from "../../features/auth/components/AuthenticatedNotice";
 import { RegisterSuccessNotice } from "../../features/auth/components/RegisterSuccessNotice";
-import { AuthAlert } from "../../features/auth/components/AuthAlert";
 import { validateRegister } from "../../features/auth/utils/validation";
 import type {
   FieldErrors,
@@ -15,7 +14,6 @@ import type {
   AuthLocationState,
 } from "../../features/auth/types";
 import { useAuth } from "../../app/providers/AuthProvider";
-import { useShop } from "../../app/providers/ShopProvider";
 import { toast } from "../../lib/toast";
 
 const emptyForm: RegisterFields = {
@@ -30,7 +28,6 @@ const emptyForm: RegisterFields = {
 export default function RegisterPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const shop = useShop();
   const { isAuthenticated, register, authError, clearAuthError } = useAuth();
   const [fields, setFields] = useState<RegisterFields>(emptyForm);
   const [errors, setErrors] = useState<FieldErrors<RegisterFields>>({});
@@ -39,6 +36,12 @@ export default function RegisterPage() {
     name: string;
     email: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (!authError) return;
+    toast.error(authError, { id: "auth-register-error" });
+    clearAuthError();
+  }, [authError, clearAuthError]);
 
   const handleProceedToLogin = useCallback(() => {
     if (!registeredUser) return;
@@ -67,7 +70,11 @@ export default function RegisterPage() {
     event.preventDefault();
     const nextErrors = validateRegister(fields);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length) return;
+    const firstError = Object.values(nextErrors).find(Boolean);
+    if (firstError) {
+      toast.warning(firstError, { id: "auth-register-validation" });
+      return;
+    }
     setSubmitting(true);
     try {
       const user = await register(
@@ -82,9 +89,9 @@ export default function RegisterPage() {
         email: user.email || fields.email,
       });
       // Kích hoạt toast thông báo
-      shop.notify("Đăng ký tài khoản thành công! Vui lòng đăng nhập.");
+      toast.success("Đăng ký tài khoản thành công! Vui lòng đăng nhập.");
     } catch {
-      // Lỗi đã được ghi vào authError bởi AuthProvider
+      // Lỗi đã được ghi vào authError bởi AuthProvider và hiển thị qua toast
     } finally {
       setSubmitting(false);
     }
@@ -120,13 +127,6 @@ export default function RegisterPage() {
           <div className="auth-divider">
             <span>hoặc đăng ký bằng email</span>
           </div>
-          {authError && (
-            <AuthAlert
-              type="error"
-              message={authError}
-              onClose={clearAuthError}
-            />
-          )}
           <form className="auth-form" onSubmit={onSubmit} noValidate>
             <div className="auth-form-grid">
               <AuthField

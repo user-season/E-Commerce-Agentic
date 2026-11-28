@@ -162,7 +162,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       .then((data) => { if (active) { setServerCart(data); setCartError(null); setLoadedAccount(accountKey); } })
       .catch((error: unknown) => {
         if (active) {
-          setCartError(error instanceof ApiError ? error.message : 'Không thể tải giỏ hàng.');
+          const message = error instanceof ApiError ? error.message : 'Không thể tải giỏ hàng.';
+          setCartError(message);
+          toastStore.error(message, { id: 'cart-load-error' });
           setLoadedAccount(accountKey);
         }
       })
@@ -221,7 +223,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         }];
       }), [isServerCart, loadedAccount, accountKey, serverCart.items, cartItems, market.products]);
 
-  const refreshCart = useCallback(async () => {
+  const fetchServerCart = useCallback(async (notifyOnError: boolean) => {
     if (auth.status !== 'authenticated') return;
     setCartLoading(true);
     try {
@@ -232,7 +234,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setLoadedAccount(accountKey);
     } catch (error) {
       if (currentAccount.current === accountKey) {
-        setCartError(error instanceof ApiError ? error.message : 'Không thể tải giỏ hàng.');
+        const message = error instanceof ApiError ? error.message : 'Không thể tải giỏ hàng.';
+        setCartError(message);
+        if (notifyOnError) toastStore.error(message, { id: 'cart-load-error' });
         setLoadedAccount(accountKey);
       }
       throw error;
@@ -240,6 +244,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       if (currentAccount.current === accountKey) setCartLoading(false);
     }
   }, [auth.status, accountKey]);
+
+  const refreshCart = useCallback(() => fetchServerCart(true), [fetchServerCart]);
 
   const mutateCart = useCallback(async (operation: () => Promise<unknown>) => {
     setCartError(null);
@@ -252,9 +258,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       throw error;
     }
     // The mutation already succeeded. A failed GET must not invite duplicate writes.
-    try { await refreshCart(); }
+    try { await fetchServerCart(false); }
     catch { toastStore.warning('Đã lưu thay đổi. Chưa đồng bộ được giỏ hàng; vui lòng tải lại giỏ.'); }
-  }, [refreshCart]);
+  }, [fetchServerCart]);
 
   const addItem = async (productId: number | string, quantity = 1, variantId?: string, productOverride?: Product) => {
     const product = productOverride ?? byId(productId);
@@ -289,8 +295,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     if (isServerCart) {
       const line = serverCart.items.find(item => item.id === key);
       if (!line) return;
-      if (quantity <= 0) await mutateCart(() => cartService.deleteCartItem(line.id));
-      else await mutateCart(() => cartService.updateCartItem(line.id, { quantity }));
+      if (quantity <= 0) {
+        await mutateCart(() => cartService.deleteCartItem(line.id));
+        toastStore.info('Đã xóa sản phẩm khỏi giỏ hàng');
+      } else {
+        await mutateCart(() => cartService.updateCartItem(line.id, { quantity }));
+      }
       return;
     }
     setCartItems(previous => previous
@@ -301,13 +311,21 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         return { ...item, quantity: Math.min(Math.max(0, quantity), max, 99) };
       })
       .filter(item => item.quantity > 0));
+    if (quantity <= 0) {
+      toastStore.info('Đã xóa sản phẩm khỏi giỏ hàng');
+    }
   };
 
   const removeItems = async (keys: string[]) => {
     if (isServerCart) {
       const ids = serverCart.items.filter(item => keys.includes(item.id)).map(item => item.id);
-      for (const id of ids) await cartService.deleteCartItem(id);
-      await refreshCart();
+      try {
+        for (const id of ids) await cartService.deleteCartItem(id);
+        await fetchServerCart(false);
+      } catch (error) {
+        toastStore.error(error instanceof ApiError ? error.message : 'Không thể xóa sản phẩm khỏi giỏ hàng.');
+        throw error;
+      }
       return;
     }
     setCartItems(previous => previous.filter(x => !keys.includes(cartItemKey(x.productId, x.variantId))));
@@ -315,11 +333,18 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const clearCart = async () => {
     if (isServerCart) {
-      for (const item of serverCart.items) await cartService.deleteCartItem(item.id);
-      await refreshCart();
+      try {
+        for (const item of serverCart.items) await cartService.deleteCartItem(item.id);
+        await fetchServerCart(false);
+        toastStore.info('Đã xóa toàn bộ sản phẩm khỏi giỏ hàng');
+      } catch (error) {
+        toastStore.error(error instanceof ApiError ? error.message : 'Không thể xóa toàn bộ giỏ hàng.');
+        throw error;
+      }
       return;
     }
     setCartItems([]);
+    toastStore.info('Đã xóa toàn bộ sản phẩm khỏi giỏ hàng');
   };
 
   const toggleWishlist = async (id: number | string) => {

@@ -5,6 +5,7 @@ import { ApiError } from "../../lib/api";
 import type { ReviewRead } from "../../lib/api/services/reviewsService";
 import { Empty, PageHeading, Pill } from "../marketplace/components/WorkspaceLayout";
 import { loadCustomerReviews, type ReviewCandidate } from "./reviewData";
+import { toast } from "../../lib/toast";
 
 function formatDateTime(value: string | null | undefined): string {
   if (!value) return "";
@@ -44,15 +45,21 @@ export function CustomerReviewWorkspace() {
     setError("");
     loadCustomerReviews()
       .then((result) => {
-        if (!ignore) setData(result);
+        if (!ignore) {
+          setData(result);
+          if (result.warning) {
+            toast.warning(result.warning, { id: "customer-reviews-warning" });
+          }
+        }
       })
       .catch((cause: unknown) => {
         if (!ignore) {
-          setError(
+          const message =
             cause instanceof ApiError
               ? cause.message
-              : "Không thể tải đơn hàng và đánh giá.",
-          );
+              : "Không thể tải đơn hàng và đánh giá.";
+          setError(message);
+          toast.error(message, { id: "customer-reviews-load-error" });
         }
       })
       .finally(() => {
@@ -81,12 +88,6 @@ export function CustomerReviewWorkspace() {
       />
 
       {loading && <p role="status">Đang tải đơn hàng và đánh giá…</p>}
-      {error && (
-        <p role="alert" className="checkout-error">
-          {error}
-        </p>
-      )}
-      {data.warning && <p role="alert">{data.warning}</p>}
 
       <section className="customer-review-section">
         <h3>Sản phẩm đã mua chờ đánh giá ({data.candidates.length})</h3>

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { ShopSearchCard } from '../features/shop-search/components/ShopSearchResults';
 import { useShopSearch } from '../features/shop-search/hooks/useShopSearch';
 import { ListingPagination } from '../features/product-listing/components/ListingPagination';
+import { useErrorToast } from '../lib/toast';
 
 export default function ShopListingPage() {
   const [params, setParams] = useSearchParams();
@@ -10,6 +11,7 @@ export default function ShopListingPage() {
   const requested = Number(params.get('page') || 1);
   const page = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
   const { data, loading, error, refetch } = useShopSearch(query, page);
+  useErrorToast(error, { id: 'shop-listing-error' });
   const search = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const term = String(new FormData(event.currentTarget).get('q') || '').trim();

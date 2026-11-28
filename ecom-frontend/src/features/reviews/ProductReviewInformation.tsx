@@ -9,6 +9,7 @@ import {
 } from "../product-detail/utils/formatAttributes";
 import { ProductReviewComposer } from "./ProductReviewComposer";
 import type { useProductReviews } from "./useProductReviews";
+import { useErrorToast } from "../../lib/toast";
 
 export type ProductInfoTab = "description" | "specifications" | "reviews";
 
@@ -58,6 +59,7 @@ export function ProductReviewInformation({
   onReviewSubmitted,
 }: Props) {
   const [internalTab, setInternalTab] = useState<ProductInfoTab>("description");
+  useErrorToast(reviewState.error, { id: "product-reviews-load-error" });
   const tab = activeTab ?? internalTab;
   const setTab = (next: ProductInfoTab) => {
     if (onTabChange) onTabChange(next);

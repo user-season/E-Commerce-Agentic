@@ -8,6 +8,7 @@ import { ListingPagination } from "../features/product-listing/components/Listin
 import { useProductListing } from "../features/product-listing/hooks/useProductListing";
 import { ShopSearchResults } from "../features/shop-search/components/ShopSearchResults";
 import { vnd } from "../data/store";
+import { useErrorToast } from "../lib/toast";
 
 export default function ProductListingPage() {
   const {
@@ -26,6 +27,7 @@ export default function ProductListingPage() {
     updateSalesFloor,
     clear,
   } = useProductListing();
+  useErrorToast(error, { id: "product-listing-error" });
   const [filterOpen, setFilterOpen] = useState(false);
   const items = visibleProducts;
   const activeCategories = filters.categories ?? [];
