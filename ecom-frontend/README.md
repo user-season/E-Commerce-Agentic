@@ -42,11 +42,11 @@ Khi chạy bằng Compose, `docker-compose.yml` đặt `VITE_API_BASE_URL` theo 
 
 ## Các luồng chính
 
-- **Khách:** trang chủ, danh sách/chi tiết sản phẩm, cửa hàng, khuyến mãi và guest cart.
-- **Customer:** đăng nhập/đăng ký qua backend; xem tài khoản, địa chỉ, đơn hàng, wishlist, đánh giá và các khu vực khác tùy API hỗ trợ.
-- **Seller:** portal và các luồng quản lý shop, sản phẩm, SKU/tồn kho, đơn hàng.
-- **Admin:** portal quản trị danh mục, seller/product moderation, đơn hàng, recommendation và audit.
-- **Chat:** frontend gọi agent qua proxy dev `/agent`; endpoint agent yêu cầu bearer access token hợp lệ.
+- **Khách:** trang chủ, danh sách/chi tiết sản phẩm, danh sách/chi tiết cửa hàng (`/shops`, `/shops/:shopId`), khuyến mãi và guest cart.
+- **Customer:** đăng nhập/đăng ký qua backend (`AuthProvider`); xem tài khoản, địa chỉ, đơn hàng, wishlist, theo dõi shop, đánh giá, thông báo in-app, hộp thư với shop và các khu vực khác tùy API hỗ trợ.
+- **Seller:** portal (`/seller`) và các luồng quản lý shop, sản phẩm, SKU/tồn kho, đơn hàng, đánh giá & phản hồi, hộp thư khách hàng và dashboard thống kê.
+- **Admin:** portal quản trị (`/admin`) danh mục/thương hiệu, khách hàng, seller/product moderation, đơn hàng, recommendation (`/admin/recommendation`), thống kê AI Assistant (`/admin/ai-analytics`) và audit log.
+- **Chat (`ChatWidget`):** gọi agent qua proxy dev `/agent` với SSE streaming (`/agent/api/v1/chat/messages/stream`, fallback JSON `/chat/messages`), tự động chuyển `mode: "seller"` trên các trang `/seller/*` và `mode: "customer"` ở các trang còn lại; hiển thị product cards, shop cards, bảng so sánh, bộ lọc đang áp dụng, câu hỏi làm rõ và lịch sử hội thoại. Yêu cầu bearer access token hợp lệ.
 
 Danh sách route đầy đủ nằm trong [ROUTES.md](ROUTES.md). Việc một trang/component tồn tại không có nghĩa API nghiệp vụ tương ứng đã được backend triển khai; đối chiếu phạm vi trong [backend README](../ecom-backend/README.md).
 

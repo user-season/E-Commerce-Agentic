@@ -22,21 +22,21 @@ Backend có các module cho guest, customer, seller và admin. Các API commerce
 
 | Vai trò | Hành vi đã có trong backend |
 |---|---|
-| Guest | Xem danh mục/sản phẩm/cửa hàng công khai, đăng ký và đăng nhập. |
-| Customer | Quản lý địa chỉ và mục yêu thích; giỏ hàng; checkout COD; xem/hủy đơn theo điều kiện, xác nhận đã nhận; đánh giá sản phẩm đã giao; nhận gợi ý sản phẩm nếu dịch vụ và model khả dụng. |
-| Seller | Nộp hồ sơ đăng ký; quản lý cửa hàng, sản phẩm/SKU và tồn kho; xem và xử lý đơn thuộc shop. |
-| Admin | Duyệt hồ sơ seller/sản phẩm; quản lý danh mục, thương hiệu, trạng thái user/shop; dashboard và audit log cho một số thao tác; trích xuất dataset, gửi training job, xem model và kích hoạt/rollback phiên bản gợi ý. |
+| Guest | Xem danh mục, sản phẩm (tìm kiếm, lọc giá/brand/rating/thuộc tính/tồn kho, sắp xếp), cửa hàng (`/shops`, `/shops/search`), gợi ý theo sản phẩm; đăng ký và đăng nhập. |
+| Customer | Đổi mật khẩu, làm mới/thu hồi phiên (`refresh` cookie & `logout`); quản lý địa chỉ, wishlist, cửa hàng theo dõi; giỏ hàng; báo giá & checkout COD (từ giỏ hoặc mua trực tiếp, hỗ trợ `quote_token`/`idempotency_key`); xem/hủy đơn theo điều kiện, xác nhận đã nhận; đánh giá sản phẩm đã giao; nhắn tin với shop (REST) và thông báo in-app; nhận gợi ý cá nhân hóa (fallback phổ biến khi thiếu dữ liệu/dịch vụ). |
+| Seller | Nộp hồ sơ đăng ký; quản lý cửa hàng (gồm chế độ nghỉ bán, mời thành viên); quản lý sản phẩm/SKU/ảnh, tồn kho và cảnh báo tồn thấp (`low-stock`); xem KPI/analytics gian hàng; xem, xử lý và hủy đơn thuộc shop; trả lời đánh giá và nhắn tin với khách hàng. |
+| Admin | Duyệt hồ sơ seller/sản phẩm; quản lý danh mục, thương hiệu, trạng thái user/shop; xem chi tiết user/shop/sản phẩm/hồ sơ/đơn hàng; dashboard toàn sàn, thống kê AI Assistant (`/admin/ai/overview`, `/admin/ai/turns`) và audit log có lọc/xuất CSV; trích xuất/xóa dataset, gửi training job, xem/xóa model và kích hoạt/rollback phiên bản gợi ý. |
 
-**AI Assistant:** `ecom-agent` có API chat riêng và tích hợp LLM tương thích OpenAI; cấu hình Docker Compose hiện đang comment service này nên cần bật riêng nếu muốn chạy qua Compose. Thiết kế hybrid assistant trong tài liệu của agent có những phần được ghi rõ là đề xuất/chưa triển khai; không nên coi chúng là khả năng đã hoạt động.
+**AI Assistant:** `ecom-agent` là service FastAPI độc lập hỗ trợ hai chế độ chỉ đọc (read-only): **`customer`** (15 tools) và **`seller`** (13 tools), sử dụng OpenAI Responses API với strict JSON Schema tool calling, phản hồi có cấu trúc và streaming SSE (`/api/v1/chat/messages/stream`). Lịch sử hội thoại và telemetry được lưu tập trung trong PostgreSQL qua `ecom-backend` (`/api/v1/assistant/...`); agent đi kèm khung đánh giá Hybrid 3 tầng (`app.eval.runner`). Cấu hình Docker Compose hiện đang comment service `agent` nên cần bật riêng nếu muốn chạy qua Compose. Xem chi tiết tại [ecom-agent/README.md](ecom-agent/README.md).
 
 ## Công nghệ
 
 | Lớp | Công nghệ khai báo trong repository |
 |---|---|
-| Frontend | React 19, TypeScript, Vite 6, Vitest 5, Node.js 22 trong CI/Compose. |
-| Commerce backend | Python 3.12 trong CI/container, FastAPI, Pydantic 2, SQLAlchemy 2.x (sync), Alembic, PostgreSQL, JWT. |
-| Recommendation | Python 3.12 trong container, FastAPI, SQLAlchemy, PostgreSQL, scikit-learn, MinIO/S3-compatible object storage, worker riêng. |
-| Agent | Python 3.12 trong CI/container, FastAPI, OpenAI-compatible API/tool calling, client backend qua HTTP. |
+| Frontend | React 19, TypeScript, Vite 6, React Router 7, Vitest 5, Node.js 22 trong CI/Compose. |
+| Commerce backend | Python 3.12 trong CI/container, FastAPI, Pydantic 2, SQLAlchemy 2.x (sync), Alembic (11 revisions), PostgreSQL, JWT + httpOnly refresh cookie, Argon2id. |
+| Recommendation | Python 3.12 trong container, FastAPI, SQLAlchemy, PostgreSQL, scikit-learn, PyArrow (Parquet staging), MinIO/S3-compatible object storage, worker riêng. |
+| Agent | Python 3.12 trong CI/container, FastAPI, OpenAI Responses API (`responses.stream`), strict JSON Schema tool calling, SSE streaming, `httpx` async client, Hybrid 3-tier eval runner. |
 | Kiểm tra chất lượng | Ruff, Pytest, npm typecheck/test/build; GitHub Actions workflow tại `.github/workflows/ci.yml`. |
 
 Các phiên bản thư viện Python được khai báo theo khoảng trong từng `pyproject.toml`; xem các manifest này để biết constraint chính xác.
@@ -246,7 +246,7 @@ Admin có thể tạo dataset extraction, gửi training job, kiểm tra trạng
 
 ### AI Assistant
 
-Agent API hỗ trợ chat tại `/api/v1/chat/messages` (và streaming endpoint); yêu cầu token người dùng và cấu hình provider. Để demo qua Docker, cần bật service `agent` đang comment trong `docker-compose.yml`, cung cấp `ecom-agent/.env.agent`, rồi khởi động lại Compose. Nếu không, có thể chạy agent local ở cổng 8002. Hành vi thực tế phụ thuộc tool registry hiện có; xem `ecom-agent/README.md`, không coi các thiết kế/tính năng được đánh dấu “chưa triển khai” là khả năng đang hoạt động.
+Agent API hỗ trợ gửi tin nhắn JSON (`POST /api/v1/chat/messages`), streaming SSE (`POST /api/v1/chat/messages/stream`) và quản lý lịch sử hội thoại (`GET/DELETE /api/v1/chat/conversations`); mọi endpoint yêu cầu bearer access token hợp lệ và cấu hình provider LLM hỗ trợ OpenAI Responses API. Trên frontend, `ChatWidget` tự chọn `mode: "seller"` khi người dùng đang ở khu vực `/seller/*` và `mode: "customer"` ở các trang còn lại. Để demo qua Docker, cần bỏ comment service `agent` trong `docker-compose.yml`, cung cấp `ecom-agent/.env.agent`, rồi khởi động lại Compose; hoặc chạy agent local ở cổng 8002. Xem danh sách đầy đủ 15 customer tools, 13 seller tools và hướng dẫn chạy evaluation tại [ecom-agent/README.md](ecom-agent/README.md).
 
 ## Kiểm thử và CI
 
@@ -255,7 +255,7 @@ Chạy từ thư mục tương ứng:
 | Service | Lint / kiểm tra | Test / build |
 |---|---|---|
 | Backend | `ruff check --select E9,F63,F7,F82 app tests` (lint hẹp như CI) | `pytest -q`; kiểm tra migration: `python -m alembic upgrade head` rồi `python -m alembic downgrade base` trên DB kiểm thử phù hợp. |
-| Agent | `ruff check --select E9,F63,F7,F82 app tests` | `pytest -q`. |
+| Agent | `ruff check --select E9,F63,F7,F82 app tests` | `pytest -q`; offline eval audit: `python -m app.eval.runner --mode offline --suite all`. |
 | Recommendation | `ruff check app tests` | `pytest -q`. |
 | Frontend | `npm run typecheck` | `npm test`; `npm run build`. |
 
@@ -263,13 +263,13 @@ GitHub Actions workflow `.github/workflows/ci.yml` chạy bốn job độc lập
 
 ## Giới hạn và backlog
 
-Phiên bản hiện tại chưa phải marketplace production hoàn chỉnh. Những phần dưới đây không nên được hiểu là đang triển khai chỉ vì xuất hiện trong danh sách yêu cầu hoặc màn hình dự kiến:
+Phiên bản hiện tại chưa phải marketplace production hoàn chỉnh. Những phần dưới đây chưa được triển khai đầy đủ ở backend dù có thể có màn hình preview ở frontend:
 
-- Thanh toán online (MoMo/VNPay/ngân hàng), đối soát COD, phí vận chuyển, thuế, hóa đơn và tích hợp hãng vận chuyển.
-- Google OAuth, OTP, xác minh email gửi thật, khôi phục mật khẩu, refresh/revocation token và 2FA.
-- Quyền nhân viên seller chi tiết, KYC, khiếu nại seller và các luồng vi phạm đầy đủ.
-- Đổi trả/hoàn tiền, chat trực tiếp, email/push notification thật, loyalty/điểm, voucher/flash sale.
-- Guest cart đồng bộ, upload media API, đầy đủ search/filter/SEO và báo cáo nâng cao.
-- Quan sát production, hardening hạ tầng, kiểm thử tải/bảo mật và promotion model có quality gate.
+- Thanh toán online (MoMo/VNPay/ngân hàng), đối soát COD, phí vận chuyển thực tế theo hãng vận chuyển, thuế và hóa đơn.
+- Google OAuth, OTP, xác minh email gửi thật, khôi phục mật khẩu và 2FA.
+- Quyền nhân viên seller chi tiết (RBAC động), KYC, khiếu nại seller và các luồng vi phạm đầy đủ.
+- Đổi trả/hoàn tiền phía backend, chat real-time qua WebSocket, email/push notification ra kênh ngoài (hiện mới có thông báo in-app và nhắn tin REST), loyalty/điểm thưởng và voucher/flash sale phía backend.
+- Guest cart đồng bộ server, upload media API (S3/MinIO cho ảnh sản phẩm/đánh giá), tìm kiếm ngữ nghĩa/SEO và báo cáo tài chính nâng cao.
+- Hành động ghi từ AI Assistant (agent hiện chỉ đọc), quan sát production/hardening hạ tầng, kiểm thử tải/bảo mật và promotion model có quality gate tự động.
 
-COD là phương thức checkout hiện có; phí vận chuyển, voucher/thuế/commission chưa được tính đầy đủ. Recommendation MLOps có pipeline trích xuất dữ liệu, training, đánh giá, model registry và activation; model không tự trở thành model active sau training. Xem thêm `ecom-backend/README.md`, `ecom-recommendation/README.md`, `ecom-agent/README.md` để biết ranh giới chi tiết.
+COD là phương thức checkout hiện có (`FREE_SHIPPING`, chưa tính phí vận chuyển theo hãng, voucher, thuế hay commission). Recommendation MLOps có pipeline trích xuất dữ liệu (hỗ trợ Parquet staging), training, đánh giá offline theo thời gian, model registry và activation/rollback; model không tự trở thành model active sau training. Xem thêm [ecom-backend/README.md](ecom-backend/README.md), [ecom-recommendation/README.md](ecom-recommendation/README.md) và [ecom-agent/README.md](ecom-agent/README.md) để biết chi tiết.

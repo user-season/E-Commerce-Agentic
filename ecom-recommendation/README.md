@@ -43,9 +43,10 @@ Useful endpoints:
 | `/docs` | OpenAPI UI. |
 | `/api/v1/health/live` | Liveness only; does not require or prove an active model. |
 | `/api/v1/health/ready` | Readiness; returns not-ready when no valid active model is selected. |
-| `/api/v1/datasets` | Authenticated dataset ingestion and lookup. |
+| `/api/v1/datasets` | Authenticated JSON snapshot upload (`POST`), lookup (`GET /{dataset_id}`), and deletion (`DELETE /{dataset_id}`). |
+| `/api/v1/datasets/staging` | Authenticated staged Parquet dataset flow: create staging (`POST /datasets/staging`), upload batches (`PUT /datasets/{id}/batches/{kind}/{index}`), and finalize (`POST /datasets/{id}/finalize`). |
 | `/api/v1/training-jobs` | Authenticated training job submission/status. |
-| `/api/v1/models` | Authenticated model registry. |
+| `/api/v1/models` | Authenticated model registry (`GET /models`, `GET /models/{version}`, `DELETE /models/{version}`). |
 | `/api/v1/deployments/active` | Authenticated active model selection/rollback. |
 | `/api/v1/recommendations` | Authenticated recommendation serving. |
 
@@ -504,7 +505,7 @@ The following is the **proposed refactoring target**, not the structure already 
 
 The first extraction is implemented: `app/representation/api/v1/routes.py` only composes endpoint routers. `application/datasets.py` and `application/training.py` own use-case orchestration, consuming contracts in `application/ports.py`. `bootstrap.py` wires local file stores or MinIO/PostgreSQL metadata stores, and the trainer; API dependency providers expose the use cases. When `TRAINING_EXECUTION=worker`, `app/infrastructure/worker.py` claims persisted jobs. ML computation and chronological evaluation live in `infrastructure/trainer.py`, `co_purchase.py`, `content_similarity.py`, and `application/evaluation.py`. Dataset validation schemas live in `v1/dataset_schemas.py`; other request contracts live in `v1/schemas.py`. Endpoints translate business errors from `domain/errors.py` to the existing HTTP responses.
 
-The tree below remains the longer-term target, not an exact inventory. The initial refactor deliberately retains the existing `enpoints` spelling, flat infrastructure modules, and current persistence paths to keep the change focused. Domain snapshot/lifecycle models, a dedicated scheduler adapter, centralized error mapping, and a full test-directory split are not implemented yet. The current implementation supports both local in-process execution and a separate worker using shared MinIO/PostgreSQL-backed stores.
+The tree below remains the longer-term target, not an exact inventory. The `endpoints` package has been renamed from the earlier `enpoints` typo, while flat infrastructure modules and current persistence paths are retained to keep changes focused. Domain snapshot/lifecycle models, a dedicated scheduler adapter, centralized error mapping, and a full test-directory split are not implemented yet. The current implementation supports both local in-process execution and a separate worker using shared MinIO/PostgreSQL-backed stores, as well as staged Parquet batch dataset uploads (`application/parquet_datasets.py`).
 
 ### 11.2 Proposed directory tree
 
@@ -649,14 +650,3 @@ Persist model version, source dataset ID, feature parameters, item-ID mapping wh
 Completion means HTTP handlers contain only transport concerns, inner layers run without a FastAPI app, ML calculations can be tested without storage, file adapters can be tested in temporary directories, and existing public behavior remains intact. The current implementation has a PostgreSQL-backed worker queue, model registry, chronological offline evaluation, deployment selection, and recommendation serving; quality-gated promotion and production monitoring remain separate implementation tasks.
 
 FastAPI routing/dependency composition reference: [Bigger Applications — Multiple Files](https://fastapi.tiangolo.com/tutorial/bigger-applications/). The layer boundaries above are a project design choice, not a directory layout mandated by FastAPI.
-
-
-
-## Note
-
-1. Thêm popularity fallback.
-2. MinIO + Postgres metadata
-    Dataset và artifact nằm trong MinIO/S3.
-    Metadata/job/model registry nằm trong PostgreSQL.
-    Training chạy bằng worker riêng.
-3. 
