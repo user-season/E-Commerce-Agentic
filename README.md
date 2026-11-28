@@ -1,209 +1,275 @@
-hiện tại khi chưa có người dùng, dữ liệu sẽ bị thiếu trong cơ sở dữ liệu, tôi muốn bạn thêm cho tôi vào đó 50 người dùng, khoảng hơn 400 sản phẩm kèm các dữ liệu khác liên quan bằng code sql vào file init-db/init_mock.sql khi bắt đầu chạy postgres với cơ sở dữ liệu theo trong file init.sql. không thay đổi cơ sơ dữ liệu trong file init.sql. nếu có, chỉ đề xuất và kiểm tra cú pháp, không chỉnh sửa file init.sql và bỏ qua các trường, bảng đã được comment lại, chỉ sử dụng những trường, bảng dữ liệu không comment trong file init.sql, không cần phải đọc các file khác.
+# NAOH — Nền tảng thương mại điện tử đa nhà bán
 
-Tài khoản Quản trị viên (Admin):
-admin@naoh.com
-Mật khẩu chung: Password123!
+NAOH là hệ thống marketplace đa nhà bán, gồm giao diện React, backend thương mại FastAPI, dịch vụ gợi ý sản phẩm có pipeline MLOps, và dịch vụ trợ lý mua sắm dùng LLM tool-calling. Dự án được phát triển trong bối cảnh khóa luận tốt nghiệp IUH. Tài liệu này mô tả phạm vi theo mã nguồn và cấu hình hiện tại; các tính năng được liệt kê ở tài liệu ý tưởng không mặc nhiên đồng nghĩa đã được triển khai hoặc đang được bật.
 
-1. Guest – Khách chưa đăng nhập
-   Xem trang chủ Banner, sản phẩm nổi bật, sản phẩm mới, flash sale
-   Khám phá sản phẩm Danh mục, thương hiệu, cửa hàng
-   Tìm kiếm Tìm theo tên, từ khóa, danh mục
-   Lọc sản phẩm Giá, thương hiệu, đánh giá, nơi bán, trạng thái
-   Sắp xếp Giá tăng/giảm, bán chạy, mới nhất, liên quan
-   Xem sản phẩm Hình ảnh, video, biến thể, giá, mô tả, tồn kho hiển thị
-   Xem đánh giá Rating, review, hình ảnh đánh giá
-   Xem cửa hàng Thông tin người bán, sản phẩm, đánh giá
-   Xem chương trình Voucher công khai, chương trình giảm giá
-   Tài khoản Đăng ký, đăng nhập, quên mật khẩu
-   Giỏ hàng tạm Thêm sản phẩm vào giỏ hàng lưu trên trình duyệt hoặc phiên
+## Mục lục
 
-2. Customer
-   2.1. Quản lý tài khoản và bảo mật
-   - Đăng ký bằng email, số điện thoại.
-   - Đăng nhập bằng mật khẩu, Google.
-   - Xác thực email.
-   - Quên và đặt lại mật khẩu.
-   - Đổi mật khẩu, số điện thoại, email.
-   - Cập nhật ảnh đại diện, họ tên, ngày sinh nếu cần.
-   - Quản lý nhiều địa chỉ giao hàng.
-   - Đặt địa chỉ giao hàng mặc định.
-   - Xóa tài khoản.
-     2.2. Tìm kiếm và khám phá sản phẩm
-   - Tìm kiếm sản phẩm theo từ khóa.
-   - Xem lịch sử tìm kiếm.
-   - Tìm kiếm theo thương hiệu, danh mục, cửa hàng.
-   - Lọc theo khoảng giá, đánh giá, trạng thái hàng.
-   - Sắp xếp sản phẩm theo giá, mức độ phổ biến.
-   - Xem sản phẩm liên quan, sản phẩm tương tự.
-   - Theo dõi sản phẩm yêu thích.
-   - Theo dõi gian hàng yêu thích.
-     2.2. Giỏ hàng
-   - Thêm sản phẩm vào giỏ hàng.
-   - Chọn SKU (màu sắc, kích thước, dung lượng).
-   - Tăng hoặc giảm số lượng.
-   - Xóa sản phẩm.
-   - Chọn một số hoặc toàn bộ sản phẩm để thanh toán.
-   - Gom nhóm sản phẩm theo cửa hàng.
-   - Tính tổng tiền tạm tính.
-   - Xem phí vận chuyển dự kiến.
-   - Kiểm tra tồn kho và giá tại thời điểm thanh toán.
-     2.4. Đặt hàng và thanh toán
-   - Chọn địa chỉ nhận hàng.
-   - Chọn phương thức vận chuyển.
-   - Chọn phương thức thanh toán: COD, chuyển khoản, ví điện tử, cổng thanh toán.
-   - Áp dụng mã giảm giá.
-   - Xem chi tiết giá trước thanh toán.
-   - Xác nhận đơn hàng.
-   - Thanh toán trực tuyến.
-   - Xử lý kết quả thanh toán thành công, thất bại hoặc đang chờ.
-   - Thử thanh toán lại khi được phép.
-   - Nhận hóa đơn hoặc chứng từ mua hàng.
-     2.5. Quản lý đơn hàng (Order Management)
+- [Phạm vi hiện tại](#phạm-vi-hiện-tại)
+- [Công nghệ](#công-nghệ)
+- [Kiến trúc](#kiến-trúc)
+- [Cấu trúc repository](#cấu-trúc-repository)
+- [Yêu cầu môi trường](#yêu-cầu-môi-trường)
+- [Cấu hình môi trường](#cấu-hình-môi-trường)
+- [Khởi chạy bằng Docker Compose](#khởi-chạy-bằng-docker-compose)
+- [Chạy local không dùng Docker](#chạy-local-không-dùng-docker)
+- [Tài khoản và luồng demo](#tài-khoản-và-luồng-demo)
+- [Kiểm thử và CI](#kiểm-thử-và-ci)
+- [Giới hạn và backlog](#giới-hạn-và-backlog)
 
-- Xem danh sách đơn Tất cả đơn hàng đã đặt
-- Xem chi tiết đơn Sản phẩm, số lượng, tổng tiền, địa chỉ, phương thức thanh toán
-- Theo dõi trạng thái Chờ xác nhận, xử lý, vận chuyển, hoàn thành
-- Xem lịch sử đơn Các thay đổi trạng thái theo thời gian
-- Hủy đơn Hủy khi còn đủ điều kiện
-- Yêu cầu đổi địa chỉ Chỉ khi quy trình giao hàng cho phép
-- Xác nhận nhận hàng Xác nhận đơn đã được giao
-- Mua lại Tạo giỏ hàng mới từ đơn cũ
-- Liên hệ người bán Trao đổi về đơn hàng
-  2.6. Đổi trả, hoàn tiền và khiếu nại
-- Tạo yêu cầu đổi trả.
-- Chọn sản phẩm, số lượng cần trả.
-- Chọn lý do: sai hàng, thiếu hàng, hư hỏng, lỗi sản phẩm.
-- Tải ảnh hoặc video bằng chứng.
-- Theo dõi trạng thái yêu cầu.
-- Nhận và sử dụng hướng dẫn gửi hàng hoàn trả.
-- Yêu cầu hoàn tiền toàn phần.
-- Xem lịch sử xử lý và kết quả hoàn tiền.
-  2.7. Đánh giá và tương tác
-- Đánh giá sản phẩm từ 1–5 sao.
-- Viết nhận xét.
-- Đăng ảnh, video.
-- Xem hoặc chỉnh sửa đánh giá trong thời hạn quy định.
-- Báo cáo đánh giá không phù hợp.
-  2.8. Khuyến mãi, tích điểm và thông báo
-- Nhận voucher.
-- Lưu mã giảm giá.
-- Theo dõi flash sale.
-- Tích lũy điểm thưởng.
-- Đổi điểm thành ưu đãi.
-- Xem lịch sử điểm thưởng.
-- Nhận thông báo đơn hàng, giao hàng, hoàn tiền.
-- Nhận thông báo khuyến mãi theo lựa chọn.
-- Quản lý thông báo qua email, push notification.
+## Phạm vi hiện tại
 
-Seller – Người bán hàng
+Backend có các module cho guest, customer, seller và admin. Các API commerce chính được mount dưới `/api/v1` theo `ecom-backend/app/api/router.py`; frontend có các màn hình theo vai trò. Bảng sau tóm tắt hành vi API được ghi nhận trong backend README và router hiện tại, không phải cam kết về mọi màn hình UI.
 
-4.1. Seller Owner
-A. Đăng ký và quản lý cửa hàng
+| Vai trò | Hành vi đã có trong backend |
+|---|---|
+| Guest | Xem danh mục/sản phẩm/cửa hàng công khai, đăng ký và đăng nhập. |
+| Customer | Quản lý địa chỉ và mục yêu thích; giỏ hàng; checkout COD; xem/hủy đơn theo điều kiện, xác nhận đã nhận; đánh giá sản phẩm đã giao; nhận gợi ý sản phẩm nếu dịch vụ và model khả dụng. |
+| Seller | Nộp hồ sơ đăng ký; quản lý cửa hàng, sản phẩm/SKU và tồn kho; xem và xử lý đơn thuộc shop. |
+| Admin | Duyệt hồ sơ seller/sản phẩm; quản lý danh mục, thương hiệu, trạng thái user/shop; dashboard và audit log cho một số thao tác; trích xuất dataset, gửi training job, xem model và kích hoạt/rollback phiên bản gợi ý. |
 
-- Đăng ký trở thành người bán.
-- Khai báo loại hình kinh doanh: cá nhân hoặc doanh nghiệp.
-- Đăng ký tài khoản nhận thanh toán.
-- Gửi hồ sơ chờ duyệt.
-- Xem tình trạng xét duyệt.
-- Tạo tên gian hàng, logo, banner.
-- Cập nhật mô tả, địa chỉ, giờ hoạt động.
-- Thiết lập địa chỉ lấy hàng và trả hàng.
-- Thiết lập chính sách bảo hành, đổi trả phù hợp quy định của sàn.
-- Bật/tắt chế độ tạm nghỉ bán.
-  B. Quản lý nhân viên và phân quyền
-- Mời nhân viên vào cửa hàng.
-- Tạo hoặc sử dụng các vai trò có sẵn.
-- Gán và thu hồi quyền truy cập.
-- Xem lịch sử hoạt động của nhân viên.
-- Vô hiệu hóa tài khoản nhân viên.
-  C. Dashboard tổng quan
-- Tổng doanh thu và doanh thu thuần.
-- Tổng số đơn hàng.
-- Đơn đang chờ xử lý.
-- Đơn đã hoàn thành, đơn bị hủy.
-- Giá trị đơn hàng trung bình (AOV).
-- Sản phẩm bán chạy.
-- Tỷ lệ chuyển đổi.
-- Tỷ lệ hoàn trả, hoàn tiền.
-- Tồn kho.
-- Hiệu quả khuyến mãi.
-- Điểm đánh giá và chỉ số chất lượng gian hàng.
-  d.
-- Xem các đơn thuộc gian hàng.
-- Lọc đơn theo trạng thái, thời gian, phương thức vận chuyển.
-- Kiểm tra sản phẩm, số lượng và tình trạng thanh toán.
-- Xác nhận hoặc từ chối đơn theo quy tắc.
-- Cập nhật tình trạng đóng gói.
-- Xử lý yêu cầu hủy đơn.
-- Quản lý các đơn hoàn trả.
-- Xem lịch sử thay đổi đơn.
-  Tạo sản phẩm Thêm tên, mô tả, hình ảnh, video
-  Phân loại Chọn danh mục, thương hiệu, thuộc tính
-  Biến thể Tạo SKU theo màu sắc, kích thước, dung lượng
-  Giá bán Thiết lập giá gốc, giá bán, giá theo biến thể
-  Chỉnh sửa Cập nhật nội dung, hình ảnh, thông số
-  Trạng thái Bản nháp, chờ duyệt, đang bán, tạm ẩn
-  Chất lượng Kiểm tra thông tin thiếu, lỗi dữ liệu
-  Hiệu suất Số lượt xem, lượt thêm giỏ, lượt mua
-  Nội dung SEO sản phẩm, từ khóa, mô tả chuẩn hóa
-  Sản phẩm bị từ chối Xem lý do và gửi yêu cầu duyệt lại
-  Xóa/lưu trữ Lưu trữ hoặc ngừng kinh doanh sản phẩm
-- Tạo voucher.
-- Trả lời tin nhắn khách hàng.
-- Theo dõi yêu cầu hủy đơn.
-- Phản hồi đánh giá.
-- Tiếp nhận yêu cầu đổi trả.
-- Quản lý hội thoại.
+**AI Assistant:** `ecom-agent` có API chat riêng và tích hợp LLM tương thích OpenAI; cấu hình Docker Compose hiện đang comment service này nên cần bật riêng nếu muốn chạy qua Compose. Thiết kế hybrid assistant trong tài liệu của agent có những phần được ghi rõ là đề xuất/chưa triển khai; không nên coi chúng là khả năng đã hoạt động.
 
-Admin
-Quản lý người dùng và quyền hạn
+## Công nghệ
 
-- Khóa, mở khóa tài khoản.
-- Xem lịch sử đăng nhập, hành động quản trị.
-  Cấu hình hệ thống
-- Cấu hình và quản lý tính năng hệ thống.
-- Xem tình trạng dịch vụ hệ thống.
-  Giám sát và kiểm toán
-- Xem dashboard tổng quan toàn sàn.
-- Kiểm tra hoạt động bất thường.
-- Xem audit logs.
-- Phê duyệt các yêu cầu thay đổi quan trọng.
-  Quản lý người bán
-- Xem danh sách người bán.
-- Tiếp nhận đăng ký gian hàng.
-- Kiểm tra hồ sơ người bán.
-- Duyệt hoặc từ chối đăng ký.
-- Theo dõi tình trạng hoạt động của cửa hàng.
-- Cảnh báo và xử lý người bán vi phạm.
-- Tạm ngưng hoạt động gian hàng.
-- Xử lý yêu cầu mở lại cửa hàng.
-- Quản lý xếp hạng và mức độ uy tín người bán.
-  Quản lý người mua
-- Tra cứu tài khoản người mua.
-- Kiểm tra trạng thái tài khoản.
-- Xem lịch sử hỗ trợ và khiếu nại theo phân quyền.
-- Quản lý chính sách khách hàng thân thiết.
-- Theo dõi chỉ số khách hàng mới/quay lại.
-- Xử lý yêu cầu liên quan đến dữ liệu cá nhân.
-  Quản lý danh mục nền tảng
-- Tạo, chỉnh sửa danh mục sản phẩm.
-- Quản lý danh mục cha – con.
-- Quản lý danh sách thương hiệu.
-- Quản lý thuộc tính sản phẩm.
-- Thiết lập thuộc tính bắt buộc theo danh mục.
-- Quản lý đơn vị tính, kích thước, màu sắc chuẩn.
-- Thiết lập danh mục hàng cấm/hạn chế theo chính sách.
-  Quản lý giao dịch
-- Giám sát đơn hàng toàn sàn.
-- Xem tỷ lệ đơn thành công, đơn hủy, đơn hoàn.
-- Xem danh sách sản phẩm chờ duyệt.
-- Kiểm tra tên, mô tả, hình ảnh, danh mục.
-- Kiểm tra sản phẩm vi phạm danh mục cấm.
-- Phát hiện nội dung spam hoặc trùng lặp.
-- Kiểm tra thông tin thương hiệu.
-- Duyệt sản phẩm.
-- Từ chối sản phẩm kèm lý do.
-- Ẩn hoặc gỡ sản phẩm vi phạm.
-- Kiểm tra sản phẩm bị báo cáo.
-- Xem lịch sử kiểm duyệt.
-- Quản lý hàng đợi kiểm duyệt.
+| Lớp | Công nghệ khai báo trong repository |
+|---|---|
+| Frontend | React 19, TypeScript, Vite 6, Vitest 5, Node.js 22 trong CI/Compose. |
+| Commerce backend | Python 3.12 trong CI/container, FastAPI, Pydantic 2, SQLAlchemy 2.x (sync), Alembic, PostgreSQL, JWT. |
+| Recommendation | Python 3.12 trong container, FastAPI, SQLAlchemy, PostgreSQL, scikit-learn, MinIO/S3-compatible object storage, worker riêng. |
+| Agent | Python 3.12 trong CI/container, FastAPI, OpenAI-compatible API/tool calling, client backend qua HTTP. |
+| Kiểm tra chất lượng | Ruff, Pytest, npm typecheck/test/build; GitHub Actions workflow tại `.github/workflows/ci.yml`. |
+
+Các phiên bản thư viện Python được khai báo theo khoảng trong từng `pyproject.toml`; xem các manifest này để biết constraint chính xác.
+
+## Kiến trúc
+
+```mermaid
+flowchart LR
+    Browser[Trình duyệt]
+    FE[ecom-frontend :5173]
+    BE[ecom-backend :8000\n/api/v1, /docs, /health, /ready]
+    REC[ecom-recommendation :8001\n/docs, /api/v1/health/live]
+    WORKER[recommendation-worker]
+    AG[ecom-agent :8002\n/docs, /health]
+    PG[(postgres :5432\ncommerce DB)]
+    RPG[(recommendation-postgres\nhost :5433 mặc định\ncontainer :5432)]
+    MINIO[MinIO :9000 API\n:9001 Console]
+
+    Browser --> FE
+    FE --> BE
+    FE -. chat khi agent được bật .-> AG
+    AG --> BE
+    BE --> PG
+    BE --> REC
+    REC --> RPG
+    WORKER --> RPG
+    REC --> MINIO
+    WORKER --> MINIO
+```
+
+Compose khai báo các service `postgres`, `recommendation-postgres`, `minio`, `minio-init`, `recommendation`, `recommendation-worker`, `frontend`, `backend`; `agent` hiện bị comment. Recommendation dùng PostgreSQL cho metadata/job/model registry và MinIO cho dataset/artifact trong cấu hình Compose. Backend gọi Recommendation; agent truy cập backend qua API. Compose có healthcheck cho database, backend, frontend, MinIO và Recommendation, đồng thời dùng health-gated dependencies cho một số service. Frontend chạy `npm ci` khi khởi động nên cần kết nối npm registry.
+
+| Service | Cổng host mặc định | Endpoint / ghi chú |
+|---|---:|---|
+| Frontend | 5173 | Vite dev server. |
+| Backend | 8000 (`API_PORT`) | `/docs`, `/health`, `/ready`; `/ready` kiểm tra kết nối database. |
+| Recommendation API | 8001 | `/docs`, `/api/v1/health/live`, `/api/v1/health/ready`. Liveness không bảo đảm có model active. |
+| Recommendation worker | — | Worker nền, không publish HTTP port. |
+| Agent | 8002 | `/docs`, `/health`; service Compose đang comment. |
+| PostgreSQL commerce | 5432 (`POSTGRES_PORT`) | Database nghiệp vụ. |
+| PostgreSQL recommendation | 5433 mặc định trong Compose (`RECOMMENDATION_POSTGRES_PORT`) | Host port cấu hình được; trong container lắng nghe 5432. `.env.example` mẫu hiện đặt 5434, hãy dùng giá trị thực trong `.env`. |
+| MinIO | 9000 API, 9001 Console | Cổng host có thể đổi qua `MINIO_API_PORT`, `MINIO_CONSOLE_PORT`. |
+
+> Một số cổng được ánh xạ trên `127.0.0.1` để chỉ truy cập từ máy host. Hãy kiểm tra `docker-compose.yml` và `.env` của môi trường bạn dùng khi cần địa chỉ chính xác.
+
+## Cấu trúc repository
+
+```text
+.
+├── ecom-frontend/          # SPA React, feature, trang, API client và test
+├── ecom-backend/           # Commerce API, module nghiệp vụ, Alembic, scripts, tests
+├── ecom-recommendation/    # Recommendation API, training/evaluation, worker, tests
+├── ecom-agent/             # Chat assistant API, tool calling, eval và tests
+├── infra/minio/            # License được mount vào MinIO
+├── .github/workflows/      # CI GitHub Actions
+├── docker-compose.yml      # Các service phát triển local
+└── README.md               # Hướng dẫn tổng quan
+```
+
+Trong backend, mã nguồn chính nằm ở `app/modules/` theo miền nghiệp vụ; migration ở `alembic/`; lệnh quản trị ở `scripts/`; test ở `tests/`. Recommendation đặt API/use case/adapters trong `app/`, worker tại `app/infrastructure/worker.py`. Frontend tổ chức theo `src/features/`, `src/pages/`, `src/app/` và `tests/`.
+
+## Yêu cầu môi trường
+
+### Chạy bằng Docker Compose
+
+- Docker Engine/Desktop và Docker Compose plugin.
+- Mạng cho phép tải image container và chạy `npm ci` (frontend cài dependencies lúc container khởi động).
+- File license MinIO tại `infra/minio/minio.license`, do Compose mount read-only vào container MinIO.
+- Các giá trị bắt buộc trong root `.env`, đặc biệt `DATABASE_URL`, `JWT_SECRET`, `RECOMMENDATION_API_KEY`, `AGENT_API_KEY`, PostgreSQL/Recommendation PostgreSQL và MinIO credentials.
+
+### Chạy local không dùng Docker
+
+- Node.js 22+ và npm cho frontend.
+- Python 3.12+ được khuyến nghị (project khai báo Python `>=3.11`) hoặc `uv`/virtualenv.
+- PostgreSQL và MinIO nếu cần chạy các tính năng phụ thuộc; cấu hình URL/credentials trong môi trường từng service.
+- Agent cần một LLM provider tương thích OpenAI và API key hợp lệ.
+
+## Cấu hình môi trường
+
+Chỉ tạo file local từ mẫu nếu file đích chưa tồn tại; không ghi đè cấu hình/credentials đang dùng. Không commit file `.env` thật hoặc chia sẻ secret.
+
+| File mẫu | File local thường dùng | Mục đích |
+|---|---|---|
+| `.env.example` | `.env` | Compose interpolation: PostgreSQL, `DATABASE_URL`, `JWT_SECRET`, ports, `RECOMMENDATION_API_KEY`, `AGENT_API_KEY`, MinIO và Recommendation PostgreSQL. |
+| `ecom-backend/.env.backend.example` | `ecom-backend/.env.backend` | Backend local: `DATABASE_URL`, `JWT_SECRET`, CORS, Recommendation URL/API key, Agent API key. |
+| `ecom-frontend/.env.example` | `ecom-frontend/.env` (nếu cần) | `VITE_API_BASE_URL` tùy chọn; `AGENT_PROXY_TARGET` dùng cho proxy dev nếu agent chạy riêng. |
+| `ecom-recommendation/.env.example` | `ecom-recommendation/.env.recommendation` | `API_KEY`, storage/database và Recommendation settings. Compose override một số cấu hình qua root `.env`. |
+| `ecom-agent/.env.agent.example` | `ecom-agent/.env.agent` | OpenAI-compatible provider: `OPENAI_API_BASE`, `OPENAI_API_KEY`, `OPENAI_MODEL`, backend URL và agent key. |
+
+Khi LLM provider chạy trên máy host nhưng agent chạy trong Docker, dùng `host.docker.internal` thay vì `localhost` trong URL provider. Compose hiện không bật agent mặc định; bật service bằng cách bỏ comment cấu hình `agent` trong `docker-compose.yml` sau khi đã tạo file cấu hình agent. Nếu chỉ chạy agent local, đặt `BACKEND_API_URL` trỏ đến backend đang chạy.
+
+## Khởi chạy bằng Docker Compose
+
+1. Tạo root `.env` từ `.env.example` và các file service cần thiết theo bảng trên; thay mọi giá trị placeholder bằng secret riêng, mạnh. Không đổi credentials của database đang có volume trừ khi thực hiện quy trình xoay credential có chủ đích.
+2. Xác nhận file `infra/minio/minio.license` tồn tại và hợp lệ cho môi trường của bạn.
+3. Khởi chạy:
+
+   ```bash
+   docker compose up -d --build --wait
+   ```
+
+   Compose khởi động PostgreSQL, MinIO, Recommendation API/worker, backend và frontend theo dependency/healthcheck. Backend chạy `python -m alembic upgrade head` trước khi start. Agent không được khởi chạy vì service đang comment trong Compose.
+4. Mở frontend tại `http://localhost:5173`; API docs backend `http://localhost:8000/docs`, Recommendation `http://localhost:8001/docs`. Khi agent đã bật, docs ở `http://localhost:8002/docs`.
+5. Kiểm tra trạng thái và log:
+
+   ```bash
+   docker compose ps
+   docker compose logs --tail=100 backend recommendation recommendation-worker frontend
+   ```
+
+   Nếu cần kiểm tra MinIO/PostgreSQL, xem log theo tên service tương ứng. Lệnh `docker compose logs agent` chỉ hoạt động sau khi service agent đã được bật trong cấu hình.
+
+### Lưu ý migration
+
+Alembic là nguồn quản lý schema. Trong Compose hiện tại, backend tự chạy `alembic upgrade head` trước khi start. Trước khi dùng với database cũ, sao lưu và đọc [hướng dẫn migration](ecom-backend/migrations/README.md). Không tự ý `alembic stamp`, không xóa volume hoặc tạo lại database để né lỗi migration. Đổi giá trị `.env` không tự đổi mật khẩu bên trong volume PostgreSQL hiện có. SQL demo không tự chạy khi khởi động.
+
+## Chạy local không dùng Docker
+
+Các lệnh dưới đây chạy từ thư mục service tương ứng; database/API phụ thuộc phải được cấu hình và khởi động riêng.
+
+### Backend
+
+```bash
+cd ecom-backend
+python -m venv .venv
+# Kích hoạt virtualenv theo shell của bạn
+python -m pip install -e ".[dev]"
+# Đặt DATABASE_URL, JWT_SECRET và biến cần thiết; Alembic:
+python -m alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+Backend settings đọc `ecom-backend/.env.backend` nếu file này tồn tại.
+
+### Frontend
+
+```bash
+cd ecom-frontend
+npm ci
+npm run dev
+```
+
+Frontend dùng API backend tại `VITE_API_BASE_URL` (xem `.env.example` và Vite config).
+
+### Recommendation API và worker
+
+```bash
+cd ecom-recommendation
+python -m venv .venv
+# Kích hoạt virtualenv theo shell của bạn
+python -m pip install -e ".[dev]"
+# Cấu hình .env.recommendation (ít nhất API_KEY); chế độ worker dùng chung DB/artifact storage
+uvicorn app.main:app --reload --port 8001
+```
+
+Trong terminal thứ hai, với cùng cấu hình môi trường:
+
+```bash
+cd ecom-recommendation
+python -m app.infrastructure.worker
+```
+
+Worker riêng cần `TRAINING_EXECUTION=worker` và cấu hình database/storage dùng chung với API. Nếu chỉ chạy chế độ in-process/background, không cần worker riêng.
+
+### Agent
+
+```bash
+cd ecom-agent
+python -m venv .venv
+# Kích hoạt virtualenv theo shell của bạn
+python -m pip install -e ".[dev]"
+# Đặt cấu hình trong .env.agent; provider host từ container dùng host.docker.internal
+uvicorn app.main:app --reload --port 8002
+```
+
+Agent cần backend API và provider LLM khả dụng; `/health` chỉ xác nhận tiến trình phục vụ, không xác minh credentials/provider.
+
+## Tài khoản và luồng demo
+
+### Tạo admin đầu tiên
+
+Tạo admin tương tác bằng lệnh:
+
+```bash
+docker compose exec backend python -m scripts.create_admin
+```
+
+Script yêu cầu nhập email, tên và mật khẩu; kiểm tra độ dài mật khẩu tối thiểu 12 ký tự và từ chối email đã tồn tại. Không có tài khoản/mật khẩu mặc định được cam kết trong repository. Khi chạy backend local, thực hiện tương đương từ `ecom-backend/` với môi trường đã cấu hình:
+
+```bash
+python -m scripts.create_admin
+```
+
+Compose không tự nạp dữ liệu demo; database mới chỉ có schema sau migration. Các lệnh demo/seed SQL nếu có cần được chạy rõ ràng theo hướng dẫn riêng, không được giả định tự động thực thi.
+
+### Luồng commerce tham khảo
+
+1. Tạo admin đầu tiên và đăng nhập.
+2. Admin tạo danh mục/brand và phê duyệt hồ sơ seller.
+3. Seller tạo sản phẩm và SKU, gửi duyệt; admin duyệt sản phẩm.
+4. Customer đăng ký, thêm địa chỉ, chọn SKU vào giỏ và đặt COD.
+5. Seller cập nhật tiến trình đơn; customer xác nhận đã nhận và gửi đánh giá.
+
+### Recommendation MLOps
+
+Admin có thể tạo dataset extraction, gửi training job, kiểm tra trạng thái job/model và kích hoạt hoặc rollback phiên bản qua API admin. Recommendation worker cần được cấu hình/chạy để xử lý job theo chế độ `worker`. Tạo/training model không đồng nghĩa model được tự kích hoạt; kiểm tra model active trước khi đánh giá kết quả gợi ý cho customer.
+
+### AI Assistant
+
+Agent API hỗ trợ chat tại `/api/v1/chat/messages` (và streaming endpoint); yêu cầu token người dùng và cấu hình provider. Để demo qua Docker, cần bật service `agent` đang comment trong `docker-compose.yml`, cung cấp `ecom-agent/.env.agent`, rồi khởi động lại Compose. Nếu không, có thể chạy agent local ở cổng 8002. Hành vi thực tế phụ thuộc tool registry hiện có; xem `ecom-agent/README.md`, không coi các thiết kế/tính năng được đánh dấu “chưa triển khai” là khả năng đang hoạt động.
+
+## Kiểm thử và CI
+
+Chạy từ thư mục tương ứng:
+
+| Service | Lint / kiểm tra | Test / build |
+|---|---|---|
+| Backend | `ruff check --select E9,F63,F7,F82 app tests` (lint hẹp như CI) | `pytest -q`; kiểm tra migration: `python -m alembic upgrade head` rồi `python -m alembic downgrade base` trên DB kiểm thử phù hợp. |
+| Agent | `ruff check --select E9,F63,F7,F82 app tests` | `pytest -q`. |
+| Recommendation | `ruff check app tests` | `pytest -q`. |
+| Frontend | `npm run typecheck` | `npm test`; `npm run build`. |
+
+GitHub Actions workflow `.github/workflows/ci.yml` chạy bốn job độc lập: backend, agent, recommendation và frontend. Ba job Python cài Python 3.12, cài package với extra `dev`, chạy Ruff và Pytest; backend có thêm migration smoke check trên SQLite. Job frontend dùng Node 22, `npm ci`, typecheck, Vitest và production build. Lint backend/agent hiện chỉ bật một số nhóm lỗi quan trọng, chưa phải toàn bộ Ruff rule set.
+
+## Giới hạn và backlog
+
+Phiên bản hiện tại chưa phải marketplace production hoàn chỉnh. Những phần dưới đây không nên được hiểu là đang triển khai chỉ vì xuất hiện trong danh sách yêu cầu hoặc màn hình dự kiến:
+
+- Thanh toán online (MoMo/VNPay/ngân hàng), đối soát COD, phí vận chuyển, thuế, hóa đơn và tích hợp hãng vận chuyển.
+- Google OAuth, OTP, xác minh email gửi thật, khôi phục mật khẩu, refresh/revocation token và 2FA.
+- Quyền nhân viên seller chi tiết, KYC, khiếu nại seller và các luồng vi phạm đầy đủ.
+- Đổi trả/hoàn tiền, chat trực tiếp, email/push notification thật, loyalty/điểm, voucher/flash sale.
+- Guest cart đồng bộ, upload media API, đầy đủ search/filter/SEO và báo cáo nâng cao.
+- Quan sát production, hardening hạ tầng, kiểm thử tải/bảo mật và promotion model có quality gate.
+
+COD là phương thức checkout hiện có; phí vận chuyển, voucher/thuế/commission chưa được tính đầy đủ. Recommendation MLOps có pipeline trích xuất dữ liệu, training, đánh giá, model registry và activation; model không tự trở thành model active sau training. Xem thêm `ecom-backend/README.md`, `ecom-recommendation/README.md`, `ecom-agent/README.md` để biết ranh giới chi tiết.

@@ -6,13 +6,16 @@ A **working first iteration**, designed for the React NAOH storefront, seller ce
 
 ## Quick start — Windows PowerShell, Git Bash or terminal
 
-1. From the repository root, create `.env` from `.env.example` **only if `.env` does not already exist**. Set `POSTGRES_PASSWORD`, `JWT_SECRET`, `RECOMMENDATION_API_KEY` (a unique random key of at least 32 characters), and the MinIO credentials. Compose passes the same Recommendation key to backend and service; never put it in a `VITE_` variable. The backend continues to accept legacy environment variable aliases for existing deployments; Compose prefers the `RECOMMENDATION_*` variables.
-2. Create `ecom-recommendation/.env.recommendation` and `ecom-agent/.env.agent` from their example files if missing. Configure the agent's provider URL, API key, and model. When the provider runs on the Windows host, use `host.docker.internal` instead of `localhost` in its URL.
-3. **Before starting against an existing database**, follow [the migration safety guide](migrations/README.md). Compose now runs `python -m alembic upgrade head` before starting the backend. A database with tables but no verified Alembic history must be backed up and reconciled first; never blindly stamp it or delete its volume.
-4. Run `docker compose up -d --build --wait`. This starts PostgreSQL, Recommendation, backend, agent, and the Vite frontend, with health-gated dependencies. Migration failures prevent the backend from starting. Demo SQL is not automatically executed; a new database gets schema only, not demo users/products or a trained model.
-5. Open http://localhost:5173 for the frontend, http://localhost:8000/docs for backend, http://localhost:8001/docs for Recommendation, and http://localhost:8002/docs for agent. `API_PORT` changes the published backend port and the frontend browser API URL together. Backend health: `/health`, database readiness: `/ready`; agent health: `/health`.
-6. Check `docker compose ps` and `docker compose logs --tail=100 backend agent frontend` if startup fails. The frontend runs `npm ci` on startup and needs npm registry access. Recommendation liveness does not imply an active recommendation model; train and activate a model separately. Agent health does not verify provider credentials or availability.
-7. To create the first admin explicitly, run `docker compose exec backend python -m scripts.create_admin`. **Do not promote random public users to admin.** Keep existing database credentials unchanged unless you intentionally rotate them; changing `.env` does not change passwords in an existing PostgreSQL volume.
+1. From the repository root, create `.env` from `.env.example` **only if `.env` does not already exist**. Set strong values for `POSTGRES_PASSWORD`, `JWT_SECRET`, `RECOMMENDATION_API_KEY`, `AGENT_API_KEY`, Recommendation PostgreSQL credentials, and MinIO credentials. Never put private keys in a `VITE_` variable.
+2. Create `ecom-recommendation/.env.recommendation` from its example file if missing. Only if you intend to enable the currently commented `agent` Compose service, also create `ecom-agent/.env.agent` from its example and set the OpenAI-compatible provider URL, API key, and model. If the provider runs on the host while agent is in Docker, use `host.docker.internal` rather than `localhost`.
+3. **Before starting against an existing database**, follow [the migration safety guide](migrations/README.md). Compose runs `python -m alembic upgrade head` before starting the backend. A database with tables but no verified Alembic history must be backed up and reconciled first; never blindly stamp it or delete its volume.
+4. Run `docker compose up -d --build --wait`. The Compose file starts PostgreSQL, MinIO, Recommendation API/worker, backend and Vite frontend. The `agent` service is currently commented out and does not start. Migration failures prevent the backend from starting. Demo SQL is not automatically executed; a new database gets schema only, not demo users/products or a trained model.
+5. Open `http://localhost:5173` for the frontend, `http://localhost:8000/docs` for backend and `http://localhost:8001/docs` for Recommendation. Agent docs at `http://localhost:8002/docs` are available only after enabling its Compose service. `API_PORT` changes the published backend port and frontend browser API URL together. Backend health: `/health`; database readiness: `/ready`. Recommendation liveness: `/api/v1/health/live`; model readiness: `/api/v1/health/ready`.
+6. Check `docker compose ps` and `docker compose logs --tail=100 backend recommendation recommendation-worker frontend` if startup fails. The frontend runs `npm ci` on startup and needs npm registry access. Recommendation liveness does not imply an active model; train and activate one separately. If enabling the agent, its `/health` only verifies process liveness, not provider credentials or availability.
+7. To create the first admin explicitly, run `docker compose exec backend python -m scripts.create_admin`. The script prompts for credentials; there is no default admin account. Keep existing database credentials unchanged unless intentionally rotating them; changing `.env` does not change passwords in an existing PostgreSQL volume.
+
+**Recommendation PostgreSQL Compose note:** the PostgreSQL container listens on port `5432`, while `RECOMMENDATION_POSTGRES_PORT` controls host-port publishing. Current Compose also interpolates this variable into service-to-service database URLs, which use the container network. If the Recommendation API or worker cannot connect, verify the in-network database URL uses container port `5432`; changing a host-published port should not change the container port.
+
 
 ### Run API locally without Docker
 
@@ -20,7 +23,7 @@ A **working first iteration**, designed for the React NAOH storefront, seller ce
 2. Set `DATABASE_URL` in the environment.
 3. Run `uvicorn app.main:app --reload`.
 
-Docker Compose keeps PostgreSQL data in a persistent named volume. For production, use managed secrets, TLS, backups, a reverse proxy, and migrations as a reviewed pre-deployment job.
+Docker Compose keeps PostgreSQL data in the persistent `ecommerce_data` named volume. For production, use managed secrets, TLS, backups, a reverse proxy, and migrations as a reviewed pre-deployment job.
 
 ## API groups (prefix: `/api/v1`)
 

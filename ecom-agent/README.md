@@ -1,74 +1,70 @@
 # E-Commerce Assistant — Customer & Seller Workflow
 
-> **Implemented scope (2026-11-14):** standalone customer chat API in `ecom-agent`, OpenAI tool calling, backend catalog search, and owner-scoped SQLite conversation history. Seller workflows and UI are not implemented.
+> **Trạng thái hiện tại:** service FastAPI chạy độc lập, dùng LLM tương thích OpenAI và các tool tra cứu chỉ đọc cho customer/seller. Catalog, tài khoản và hội thoại được truy cập qua backend; lịch sử chat không lưu trong SQLite cục bộ. Phần **Định hướng kiến trúc — Hybrid Assistant** bên dưới là thiết kế mở rộng; Text-to-SQL và query boundary chưa được triển khai.
 >
-> **Quyết định kiến trúc (2026-11-18):** mở rộng theo **Hybrid Assistant** bên dưới. Đây là thiết kế đã thống nhất, **chưa phải tính năng đã triển khai**. Nhãn implemented scope phía trên là ghi nhận lịch sử tại ngày được nêu, không phải bản kiểm kê toàn bộ UI hiện tại.
+> Các hướng dẫn bên dưới mô tả code/config hiện có; chúng chưa phải xác nhận kiểm thử runtime hay bảo đảm các dịch vụ phụ thuộc đang chạy.
 
-## Kiến trúc chốt — Hybrid Assistant
+## Định hướng kiến trúc — Hybrid Assistant
+
+> Phần này là thiết kế mục tiêu được giữ lại để tham khảo; chỉ các mục được nêu rõ là hiện tại ở phần “Hiện trạng đã triển khai” mô tả chức năng đang có.
 
 ### 1. Quyết định và phạm vi
 
-Giữ service `ecom-agent` và vòng tool-calling hiện có. Một agent hiểu câu hỏi, sử dụng ngữ cảnh, chọn nguồn dữ liệu và diễn giải kết quả. Code thực thi chịu trách nhiệm validation, phân quyền và giới hạn tài nguyên. Chưa cần multi-agent, framework điều phối mới hoặc vector database.
+Thiết kế mục tiêu giữ service `ecom-agent` và vòng tool-calling hiện có. Một agent hiểu câu hỏi, sử dụng ngữ cảnh, chọn nguồn dữ liệu và diễn giải kết quả. Code thực thi chịu trách nhiệm validation, phân quyền và giới hạn tài nguyên. Chưa cần multi-agent, framework điều phối mới hoặc vector database.
 
 | Loại câu hỏi | Nguồn thực thi được chọn | Ví dụ |
 | --- | --- | --- |
-| Dữ liệu công khai, truy vấn linh hoạt | Text-to-SQL có kiểm soát trên các view dành cho assistant | Shop nào bán điện thoại dưới 5 triệu? Shop nào bán cả điện thoại và tai nghe? |
-| Tra cứu chi tiết và tìm kiếm phổ biến | API/tool catalog hiện có hoặc API hẹp bổ sung | Xem biến thể của máy này; tìm Samsung còn hàng |
-| Dữ liệu cá nhân | API nghiệp vụ theo danh tính đã xác thực | Giỏ của tôi có gì? Đơn gần nhất đang ở trạng thái nào? |
-| Gợi ý cá nhân hóa | Recommendation API, kiểm tra lại điều kiện hiển thị | Gợi ý sản phẩm theo lịch sử mua của tôi |
-| Chính sách và hướng dẫn | Nội dung đã duyệt, có nguồn và phạm vi áp dụng | Cách hủy đơn; điều kiện đổi trả |
-| Hành động thay đổi dữ liệu | Chưa bật trong MVP; về sau chỉ qua API nghiệp vụ và xác nhận | Thêm vào giỏ, đặt hàng, hủy đơn |
+| Dữ liệu công khai, truy vấn linh hoạt | **Định hướng:** Text-to-SQL có kiểm soát trên các view dành cho assistant (chưa triển khai) | Shop nào bán điện thoại dưới 5 triệu? Shop nào bán cả điện thoại và tai nghe? |
+| Tra cứu chi tiết và tìm kiếm phổ biến | **Hiện tại:** API/tool catalog được đăng ký trong service | Xem biến thể của máy này; tìm Samsung còn hàng |
+| Dữ liệu cá nhân | **Hiện tại:** một số tool đọc qua API nghiệp vụ với danh tính đã xác thực | Giỏ của tôi có gì? Đơn gần nhất đang ở trạng thái nào? |
+| Gợi ý cá nhân hóa | **Hiện tại:** tool recommendation gọi qua backend; backend áp dụng eligibility/fallback | Gợi ý sản phẩm theo lịch sử mua của tôi |
+| Chính sách và hướng dẫn | **Hiện tại:** policy tool tra cứu nội dung đóng gói trong service | Cách hủy đơn; điều kiện đổi trả |
+| Hành động thay đổi dữ liệu | Chưa cung cấp trong registry hiện tại | Thêm vào giỏ, đặt hàng, hủy đơn |
 | Thiếu dữ liệu hoặc ngoài khả năng | Hỏi làm rõ hoặc nêu giới hạn | Shop gần tôi đang mở cửa; giá rẻ nhất toàn thị trường |
 
-**Không tạo một tool cho từng cách hỏi, nhưng cũng không cấp quyền SQL tự do.** SQL sinh bởi model chỉ dùng đọc dữ liệu công khai trong phạm vi cho phép. Đơn hàng, tài khoản, địa chỉ, thanh toán, tin nhắn riêng và seller analytics không thuộc phạm vi SQL này.
+**Định hướng thiết kế:** không tạo một tool cho từng cách hỏi, nhưng cũng không cấp quyền SQL tự do. Nếu được triển khai, SQL do model đề xuất chỉ được đọc dữ liệu công khai qua ranh giới kiểm soát; đơn hàng, tài khoản, địa chỉ, thanh toán, tin nhắn riêng và seller analytics không thuộc phạm vi đó.
 
-Text-to-SQL bổ sung tính linh hoạt, không bắt buộc thay thế `search_products` hoặc mọi API đang hoạt động. Tác vụ phổ biến dùng API; câu hỏi kết hợp hoặc tổng hợp công khai dùng SQL giới hạn. Không chạy hai đường rồi chọn kết quả thuận tiện nhất. Tư vấn và so sánh dựa trên dữ liệu thật, không cần một tool riêng cho mỗi tổ hợp tiêu chí.
+Nếu được triển khai, Text-to-SQL sẽ bổ sung tính linh hoạt, không thay thế `search_products` hoặc mọi API đang hoạt động. Tác vụ phổ biến tiếp tục dùng API; câu hỏi kết hợp hoặc tổng hợp công khai có thể dùng SQL giới hạn. Không chạy hai đường rồi chọn kết quả thuận tiện nhất.
 
-### 2. Hiện trạng khác với thiết kế đích
+### 2. Hiện trạng đã triển khai và phần còn là thiết kế
 
-Các nhận định sau dựa trên mã nguồn đã đối chiếu, không phải kiểm thử runtime:
+Các nhận định dưới đây dựa trên mã nguồn/config đã đối chiếu, không phải kiểm thử runtime:
 
-- Agent hiện chỉ đăng ký và xử lý `search_products`: [chat_service.py](app/application/chat_service.py).
-- Catalog client gọi `/products` và chỉ lấy `items`, chưa giữ metadata phân trang: [catalog_client.py](app/infrastructure/catalog_client.py).
-- Backend đã có `/shops/search`, nhưng chỉ tìm tên shop đang `active`; chưa tìm theo mặt hàng/danh mục: [seller_router.py](../ecom-backend/app/modules/sellers/seller_router.py), [seller_service.py](../ecom-backend/app/modules/sellers/seller_service.py).
-- Backend đã có chi tiết sản phẩm/biến thể, danh mục, thương hiệu, giỏ hàng, đơn hàng và recommendation; có API không đồng nghĩa agent đã sử dụng API đó.
-- State và response chat hiện thiên về sản phẩm; frontend contract chưa có thẻ cửa hàng: [chat.py](app/domain/chat.py), [chatService.ts](../ecom-frontend/src/lib/api/services/chatService.ts).
-- Các view assistant, SQL validator/executor, truy xuất chính sách và tích hợp dữ liệu cá nhân bên dưới đều cần triển khai.
+- `ChatService` chọn tool registry theo chế độ `customer` hoặc `seller`; request mặc định là `customer`: [chat_service.py](app/application/chat_service.py), [chat.py](app/domain/chat.py).
+- **Customer tools:** đăng ký các tool tìm/duyệt sản phẩm, chi tiết, so sánh, đánh giá công khai, tìm shop, metadata danh mục/brand, recommendation; đọc giỏ, đơn hàng, địa chỉ, checkout quote, wishlist, shop đang theo dõi và chính sách. Các thao tác tài khoản gọi backend bằng bearer token.
+- **Seller tools:** đăng ký tool đọc shop và hồ sơ seller của người dùng hiện tại, analytics, sản phẩm/chi tiết, tồn kho thấp, đơn shop đã loại thông tin liên hệ nhạy cảm, hội thoại, đánh giá, catalog metadata và chính sách. Các tool seller là tra cứu; chúng không tự sửa sản phẩm, tồn kho hay trạng thái đơn.
+- **Chat mode thực tế:** backend/frontend phải gửi `mode: "seller"` để `ChatService` chọn seller registry; mặc định `customer`. Các tools được đăng ký không đồng nghĩa mọi công cụ luôn được model chọn hoặc lời gọi sẽ thành công.
+- Registry và schema của các tool được định nghĩa trong [catalog.py](app/application/tools/catalog.py), [customer.py](app/application/tools/customer.py) và [seller.py](app/application/tools/seller.py). Việc tool được đăng ký không bảo đảm gọi thành công nếu backend/LLM chưa cấu hình hoặc dữ liệu/API phụ thuộc không khả dụng.
+- Hội thoại và telemetry liên quan được đọc/ghi qua backend API bằng [BackendConversationStore](app/infrastructure/conversation_store.py); agent không dùng SQLite cục bộ. Yêu cầu hội thoại dùng bearer token người dùng và `X-Agent-API-Key`; các yêu cầu list/detail/delete dùng bearer token, backend enforce quyền owner.
+- Backend đã có API chi tiết sản phẩm, giỏ hàng, đơn hàng và recommendation; agent chỉ dùng các API được bọc bởi catalog client/tools hiện tại, không phải mọi API backend.
+- Text-to-SQL, assistant views, validator/executor SQL và query boundary trong các mục dưới đây **chưa được triển khai**; đây là đề xuất thiết kế.
 
 ### 3. Luồng xử lý và ranh giới trách nhiệm
 
 ```text
-Frontend -> ecom-agent: xác thực + quyền hội thoại + nạp ngữ cảnh
+Luồng hiện tại
+Frontend -> ecom-agent: bearer token + chat request (customer/seller)
                          |
                          v
-                 Agent chọn nguồn / hỏi lại
+        xác thực JWT -> chọn tool registry theo mode
+                         |
+             +-----------+------------+
+             |                        |
+             v                        v
+       LLM tool calling       tool gọi backend/policy client
+             |                        |
+             +------> kết quả <--------+
                          |
                          v
-                 Dispatcher kiểm tra tool và đầu vào
-                         |
-              +----------+------------------+
-              |                             |
-              v                             v
-     SQL đọc công khai              API nghiệp vụ / nội dung đã duyệt
-     qua backend query boundary     qua backend commerce
-              |
-              v
-     Kiểm tra SQL -> DB role giới hạn -> các view assistant
-              |
-              +-----------------------------+
-                         |
-                         v
-             Kết quả có kiểu + nguồn + thời điểm + phân trang
-                         |
-                         v
-             Agent diễn giải; UI dựng thẻ từ dữ liệu đã kiểm tra
+        trả lời + lưu hội thoại qua backend API
+
+Định hướng chưa triển khai
+Agent -> query boundary -> SQL validator/DB role -> public assistant views
 ```
 
-- **Agent:** chỉ thấy schema công khai được phép, không có DB credentials, JWT hay khóa nội bộ trong prompt. Chưa thêm model phân loại intent riêng.
-- **Backend commerce:** sở hữu view, định nghĩa nghiệp vụ, SQL validator/executor và API dữ liệu riêng. Agent không có kết nối DB commerce trực tiếp. Query boundary là khả năng nội bộ được xác thực, không phải endpoint chạy SQL tùy ý cho trình duyệt.
-- **Database:** cưỡng chế quyền thật; validator và prompt không thay thế quyền DB. Dùng pool/kết nối riêng cho truy vấn assistant, không tái sử dụng tài khoản application có quyền ghi.
-- **Frontend:** dựng product/shop cards từ dữ liệu có kiểu và ID đã kiểm tra, không thực thi SQL, HTML hay JavaScript do model sinh.
-- **Lưu hội thoại:** backend sở hữu dữ liệu hội thoại trong PostgreSQL; agent truy cập qua API có xác thực, không dùng database cục bộ.
+- **Định hướng chưa triển khai:** Agent chỉ nên thấy schema công khai được phép; backend sẽ sở hữu assistant views, query boundary, SQL validator/executor; database sẽ dùng role giới hạn riêng. Agent hiện không có kết nối trực tiếp tới DB commerce và chưa có Text-to-SQL.
+- **Frontend hiện tại:** gọi chat qua API agent và hiển thị phản hồi; các thẻ shop/product đề xuất cho kết quả SQL là thiết kế mở rộng, không phải cam kết về toàn bộ UI hiện có.
+- **Lưu hội thoại hiện tại:** backend sở hữu dữ liệu hội thoại trong PostgreSQL; agent truy cập qua API có xác thực, không dùng database cục bộ.
 
 ### 4. Lớp dữ liệu công khai có ý nghĩa nghiệp vụ
 
@@ -101,12 +97,11 @@ Cung cấp cho model tên view/cột, kiểu, quan hệ, mức dữ liệu mỗi
 
 ### 6. API riêng, chính sách và hành động
 
-- Danh tính lấy từ phiên xác thực. Agent hiện truyền `user_id` vào chat service, nhưng chưa có đường gọi API dữ liệu riêng; phải bổ sung cơ chế chuyển tiếp danh tính được backend xác minh. Không cho model chọn user ID hoặc dùng service credential quyền rộng để giả danh người dùng.
-- Backend xác minh tài khoản còn hoạt động và quyền từng đối tượng mỗi lần truy cập. Chỉ đưa trường cần thiết vào model; không đưa token, địa chỉ hoặc thông tin liên hệ không liên quan.
-- Giỏ/đơn/recommendation đi qua API hiện có. Phí giao hàng và tổng thanh toán dùng checkout quote khi đủ đầu vào, không để model tự tính thành số tiền cam kết. Trạng thái đơn không chứng minh có định vị vận chuyển hoặc ngày giao dự kiến.
-- Chính sách dùng FAQ/tài liệu đã duyệt, có nguồn, phiên bản/ngày hiệu lực và phạm vi sàn/shop. Ít tài liệu thì tra cứu đơn giản; chỉ thêm RAG khi nhu cầu được chứng minh. Không tự tạo chính sách từ kiến thức model.
-- MVP chỉ đọc. Hành động về sau phải qua service nghiệp vụ, xác nhận gắn với đối tượng/tham số cụ thể, hết hạn khi dữ liệu liên quan thay đổi, kiểm tra lại giá/tồn kho/trạng thái và chống thực hiện lặp. Một câu “đồng ý” không tạo quyền cho mọi lượt sau.
-- Seller analytics là phần mở rộng sau: API theo quyền shop và định nghĩa chỉ số đã kiểm chứng, không mở SQL công khai sang dữ liệu seller.
+- **Hiện tại:** các customer tools tra cứu giỏ/đơn/địa chỉ/checkout quote/wishlist/followed shops và seller tools gọi backend theo danh tính của bearer token đã xác thực. Không cho model tự chọn danh tính người dùng; quyền truy cập đối tượng phải do backend kiểm tra.
+- Phí giao hàng và tổng thanh toán lấy từ checkout quote, không để model tự ước tính thành số tiền cam kết. Trạng thái đơn không chứng minh có định vị vận chuyển hoặc ngày giao dự kiến.
+- Policy tools hiện tra cứu nội dung chính sách được đóng gói trong service; chúng chưa phải kho FAQ có version/ngày hiệu lực hoặc retrieval có nguồn như mục tiêu thiết kế.
+- Tool registry hiện tại chỉ cung cấp thao tác tra cứu; không tự đặt hàng, thanh toán, hủy đơn, sửa sản phẩm, tồn kho hay trạng thái đơn. Nếu bổ sung hành động ghi sau này, phải qua service nghiệp vụ và xác nhận gắn với đối tượng/tham số cụ thể.
+- Seller analytics hiện có tool đọc số liệu theo shop được backend cho phép; không dùng SQL công khai. Quyền và định nghĩa chỉ số vẫn cần được kiểm thử theo backend/API thực tế.
 
 ### 7. Ngữ cảnh, kết quả và xử lý thiếu thông tin
 
@@ -138,22 +133,21 @@ Bộ kiểm thử gồm: shop theo tên và mặt hàng; shop nghỉ bán; sản
 
 Đo riêng chọn nguồn/tool, kết quả SQL so với truy vấn chuẩn, tuân thủ điều kiện, căn cứ câu trả lời, quyền truy cập, độ trễ và chi phí. Unit/integration dùng LLM mock không thay thế evaluation với model/gateway thật. Code mới cần coverage tối thiểu 80% theo quy định dự án; không công bố kết quả khi chưa đo. Chạy hồi quy khi đổi schema/view, prompt hoặc model.
 
-### 9. Những quyết định cũ được thay thế
+### 9. Phân biệt với đề xuất/lịch sử
 
-Phần **Design proposal** phía dưới là tài liệu lịch sử. Nếu mâu thuẫn, phần **Kiến trúc chốt — Hybrid Assistant** được ưu tiên:
+Các phần thiết kế mục tiêu và proposal phía dưới chỉ có giá trị tham khảo; chúng không mô tả trạng thái đã triển khai. Nếu nội dung lịch sử mâu thuẫn với code/config hiện tại, ưu tiên phần **Hiện trạng đã triển khai** và source code:
 
-- Thay “không cung cấp công cụ SQL” bằng “chỉ Text-to-SQL đọc công khai qua boundary, validator và role giới hạn”; SQL tùy ý, shell, Python và URL tùy ý vẫn bị cấm.
-- Giữ service `ecom-agent`, không chuyển orchestration vào module assistant trong backend. Backend sở hữu luật nghiệp vụ, dữ liệu và boundary thực thi.
-- Giữ SDK/tool-calling; hội thoại được lưu trong PostgreSQL qua backend API. Sơ đồ Clean Architecture nhiều lớp bên dưới không phải yêu cầu tạo đủ các file/abstraction.
-- Customer bổ sung cửa hàng, truy vấn linh hoạt và các nhóm dữ liệu đọc; không chỉ sản phẩm. Seller analytics, danh sách tool cũ và lịch 4 tuần không phải cam kết triển khai hiện tại.
+- Phần proposal cũ cấm SQL, chuyển orchestration vào backend hoặc yêu cầu tạo một cấu trúc Clean Architecture đầy đủ chỉ là lịch sử; không dùng chúng để suy ra chức năng hiện tại.
+- Thiết kế Hybrid Assistant mô tả khả năng Text-to-SQL đọc công khai trong tương lai; SQL tùy ý, shell, Python và URL tùy ý vẫn không được cung cấp cho model.
+- Service hiện giữ vòng LLM/tool-calling; backend API sở hữu lưu hội thoại và dữ liệu commerce. Customer/seller tool hiện hữu được liệt kê ở phần trên; các tính năng trong roadmap không phải cam kết đã chạy.
 
-## Run the customer chat service
+## Chạy service chat hiện tại
 
-> Phần này giữ hướng dẫn chạy service hiện tại; không kích hoạt kiến trúc Hybrid Assistant đề xuất phía trên.
+> `ecom-agent` hiện chưa được bật trong Docker Compose của repository. Chạy local theo hướng dẫn dưới đây; muốn chạy bằng Compose cần bỏ comment/cấu hình service `agent` trong `docker-compose.yml` trước.
 
-### Recommended: Docker Compose
+### Docker Compose (chỉ sau khi bật service agent)
 
-From the repository root, copy the agent environment template and set an OpenAI-compatible endpoint, model, and key. `JWT_SECRET` is read from the root `.env` shared with the commerce API; do not copy it into the agent env file.
+Từ repository root, tạo file cấu hình agent và đặt endpoint tương thích OpenAI, model và API key. `JWT_SECRET` được lấy từ root `.env` dùng chung với commerce API; không chép secret này vào file env của agent.
 
 ```bash
 cp ecom-agent/.env.agent.example ecom-agent/.env.agent
@@ -161,46 +155,55 @@ cp ecom-agent/.env.agent.example ecom-agent/.env.agent
 
 Set at least `OPENAI_API_BASE`, `OPENAI_API_KEY`, and `OPENAI_MODEL` in `ecom-agent/.env.agent`. When the LLM gateway runs on the host, use `http://host.docker.internal:<port>/v1` for `OPENAI_API_BASE`; `localhost` inside the agent container refers to the container itself. Set the same strong `JWT_SECRET` in the root `.env` that the commerce API uses.
 
-Start the stack from the repository root:
+Sau khi bật service agent trong Compose, khởi chạy từ repository root:
 
 ```bash
-docker compose up --build
+docker compose up --build agent
 ```
 
-The commerce API is available on `http://localhost:8000`, the agent on `http://localhost:8002`, and the frontend should run separately with `npm run dev` from `ecom-frontend`. Vite already proxies `/agent` to port 8002. Compose does not apply database migrations; initialize or migrate the database using the backend's documented procedure before use.
+Backend mặc định được publish tại `http://localhost:8000`, agent tại `http://localhost:8002`. Compose hiện chạy frontend riêng trong container nếu bật toàn stack; Vite dev proxy `/agent` mặc định nhắm `localhost:8002`. Compose root thực hiện migration backend qua service migration trước khi chạy backend.
 
-### Run the agent directly
+### Chạy agent trực tiếp
 
-Install from this directory with `pip install -e ".[dev]"`, then configure `.env.agent` (or environment variables):
+Từ thư mục `ecom-agent/`, tạo môi trường và cài dependencies:
+
+```bash
+python -m venv .venv
+# Kích hoạt .venv theo shell đang dùng
+pip install -e ".[dev]"
+```
+
+Tạo `.env.agent` từ `.env.agent.example`, rồi điền cấu hình (hoặc truyền environment variables):
 
 ```dotenv
 OPENAI_API_BASE=
-OPENAI_API_KEY=your-openai-api-key
+OPENAI_API_KEY=your-openai-compatible-api-key
 OPENAI_MODEL=your-model-name
 BACKEND_API_URL=http://localhost:8000/api/v1
 JWT_SECRET=the-same-secret-used-by-ecom-backend
 AGENT_API_KEY=the-same-internal-agent-api-key-used-by-ecom-backend
+# EVAL_JUDGE_API_BASE=  # optional, evaluation only
+# EVAL_JUDGE_API_KEY=
+# EVAL_JUDGE_MODEL=
 ```
 
-Run with `uvicorn app.main:app --host 0.0.0.0 --port 8002`. The endpoint is `POST /api/v1/chat/messages` and requires `Authorization: Bearer <backend access token>`:
+Chạy với `uvicorn app.main:app --host 0.0.0.0 --port 8002`. Health check là `GET /health`; endpoint chat `POST /api/v1/chat/messages` yêu cầu `Authorization: Bearer <backend access token>`. Request có thể chọn `mode` là `customer` (mặc định) hoặc `seller`; ví dụ:
 
 ```json
-{"message":"Tìm điện thoại dưới 5 triệu","conversation_id":null}
+{"message":"Tìm điện thoại dưới 5 triệu","conversation_id":null,"mode":"customer"}
 ```
 
-The response contains `conversation_id`, `answer`, and backend-sourced `products`; pass the returned conversation ID on subsequent messages. Invalid or foreign conversation IDs are rejected. The service validates JWT signature/type/expiry but does not query the backend to detect accounts disabled after token issuance.
+Response includes `conversation_id`, `answer` and product results where relevant; send the returned conversation ID on subsequent messages. Invalid or foreign conversation IDs are rejected. Service endpoints validate JWT signature/type/expiry; account status and per-object permissions are also enforced by backend API calls where applicable. Customer and seller conversation history is stored by `ecom-backend` (PostgreSQL) and accessed through its API; the agent has no local conversation database. Configure the same `AGENT_API_KEY` in both services. Keep `.env.agent` private and never commit secrets.
 
-Conversations are stored in PostgreSQL by ecom-backend. The agent accesses conversation data through the authenticated backend API and does not use a local conversation database. Configure the same `AGENT_API_KEY` in both services. Keep `.env.agent` private; never commit keys.
+Run tests with `pytest` and lint with `ruff check app tests` from `ecom-agent/`. The deterministic tests do not call external LLM/backend services. Optional LLM-as-a-judge evaluation settings are only needed when running the evaluation runner with `--judge`.
 
-Run tests with `pytest` and lint with `ruff check app tests` from this directory. OpenAI and backend integrations are not called by the deterministic tests.
-
-For Compose, create `ecom-agent/.env.agent` from `.env.agent.example`; keep secrets out of Compose files and version control. The root `.env` supplies the shared backend/agent `JWT_SECRET` and database settings.
+Keep `.env.agent` private and out of version control. Compose's agent service is currently commented out, so creating this file alone does not start the service.
 
 ---
 
 **Historical design proposal — retained for reference:**
 
-**Original status:** design proposal, not a claim that the customer and seller workflows below are implemented. Conflicting architecture decisions are superseded by **Kiến trúc chốt — Hybrid Assistant** above.
+**Original status:** design proposal, not a claim that the customer and seller workflows below are implemented. This proposal is historical and does not override the implemented-scope notes above.
 
 ---
 

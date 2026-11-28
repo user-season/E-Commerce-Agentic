@@ -1,86 +1,63 @@
-# NAOH Shop — Frontend Marketplace Demo
+# NAOH Frontend
 
-React 19 · TypeScript · Vite 6 · React Router 7 · Lucide Icons · CSS responsive
+Ứng dụng web marketplace NAOH được xây dựng bằng React 19, TypeScript, Vite 6 và React Router 7. Frontend kết nối commerce API FastAPI qua HTTP; dữ liệu catalog, tài khoản, giỏ hàng đã đăng nhập và đơn hàng không được giả lập sẵn trong UI. Khi database chưa có dữ liệu, danh sách tương ứng có thể rỗng.
 
-Phiên bản này hợp nhất giao diện đã làm trước đây và bổ sung Customer, Seller, Admin. **Đây là frontend demo offline (client-side), không phải hệ thống thương mại điện tử có backend/bảo mật thật.**
+## Yêu cầu
 
-## 1. Chạy dự án
+- Node.js 22+ và npm.
+- `ecom-backend` đang chạy tại `http://localhost:8000` hoặc URL được cấu hình.
+- Dịch vụ `ecom-agent` chỉ cần khi thử chức năng chat; backend và agent phải được cấu hình riêng.
 
-Yêu cầu Node.js phiên bản tương thích với Vite (khuyến nghị Node.js 22 LTS trở lên):
+## Cài đặt và chạy
+
+Từ thư mục `ecom-frontend/`:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Mở `http://localhost:5173` (hoặc URL Vite hiển thị).
+Mặc định Vite phục vụ tại `http://localhost:5173`. Các lệnh kiểm tra:
 
 ```bash
 npm run typecheck
-npm run build
 npm test
+npm run build
 ```
 
-**Lưu ý:** Môi trường tạo mã nguồn không kết nối được npm registry (`EAI_AGAIN`), nên chưa thể chạy build Vite hoặc Vitest với gói npm thật ở đây. Đã kiểm tra cú pháp TS/TSX, đường dẫn import, kiểm tra kiểu bằng shim và kiểm tra tính toán catalog/checkout trong phiên làm việc.
+`npm test` chạy Vitest; `npm run build` chạy TypeScript build rồi Vite production build. Không có script lint riêng trong `package.json` hiện tại.
 
-## 2. Điều hướng nhanh
+## Cấu hình API
 
-| Vai trò | Điểm bắt đầu | Ví dụ trang |
-|---|---|---|
-| Guest | `/` | `/products`, `/products/1`, `/cart`, `/shops/naoh-official`, `/promotions` |
-| Customer | `/auth/login` → `/account` | `/account/addresses`, `/account/orders`, `/account/reviews`, `/account/wishlist`, `/account/messages` |
-| Seller | `/seller` | `/seller/products`, `/seller/products/new`, `/seller/orders`, `/seller/vouchers`, `/seller/staff` |
-| Admin | `/admin` | `/admin/seller-approvals`, `/admin/moderation`, `/admin/catalog`, `/admin/orders`, `/admin/audit` |
+Tạo `ecom-frontend/.env` nếu cần ghi đè mặc định:
 
-Danh sách đầy đủ ở [ROUTES.md](ROUTES.md).
+```dotenv
+VITE_API_BASE_URL=http://localhost:8000/api/v1
+AGENT_PROXY_TARGET=http://localhost:8002
+```
 
-**Đăng nhập thử (Customer):** `demo@naoh.shop` / `Naoh12345!`
+`VITE_API_BASE_URL` mặc định là `http://localhost:8000/api/v1`. `AGENT_PROXY_TARGET` chỉ dùng cho Vite dev proxy: request `/agent/*` được chuyển tiếp tới agent và prefix `/agent` bị bỏ. Không đặt secret hoặc API key trong biến `VITE_*`, vì giá trị Vite được đưa vào bundle phía trình duyệt.
 
-Seller và Admin là **bản xem trước giao diện, không sử dụng bảo mật phân quyền**, ai chạy bản demo cũng mở được. Không đưa bản này trực tiếp lên internet với vai trò quản trị thật.
+Khi chạy bằng Compose, `docker-compose.yml` đặt `VITE_API_BASE_URL` theo `API_PORT`; container frontend chạy `npm ci` lúc khởi động và do đó cần truy cập npm registry. Agent hiện bị comment trong Compose, vì vậy chat không hoạt động qua Compose cho tới khi service agent được bật và cấu hình.
 
-## 3. Thử quy trình mua hàng
+## Các luồng chính
 
-1. `/products` → chọn sản phẩm → `/products/1` → chọn SKU, số lượng → **Thêm vào giỏ**.
-2. `/cart` → chọn các SKU cần mua → **Thanh toán**.
-3. Nếu chưa đăng nhập, giao diện đưa về `/auth/login`. Dùng tài khoản demo ở trên.
-4. `/checkout` → chọn địa chỉ, phương thức giao hàng, COD → nhập `NAOH50` (nếu đủ giá trị) → tạo đơn demo.
-5. Xem trang xác nhận và `/account/orders`. Tồn kho của SKU được giảm trong dữ liệu trình duyệt.
-6. `/seller/orders` → xử lý đơn → `/account/orders/:id` → xác nhận nhận hàng, đánh giá, đổi trả.
-7. Khi hủy đơn demo, tồn kho SKU được hoàn về trong trạng thái trình duyệt.
+- **Khách:** trang chủ, danh sách/chi tiết sản phẩm, cửa hàng, khuyến mãi và guest cart.
+- **Customer:** đăng nhập/đăng ký qua backend; xem tài khoản, địa chỉ, đơn hàng, wishlist, đánh giá và các khu vực khác tùy API hỗ trợ.
+- **Seller:** portal và các luồng quản lý shop, sản phẩm, SKU/tồn kho, đơn hàng.
+- **Admin:** portal quản trị danh mục, seller/product moderation, đơn hàng, recommendation và audit.
+- **Chat:** frontend gọi agent qua proxy dev `/agent`; endpoint agent yêu cầu bearer access token hợp lệ.
 
-## 4. Thử Seller → Admin → Storefront
+Danh sách route đầy đủ nằm trong [ROUTES.md](ROUTES.md). Việc một trang/component tồn tại không có nghĩa API nghiệp vụ tương ứng đã được backend triển khai; đối chiếu phạm vi trong [backend README](../ecom-backend/README.md).
 
-1. `/seller/products/new` → tạo sản phẩm, hai SKU (Tiêu chuẩn / Plus), đặt trạng thái **Gửi kiểm duyệt**.
-2. `/admin/moderation` → lọc **Chờ duyệt** → nhấn **Duyệt**.
-3. `/products` → sản phẩm xuất hiện từ cùng nguồn catalog quản lý trong `MarketplaceProvider`.
-4. `/seller/products` → sửa giá/tồn kho, tạm ẩn hoặc lưu trữ. Những thay đổi có hiệu lực trong giao diện khách mua.
-5. `/seller/register` → gửi hồ sơ gian hàng → `/admin/seller-approvals` để duyệt/từ chối.
+## Dữ liệu và xác thực
 
-## 5. Dữ liệu và cấu trúc
+- `MarketplaceProvider` tải category, brand, product và shop từ backend; lỗi tải hoặc catalog rỗng không được thay bằng bộ dữ liệu mock.
+- `AuthProvider` gọi API xác thực FastAPI. JWT access token được giữ trong bộ nhớ, không ghi vào `localStorage`; khôi phục phiên dùng cơ chế refresh của backend.
+- Giỏ guest được lưu trong `localStorage`; giỏ customer đã đăng nhập được đồng bộ qua API backend. Lựa chọn dòng hàng khi checkout có thể nằm trong `sessionStorage`.
+- Một số vùng UI hiện vẫn chỉ là giao diện hoặc trạng thái client-side; không xem local state/audit UI là dữ liệu đã lưu bền vững trên server.
+- Không có tài khoản demo mặc định được bảo đảm hoạt động. Tạo user/admin qua backend theo hướng dẫn service tương ứng.
 
-- `src/data/store.ts`: dữ liệu gốc sản phẩm, biến thể, giá, tồn kho, danh mục.
-- `src/data/home.ts`: dữ liệu banner.
-- `src/data/checkout.ts`: phương thức giao hàng, phương thức thanh toán và địa chỉ demo.
-- `src/data/marketplace.ts`: dữ liệu khởi tạo cho Customer / Seller / Admin.
-- `src/data/navigation.ts`: menu điều hướng các vai trò.
-- `src/app/providers/MarketplaceProvider.tsx`: **nguồn runtime** để cập nhật sản phẩm, shop, review, voucher, địa chỉ, trạng thái, v.v., lưu localStorage.
-- `src/app/providers/ShopProvider.tsx`: giỏ hàng theo Product + SKU, wishlist, đặt đơn và chọn SKU thanh toán.
-- `src/app/providers/AuthProvider.tsx`: phiên đăng nhập **demo**, lưu sessionStorage, không lưu mật khẩu.
-- `src/app/router.tsx`: toàn bộ route. `src/features/marketplace/components/WorkspaceLayout.tsx`: giao diện chung cho ba portal.
+## Giới hạn cần lưu ý
 
-Một số ảnh được tham chiếu từ Unsplash và cần internet để tải.
-
-## 6. Những gì chưa thể hoạt động thật chỉ bằng frontend
-
-- Đăng nhập Google OAuth, xác thực email/OTP, đổi/khôi phục mật khẩu thực tế, xóa tài khoản trên server.
-- Xác thực/phân quyền bảo mật RBAC của Seller/Admin.
-- Database thực, đồng bộ đa thiết bị, upload hình ảnh/video lên server.
-- Chuyển khoản, ví điện tử, cổng thanh toán, giao vận, email/push notification thật.
-- Tồn kho nguyên tử, giao dịch đồng thời, xử lý tranh chấp, hoàn tiền thật.
-- Audit, monitoring hạ tầng thật; nhật ký trong bản này chỉ ghi nhận các thao tác demo.
-
-Các chức năng trên có UI/luồng minh họa và phải kết nối API FastAPI để dùng thực tế. **Không dùng dữ liệu cá nhân thật hoặc khóa API/bí mật trong bản demo này.**
-
-## 7. Lưu ý về dữ liệu demo
-
-`localStorage` giữ trạng thái dữ liệu khi chuyển trang và tải lại. Muốn reset, dùng DevTools → Application → Local Storage để xóa các khóa `naoh:*`, sau đó tải lại. Những đơn hàng được tạo chỉ tồn tại trên thiết bị/trình duyệt đó.
+Frontend không tự cung cấp OAuth, xác minh email/OTP, cổng thanh toán, tích hợp vận chuyển, email/push notification hoặc persistence đa thiết bị cho dữ liệu chỉ lưu trong trình duyệt. Backend hiện hỗ trợ COD và một phần các luồng marketplace; xem backlog trong `ecom-backend/README.md` để biết phạm vi chưa triển khai. Không dùng các trang UI chưa nối API như chức năng nghiệp vụ thật.
