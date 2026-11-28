@@ -19,19 +19,9 @@ from app.application.tools.seller import (
 )
 
 
-def _combine_registries(*registries: ToolRegistry) -> ToolRegistry:
-    specs = []
-    for registry in registries:
-        for name in registry.names():
-            spec = registry.get(name)
-            if spec is not None:
-                specs.append(spec)
-    return ToolRegistry(specs)
-
-
 def build_default_tool_registry() -> ToolRegistry:
     """Create the customer-facing read-only registry, preserving tool order."""
-    return _combine_registries(CATALOG_TOOL_REGISTRY, CUSTOMER_TOOL_REGISTRY)
+    return ToolRegistry.merge(CATALOG_TOOL_REGISTRY, CUSTOMER_TOOL_REGISTRY)
 
 
 DEFAULT_TOOL_REGISTRY = build_default_tool_registry()

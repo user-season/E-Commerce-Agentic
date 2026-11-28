@@ -1,11 +1,11 @@
-"""Typed tool registry and OpenAI strict JSON schema generation."""
+"""Typed tool registry, composable subsets, and OpenAI strict JSON Schema generation."""
 
 from __future__ import annotations
 
 import json
 import time
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import UUID
 
@@ -13,11 +13,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.domain.catalog import ProductCard, ShopCard
 from app.domain.chat import ConversationState
-from app.infrastructure.catalog_client import (
-    CatalogClient,
-    CatalogNotFound,
-    CatalogRequestError,
-)
+from app.infrastructure.backend.errors import CatalogNotFound, CatalogRequestError
 
 
 class ToolArgumentError(ValueError):
@@ -28,7 +24,7 @@ class ToolArgumentError(ValueError):
 class ToolContext:
     """Mutable per-turn execution context passed to tool handlers."""
 
-    catalog: CatalogClient
+    catalog: Any
     state: ConversationState
     products: dict[UUID, ProductCard] = field(default_factory=dict)
     shops: dict[UUID, ShopCard] = field(default_factory=dict)
@@ -84,26 +80,40 @@ def _normalize_strict_node(node: Any) -> Any:
     if not isinstance(node, dict):
         return node
 
-    # Collapse anyOf: [<schema>, {"type": "null"}] into OpenAI-compatible nullable shape.
+    # Collapse anyOf: [<schema>, {"type": "null"}] (and Decimal number/string unions).
     if "anyOf" in node:
         variants = [_normalize_strict_node(v) for v in node["anyOf"]]
         non_null = [v for v in variants if v != {"type": "null"}]
         has_null = len(non_null) < len(variants)
-        if has_null and len(non_null) == 1:
+
+        # Collapse Pydantic Decimal union [number, string-pattern] into a single number schema.
+        if (
+            len(non_null) == 2
+            and any(v.get("type") == "number" for v in non_null)
+            and any(v.get("type") == "string" and "pattern" in v for v in non_null)
+        ):
+            non_null = [v for v in non_null if v.get("type") == "number"]
+
+        if len(non_null) == 1:
             merged = dict(non_null[0])
-            base_type = merged.get("type")
-            if isinstance(base_type, str):
-                merged["type"] = [base_type, "null"]
-            elif isinstance(base_type, list) and "null" not in base_type:
-                merged["type"] = [*base_type, "null"]
-            if "enum" in merged and None not in merged["enum"]:
-                merged["enum"] = [*merged["enum"], None]
+            if has_null:
+                base_type = merged.get("type")
+                if isinstance(base_type, str):
+                    merged["type"] = [base_type, "null"]
+                elif isinstance(base_type, list) and "null" not in base_type:
+                    merged["type"] = [*base_type, "null"]
+                if "enum" in merged and None not in merged["enum"]:
+                    merged["enum"] = [*merged["enum"], None]
             for meta_key in ("description",):
                 if meta_key in node and meta_key not in merged:
                     merged[meta_key] = node[meta_key]
             return merged
         return {
-            **{k: _normalize_strict_node(v) for k, v in node.items() if k not in {"anyOf", "title", "default"}},
+            **{
+                k: _normalize_strict_node(v)
+                for k, v in node.items()
+                if k not in {"anyOf", "title", "default"}
+            },
             "anyOf": variants,
         }
 
@@ -136,7 +146,6 @@ def build_strict_parameters_schema(args_model: type[BaseModel] | None) -> dict[s
     defs = raw.get("$defs", {})
     inlined = _resolve_refs(raw, defs)
     normalized = _normalize_strict_node(inlined)
-    # Ensure top-level object guarantees.
     props = normalized.get("properties", {})
     return {
         "type": "object",
@@ -186,6 +195,21 @@ class ToolSpec:
     status_message: str = "Đang tra cứu thông tin…"
     parallel_safe: bool = True
 
+    def with_overrides(
+        self,
+        *,
+        description: str | None = None,
+        status_message: str | None = None,
+        parallel_safe: bool | None = None,
+    ) -> ToolSpec:
+        """Return a copy with mode-specific metadata overrides while sharing the handler/schema."""
+        return replace(
+            self,
+            description=description if description is not None else self.description,
+            status_message=status_message if status_message is not None else self.status_message,
+            parallel_safe=parallel_safe if parallel_safe is not None else self.parallel_safe,
+        )
+
     def to_openai_tool(self) -> dict[str, Any]:
         return {
             "type": "function",
@@ -197,11 +221,11 @@ class ToolSpec:
 
 
 class ToolRegistry:
-    """Registry holding all allowlisted assistant tools, schemas, and dispatch logic."""
+    """Registry holding allowlisted assistant tools, strict schemas, and dispatch logic."""
 
-    def __init__(self, specs: list[ToolSpec] | None = None):
+    def __init__(self, specs: Iterable[ToolSpec] | None = None) -> None:
         self._specs: dict[str, ToolSpec] = {}
-        for spec in specs or []:
+        for spec in specs or ():
             self.register(spec)
 
     def register(self, spec: ToolSpec) -> None:
@@ -212,14 +236,32 @@ class ToolRegistry:
     def get(self, name: str) -> ToolSpec | None:
         return self._specs.get(name)
 
+    def require(self, name: str) -> ToolSpec:
+        spec = self._specs.get(name)
+        if spec is None:
+            raise KeyError(f"Tool not registered: {name}")
+        return spec
+
+    def specs(self) -> list[ToolSpec]:
+        return list(self._specs.values())
+
     def names(self) -> list[str]:
         return list(self._specs.keys())
+
+    def subset(self, names: Iterable[str]) -> ToolRegistry:
+        """Create a new registry containing only the specified tool names in order."""
+        return ToolRegistry(self.require(name) for name in names)
+
+    @classmethod
+    def merge(cls, *registries: ToolRegistry) -> ToolRegistry:
+        """Combine multiple registries into one, preserving order and rejecting duplicates."""
+        return cls(spec for registry in registries for spec in registry.specs())
 
     def definitions(self) -> list[dict[str, Any]]:
         return [spec.to_openai_tool() for spec in self._specs.values()]
 
     def definition(self, name: str) -> dict[str, Any]:
-        return self._specs[name].to_openai_tool()
+        return self.require(name).to_openai_tool()
 
     def status_message(self, name: str) -> str:
         spec = self._specs.get(name)
@@ -243,6 +285,8 @@ class ToolRegistry:
             if spec is None:
                 raise ToolArgumentError(f"Unsupported model tool call: {tool_name}")
             arguments = parse_raw_tool_arguments(raw_arguments, tool_name)
+            if spec.args_model is None and arguments:
+                raise ToolArgumentError(f"{tool_name} takes no arguments")
             output = await spec.handler(arguments, ctx)
         except ToolArgumentError as exc:
             had_error = True

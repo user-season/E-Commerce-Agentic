@@ -1,4 +1,7 @@
-import asyncio
+"""Async conversation store backed by ecom-backend's PostgreSQL REST API."""
+
+from __future__ import annotations
+
 import logging
 from typing import Any
 from uuid import UUID
@@ -13,17 +16,22 @@ from app.domain.chat import (
     ConversationSummary,
     StoredMessage,
 )
+from app.infrastructure.http_client import BackendHttpClient
 
 logger = logging.getLogger(__name__)
-_RETRYABLE_STATUS_CODES = frozenset({502, 503, 504})
 
 
 class ConversationStoreUnavailable(RuntimeError):
     """Raised when the remote conversation storage backend cannot be reached or rejects the service."""
 
 
+def _handle_store_status(response: httpx.Response) -> None:
+    if response.status_code == 409:
+        raise RuntimeError("Conversation ID collision")
+
+
 class BackendConversationStore:
-    """Async conversation store backed by ecom-backend's PostgreSQL REST API."""
+    """Async conversation store delegating HTTP retries/headers to BackendHttpClient."""
 
     def __init__(
         self,
@@ -32,19 +40,25 @@ class BackendConversationStore:
         *,
         api_key: str,
         max_retries: int = 1,
-    ):
+    ) -> None:
         self.client = client
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.max_retries = max(0, max_retries)
+        self._http = BackendHttpClient(
+            client,
+            self.base_url,
+            max_retries=self.max_retries,
+            api_key=api_key,
+        )
 
     def _headers(self, access_token: str | None, *, include_agent_key: bool = False) -> dict[str, str]:
-        if not access_token:
-            raise ConversationStoreUnavailable("Conversation storage requires an authenticated user token")
-        headers = {"Authorization": f"Bearer {access_token}"}
-        if include_agent_key:
-            headers["X-Agent-API-Key"] = self.api_key
-        return headers
+        return self._http.bearer_headers(
+            access_token,
+            error_cls=ConversationStoreUnavailable,
+            missing_message="Conversation storage requires an authenticated user token",
+            include_agent_key=include_agent_key,
+        )
 
     async def _request(
         self,
@@ -57,40 +71,19 @@ class BackendConversationStore:
         allow_404: bool = False,
         expect_json: bool = True,
     ) -> Any:
-        attempts = (self.max_retries + 1) if method.upper() == "GET" else 1
-        last_exc: Exception | None = None
-        for attempt in range(attempts):
-            try:
-                response = await self.client.request(
-                    method,
-                    f"{self.base_url}{path}",
-                    params=params,
-                    json=json_body,
-                    headers=headers,
-                )
-                if response.status_code == 404 and allow_404:
-                    return None
-                if response.status_code == 409:
-                    raise RuntimeError("Conversation ID collision")
-                response.raise_for_status()
-                if not expect_json or response.status_code == 204:
-                    return True
-                return response.json()
-            except httpx.HTTPStatusError as exc:
-                status_code = exc.response.status_code
-                last_exc = exc
-                if status_code not in _RETRYABLE_STATUS_CODES or attempt + 1 >= attempts:
-                    raise ConversationStoreUnavailable(
-                        f"Conversation store rejected request (HTTP {status_code})"
-                    ) from exc
-            except (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError) as exc:
-                last_exc = exc
-                if attempt + 1 >= attempts:
-                    raise ConversationStoreUnavailable("Conversation store is unreachable") from exc
-            except (httpx.HTTPError, ValueError, TypeError) as exc:
-                raise ConversationStoreUnavailable("Conversation store returned an invalid response") from exc
-            await asyncio.sleep(0.05 * (attempt + 1))
-        raise ConversationStoreUnavailable("Conversation store unavailable") from last_exc
+        return await self._http.request(
+            method,
+            path,
+            params=params,
+            json_body=json_body,
+            headers=headers,
+            allow_404=allow_404,
+            expect_json=expect_json,
+            unavailable_error=ConversationStoreUnavailable,
+            on_http_status=_handle_store_status,
+            unreachable_message="Conversation store is unreachable",
+            invalid_response_message="Conversation store returned an invalid response",
+        )
 
     async def load_context(
         self,

@@ -68,7 +68,13 @@ class SellerLowStockArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     shop_id: UUID
-    threshold: int = Field(default=5, ge=0, le=1000, strict=True)
+    threshold: int = Field(
+        default=5,
+        ge=0,
+        le=1000,
+        strict=True,
+        description="Maximum available quantity to alert on (e.g., 5).",
+    )
     limit: int = Field(default=20, ge=1, le=50, strict=True)
 
 
@@ -123,8 +129,20 @@ class SellerAnalyticsArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     shop_id: UUID
-    days: int = Field(default=30, ge=1, le=365, strict=True)
-    low_stock_threshold: int = Field(default=5, ge=0, le=1000, strict=True)
+    days: int = Field(
+        default=30,
+        ge=1,
+        le=365,
+        strict=True,
+        description="Lookback window in days (e.g., 7, 30, 90).",
+    )
+    low_stock_threshold: int = Field(
+        default=5,
+        ge=0,
+        le=1000,
+        strict=True,
+        description="Available quantity threshold for counting low-stock active variants (e.g., 5).",
+    )
 
 
 class TopSellingProductSummary(BaseModel):

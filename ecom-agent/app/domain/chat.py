@@ -104,6 +104,24 @@ class ConversationState(BaseModel):
             data["page"] = 1
         return self.model_copy(update={"filters": SearchProductsArgs.model_validate(data)})
 
+    def merge_from(
+        self,
+        base: "ConversationState",
+        updated: "ConversationState",
+    ) -> "ConversationState":
+        """Apply every field changed between `base` and `updated` onto `self`."""
+        changes: dict[str, Any] = {}
+        for field_name in type(self).model_fields:
+            new_val = getattr(updated, field_name)
+            if new_val != getattr(base, field_name):
+                changes[field_name] = new_val
+        # Keep paired fields consistent when a primary pointer changes in a parallel branch.
+        if "selected_product_id" in changes and "selected_variant_id" not in changes:
+            changes["selected_variant_id"] = updated.selected_variant_id
+        if "recent_products" in changes and "result_ids" not in changes:
+            changes["result_ids"] = updated.result_ids
+        return self.model_copy(update=changes) if changes else self
+
 
 class ChatResponse(BaseModel):
     conversation_id: UUID

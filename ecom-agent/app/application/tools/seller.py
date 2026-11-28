@@ -2,26 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
-
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any
 
 from app.application.tool_registry import (
-    ToolArgumentError,
     ToolContext,
     ToolRegistry,
     ToolSpec,
     serialize_tool_output,
 )
-from app.application.tools.catalog import (
-    ProductDetailToolSchema,
-    ProductReviewsToolSchema,
-    SearchProductsToolSchema,
-    _handle_get_catalog_metadata,
-    _handle_get_product_reviews,
-    _handle_search_products,
-)
-from app.domain.catalog import CatalogMetadataArgs, ProductDetailArgs
+from app.application.tools.catalog import CATALOG_TOOL_REGISTRY
+from app.domain.catalog import ProductDetailArgs
 from app.domain.chat import RecentItem
 from app.domain.policies import lookup_seller_policy
 from app.domain.seller import (
@@ -35,61 +25,8 @@ from app.domain.seller import (
 )
 
 
-class SellerAnalyticsToolSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    shop_id: str = Field(min_length=1, max_length=36)
-    days: int = Field(ge=1, le=365, description="Lookback window in days (e.g., 7, 30, 90).")
-    low_stock_threshold: int = Field(
-        ge=0,
-        le=1000,
-        description="Available quantity threshold for counting low-stock active variants (e.g., 5).",
-    )
-
-
-class SellerProductsToolSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    shop_id: str = Field(min_length=1, max_length=36)
-    status: Literal["draft", "pending", "approved", "rejected"] | None = None
-    search: str | None = Field(default=None, max_length=100)
-
-
-class SellerLowStockToolSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    shop_id: str = Field(min_length=1, max_length=36)
-    threshold: int = Field(ge=0, le=1000, description="Maximum available quantity to alert on (e.g., 5).")
-    limit: int = Field(ge=1, le=50)
-
-
-class SellerOrdersToolSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    shop_id: str = Field(min_length=1, max_length=36)
-    status: Literal["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"] | None = None
-    page: int = Field(ge=1)
-    page_size: int = Field(ge=1, le=20)
-
-
-class SellerConversationsToolSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    shop_id: str = Field(min_length=1, max_length=36)
-    limit: int = Field(ge=1, le=20)
-    offset: int = Field(ge=0)
-
-
-class SellerConversationMessagesToolSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    conversation_id: str = Field(min_length=1, max_length=36)
-    limit: int = Field(ge=1, le=50)
-
-
 async def _handle_get_my_shops(arguments: dict[str, Any], ctx: ToolContext) -> str:
-    if arguments:
-        raise ToolArgumentError("get_my_shops takes no arguments")
+    del arguments
     shops = await ctx.catalog.get_my_shops(access_token=ctx.access_token)
     if len(shops) == 1:
         ctx.state = ctx.state.model_copy(update={"active_shop_id": shops[0].id})
@@ -97,8 +34,7 @@ async def _handle_get_my_shops(arguments: dict[str, Any], ctx: ToolContext) -> s
 
 
 async def _handle_get_my_seller_applications(arguments: dict[str, Any], ctx: ToolContext) -> str:
-    if arguments:
-        raise ToolArgumentError("get_my_seller_applications takes no arguments")
+    del arguments
     apps = await ctx.catalog.get_my_seller_applications(access_token=ctx.access_token)
     return serialize_tool_output(apps)
 
@@ -168,6 +104,7 @@ async def _handle_get_conversation_messages(arguments: dict[str, Any], ctx: Tool
 
 
 async def _handle_get_seller_policy(arguments: dict[str, Any], ctx: ToolContext) -> str:
+    del ctx
     args = SellerPolicyArgs.model_validate(arguments)
     return serialize_tool_output(lookup_seller_policy(args.topic))
 
@@ -198,7 +135,7 @@ def build_seller_tool_registry() -> ToolRegistry:
                 "cancellation rate, product counts by moderation status, low-stock variant count, average rating, "
                 "top-selling products, and lowest-rated products."
             ),
-            args_model=SellerAnalyticsToolSchema,
+            args_model=SellerAnalyticsArgs,
             handler=_handle_get_seller_analytics,
             status_message="Đang tổng hợp doanh thu và chỉ số gian hàng…",
             parallel_safe=True,
@@ -206,7 +143,7 @@ def build_seller_tool_registry() -> ToolRegistry:
         ToolSpec(
             name="get_seller_products",
             description="List products belonging to a shop, optionally filtered by moderation status (draft/pending/approved/rejected) or name search.",
-            args_model=SellerProductsToolSchema,
+            args_model=SellerProductsArgs,
             handler=_handle_get_seller_products,
             status_message="Đang kiểm tra danh sách sản phẩm của gian hàng…",
             parallel_safe=True,
@@ -214,7 +151,7 @@ def build_seller_tool_registry() -> ToolRegistry:
         ToolSpec(
             name="get_seller_product_detail",
             description="Inspect full seller product details: variants with quantity_on_hand, quantity_reserved, available_quantity, images, and rejection_reason.",
-            args_model=ProductDetailToolSchema,
+            args_model=ProductDetailArgs,
             handler=_handle_get_seller_product_detail,
             status_message="Đang xem chi tiết sản phẩm và tồn kho biến thể…",
             parallel_safe=True,
@@ -222,7 +159,7 @@ def build_seller_tool_registry() -> ToolRegistry:
         ToolSpec(
             name="get_seller_low_stock",
             description="List active product variants across a shop whose available stock (on_hand - reserved) is at or below threshold.",
-            args_model=SellerLowStockToolSchema,
+            args_model=SellerLowStockArgs,
             handler=_handle_get_seller_low_stock,
             status_message="Đang quét các SKU sắp hết hàng…",
             parallel_safe=True,
@@ -230,7 +167,7 @@ def build_seller_tool_registry() -> ToolRegistry:
         ToolSpec(
             name="get_seller_orders",
             description="List sanitized shop orders (no personal phone/email/street address), optionally filtered by status (PENDING, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED).",
-            args_model=SellerOrdersToolSchema,
+            args_model=SellerOrdersArgs,
             handler=_handle_get_seller_orders,
             status_message="Đang tra cứu đơn hàng của gian hàng…",
             parallel_safe=True,
@@ -238,7 +175,7 @@ def build_seller_tool_registry() -> ToolRegistry:
         ToolSpec(
             name="get_seller_conversations",
             description="List recent buyer inbox conversations for a shop so the seller can summarize inquiries and draft replies.",
-            args_model=SellerConversationsToolSchema,
+            args_model=SellerConversationsArgs,
             handler=_handle_get_seller_conversations,
             status_message="Đang đọc hộp thư khách hàng của gian hàng…",
             parallel_safe=True,
@@ -246,34 +183,22 @@ def build_seller_tool_registry() -> ToolRegistry:
         ToolSpec(
             name="get_conversation_messages",
             description="Read recent messages in a specific shop-buyer conversation to understand context and draft a reply.",
-            args_model=SellerConversationMessagesToolSchema,
+            args_model=SellerConversationMessagesArgs,
             handler=_handle_get_conversation_messages,
             status_message="Đang xem chi tiết cuộc hội thoại…",
             parallel_safe=True,
         ),
-        ToolSpec(
-            name="get_product_reviews",
+        CATALOG_TOOL_REGISTRY.require("get_product_reviews").with_overrides(
             description="Read public customer reviews and rating summary for an approved product to analyze buyer feedback.",
-            args_model=ProductReviewsToolSchema,
-            handler=_handle_get_product_reviews,
             status_message="Đang phân tích đánh giá của người mua…",
-            parallel_safe=True,
         ),
-        ToolSpec(
-            name="search_products",
+        CATALOG_TOOL_REGISTRY.require("search_products").with_overrides(
             description="Search publicly listed products on the marketplace for pricing, rating, and competitor benchmarking.",
-            args_model=SearchProductsToolSchema,
-            handler=_handle_search_products,
             status_message="Đang tham khảo sản phẩm tương tự trên sàn…",
-            parallel_safe=False,
         ),
-        ToolSpec(
-            name="get_catalog_metadata",
+        CATALOG_TOOL_REGISTRY.require("get_catalog_metadata").with_overrides(
             description="List active platform categories and brands when advising sellers on listing setup.",
-            args_model=CatalogMetadataArgs,
-            handler=_handle_get_catalog_metadata,
             status_message="Đang kiểm tra danh mục và thương hiệu của sàn…",
-            parallel_safe=True,
         ),
         ToolSpec(
             name="get_seller_policy",

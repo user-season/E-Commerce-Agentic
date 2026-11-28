@@ -6,7 +6,13 @@ import json
 from typing import Any
 from uuid import UUID
 
-from app.domain.catalog import ProductCard
+from app.application.hydration import build_comparison
+
+__all__ = [
+    "FINAL_RESPONSE_FORMAT",
+    "build_comparison",
+    "parse_final_answer",
+]
 
 FINAL_RESPONSE_FORMAT = {
     "format": {
@@ -61,28 +67,3 @@ def parse_final_answer(raw_text: str) -> tuple[str, list[UUID], list[UUID], list
         _parse_uuid_list(payload.get("compare_product_ids", [])),
         cleaned_clarification,
     )
-
-
-def build_comparison(products: dict[UUID, ProductCard], compare_ids: list[UUID]) -> list[dict[str, Any]]:
-    selected = [products[pid] for pid in dict.fromkeys(compare_ids) if pid in products]
-    if len(selected) < 2:
-        return []
-    rows = []
-    for product in selected:
-        variant = product.selected_variant or {}
-        row: dict[str, Any] = {
-            "id": str(product.id),
-            "name": product.name,
-            "price": str(variant.get("price", product.min_price)),
-            "average_rating": product.average_rating,
-            "review_count": product.review_count,
-            "sold_count": product.sold_count,
-        }
-        if variant.get("sku"):
-            row["sku"] = variant["sku"]
-        if "available_quantity" in variant:
-            row["available_quantity"] = variant["available_quantity"]
-        if variant.get("attributes"):
-            row["attributes"] = variant["attributes"]
-        rows.append(row)
-    return rows

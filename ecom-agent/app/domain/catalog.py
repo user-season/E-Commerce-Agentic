@@ -77,7 +77,11 @@ class ProductDetailArgs(BaseModel):
 class CompareProductsArgs(BaseModel):
     model_config = {"extra": "forbid"}
 
-    product_ids: list[UUID] = Field(min_length=2, max_length=5)
+    product_ids: list[UUID] = Field(
+        min_length=2,
+        max_length=5,
+        description="2 to 5 verified product IDs to fetch fresh details for and compare side-by-side.",
+    )
 
     @field_validator("product_ids")
     @classmethod

@@ -4,19 +4,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
-
+from app.application.hydration import (
+    compact_product_detail,
+    hydrate_products,
+    hydrate_shops,
+)
 from app.application.tool_registry import (
-    ToolArgumentError,
     ToolContext,
     ToolRegistry,
     ToolSpec,
     serialize_tool_output,
-)
-from app.application.tools.catalog import (
-    _compact_product_detail,
-    _hydrate_products,
-    _hydrate_shops,
 )
 from app.domain.chat import RecentItem
 from app.domain.customer import (
@@ -28,23 +25,8 @@ from app.domain.customer import (
 from app.domain.policies import lookup_store_policy
 
 
-class OrderDetailToolSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    order_id: str = Field(min_length=1, max_length=36)
-
-
-class CheckoutQuoteToolSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    address_id: str = Field(min_length=1, max_length=36)
-    payment_method: str = Field(min_length=1, max_length=40)
-    cart_item_ids: list[str] = Field(min_length=1, max_length=50)
-
-
 async def _handle_get_my_cart(arguments: dict[str, Any], ctx: ToolContext) -> str:
-    if arguments:
-        raise ToolArgumentError("get_my_cart takes no arguments")
+    del arguments
     result = await ctx.catalog.get_cart(access_token=ctx.access_token)
     return serialize_tool_output(result)
 
@@ -62,8 +44,7 @@ async def _handle_get_order_detail(arguments: dict[str, Any], ctx: ToolContext) 
 
 
 async def _handle_get_my_addresses(arguments: dict[str, Any], ctx: ToolContext) -> str:
-    if arguments:
-        raise ToolArgumentError("get_my_addresses takes no arguments")
+    del arguments
     result = await ctx.catalog.get_addresses(access_token=ctx.access_token)
     return serialize_tool_output(result)
 
@@ -75,10 +56,9 @@ async def _handle_get_checkout_quote(arguments: dict[str, Any], ctx: ToolContext
 
 
 async def _handle_get_my_wishlist(arguments: dict[str, Any], ctx: ToolContext) -> str:
-    if arguments:
-        raise ToolArgumentError("get_my_wishlist takes no arguments")
+    del arguments
     product_ids = await ctx.catalog.get_wishlist(access_token=ctx.access_token)
-    details, missing = await _hydrate_products(ctx.catalog, product_ids)
+    details, missing = await hydrate_products(ctx.catalog, product_ids)
     for detail in details:
         ctx.products[detail.id] = detail
     if details:
@@ -91,16 +71,15 @@ async def _handle_get_my_wishlist(arguments: dict[str, Any], ctx: ToolContext) -
     return serialize_tool_output({
         "total": len(product_ids),
         "product_ids": [str(pid) for pid in product_ids],
-        "items": [_compact_product_detail(detail) for detail in details],
+        "items": [compact_product_detail(detail) for detail in details],
         "unavailable_product_ids": [str(pid) for pid in missing],
     })
 
 
 async def _handle_get_my_followed_shops(arguments: dict[str, Any], ctx: ToolContext) -> str:
-    if arguments:
-        raise ToolArgumentError("get_my_followed_shops takes no arguments")
+    del arguments
     shop_ids = await ctx.catalog.get_followed_shops(access_token=ctx.access_token)
-    shops, missing = await _hydrate_shops(ctx.catalog, shop_ids)
+    shops, missing = await hydrate_shops(ctx.catalog, shop_ids)
     for shop in shops:
         ctx.shops[shop.id] = shop
     if shops:
@@ -118,6 +97,7 @@ async def _handle_get_my_followed_shops(arguments: dict[str, Any], ctx: ToolCont
 
 
 async def _handle_get_store_policy(arguments: dict[str, Any], ctx: ToolContext) -> str:
+    del ctx
     args = StorePolicyArgs.model_validate(arguments)
     return serialize_tool_output(lookup_store_policy(args.topic))
 
@@ -144,7 +124,7 @@ def build_customer_tool_registry() -> ToolRegistry:
         ToolSpec(
             name="get_order_detail",
             description="Get detailed shop-order statuses and items for one of the customer's orders using a verified order_id.",
-            args_model=OrderDetailToolSchema,
+            args_model=OrderDetailArgs,
             handler=_handle_get_order_detail,
             status_message="Đang xem chi tiết đơn hàng…",
             parallel_safe=True,
@@ -163,7 +143,7 @@ def build_customer_tool_registry() -> ToolRegistry:
                 "Compute the authoritative shipping fee and checkout total for selected cart_item_ids and a saved address_id. "
                 "Always use this instead of estimating shipping fees manually."
             ),
-            args_model=CheckoutQuoteToolSchema,
+            args_model=CheckoutQuoteArgs,
             handler=_handle_get_checkout_quote,
             status_message="Đang tính phí giao hàng và tổng thanh toán…",
             parallel_safe=True,

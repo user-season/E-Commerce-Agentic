@@ -26,6 +26,42 @@ def _log_tool_result(result: ToolDispatchResult) -> None:
         logger.info("Tool %s succeeded (%.0fms)", result.tool_name, result.duration_ms)
 
 
+def _record_dispatch_outcome(
+    call: Any,
+    dispatch_result: ToolDispatchResult,
+    trace: TurnTrace,
+    *,
+    started_offset_ms: float,
+    parallel: bool,
+) -> dict[str, Any]:
+    _log_tool_result(dispatch_result)
+    status = "error" if dispatch_result.had_error else "ok"
+    trace.record_span(
+        name=f"tool.{call.name}",
+        kind="tool",
+        started_offset_ms=started_offset_ms,
+        duration_ms=dispatch_result.duration_ms,
+        status=status,
+        attributes={
+            "parallel": parallel,
+            **({"error_code": dispatch_result.error_code} if dispatch_result.error_code else {}),
+        },
+    )
+    trace.record_tool_payload(
+        name=call.name,
+        raw_arguments=call.arguments,
+        output=dispatch_result.output,
+        status=status,
+        duration_ms=dispatch_result.duration_ms,
+        error_code=dispatch_result.error_code,
+    )
+    return {
+        "type": "function_call_output",
+        "call_id": call.call_id,
+        "output": dispatch_result.output,
+    }
+
+
 async def run_tool_batch(
     calls: list[Any],
     ctx: ToolContext,
@@ -66,54 +102,21 @@ async def run_tool_batch(
 
         results = await asyncio.gather(*(_run_one(call) for call in calls))
         for call, (local_ctx, dispatch_result) in zip(calls, results):
-            _log_tool_result(dispatch_result)
             ctx.products.update(local_ctx.products)
             ctx.shops.update(local_ctx.shops)
-            updates: dict[str, Any] = {}
-            if local_ctx.state.selected_product_id != initial_state.selected_product_id:
-                updates["selected_product_id"] = local_ctx.state.selected_product_id
-                updates["selected_variant_id"] = local_ctx.state.selected_variant_id
-            if local_ctx.state.recent_products != initial_state.recent_products:
-                updates["recent_products"] = local_ctx.state.recent_products
-                updates["result_ids"] = local_ctx.state.result_ids
-            if local_ctx.state.recent_shops != initial_state.recent_shops:
-                updates["recent_shops"] = local_ctx.state.recent_shops
-            if local_ctx.state.active_shop_id != initial_state.active_shop_id:
-                updates["active_shop_id"] = local_ctx.state.active_shop_id
-            if local_ctx.state.recent_seller_products != initial_state.recent_seller_products:
-                updates["recent_seller_products"] = local_ctx.state.recent_seller_products
-            if local_ctx.state.recent_seller_orders != initial_state.recent_seller_orders:
-                updates["recent_seller_orders"] = local_ctx.state.recent_seller_orders
-            if updates:
-                ctx.state = ctx.state.model_copy(update=updates)
-
-            trace.record_span(
-                name=f"tool.{call.name}",
-                kind="tool",
-                started_offset_ms=batch_offset,
-                duration_ms=dispatch_result.duration_ms,
-                status="error" if dispatch_result.had_error else "ok",
-                attributes={
-                    "parallel": True,
-                    **({"error_code": dispatch_result.error_code} if dispatch_result.error_code else {}),
-                },
-            )
-            trace.record_tool_payload(
-                name=call.name,
-                raw_arguments=call.arguments,
-                output=dispatch_result.output,
-                status="error" if dispatch_result.had_error else "ok",
-                duration_ms=dispatch_result.duration_ms,
-                error_code=dispatch_result.error_code,
+            ctx.state = ctx.state.merge_from(initial_state, local_ctx.state)
+            outputs.append(
+                _record_dispatch_outcome(
+                    call,
+                    dispatch_result,
+                    trace,
+                    started_offset_ms=batch_offset,
+                    parallel=True,
+                )
             )
             tools_used.append(call.name)
             if dispatch_result.had_error:
                 error_count += 1
-            outputs.append({
-                "type": "function_call_output",
-                "call_id": call.call_id,
-                "output": dispatch_result.output,
-            })
         return outputs, tools_used, error_count
 
     for call in calls:
@@ -128,32 +131,16 @@ async def run_tool_batch(
             })
         started_offset = trace.offset_ms()
         dispatch_result = await registry.dispatch(call.name, call.arguments, ctx)
-        _log_tool_result(dispatch_result)
-        trace.record_span(
-            name=f"tool.{call.name}",
-            kind="tool",
-            started_offset_ms=started_offset,
-            duration_ms=dispatch_result.duration_ms,
-            status="error" if dispatch_result.had_error else "ok",
-            attributes={
-                "parallel": False,
-                **({"error_code": dispatch_result.error_code} if dispatch_result.error_code else {}),
-            },
-        )
-        trace.record_tool_payload(
-            name=call.name,
-            raw_arguments=call.arguments,
-            output=dispatch_result.output,
-            status="error" if dispatch_result.had_error else "ok",
-            duration_ms=dispatch_result.duration_ms,
-            error_code=dispatch_result.error_code,
+        outputs.append(
+            _record_dispatch_outcome(
+                call,
+                dispatch_result,
+                trace,
+                started_offset_ms=started_offset,
+                parallel=False,
+            )
         )
         tools_used.append(call.name)
         if dispatch_result.had_error:
             error_count += 1
-        outputs.append({
-            "type": "function_call_output",
-            "call_id": call.call_id,
-            "output": dispatch_result.output,
-        })
     return outputs, tools_used, error_count
