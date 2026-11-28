@@ -14,7 +14,7 @@ A **working first iteration**, designed for the React NAOH storefront, seller ce
 6. Check `docker compose ps` and `docker compose logs --tail=100 backend recommendation recommendation-worker frontend` if startup fails. The frontend runs `npm ci` on startup and needs npm registry access. Recommendation liveness does not imply an active model; train and activate one separately. If enabling the agent, its `/health` only verifies process liveness, not provider credentials or availability.
 7. To create the first admin explicitly, run `docker compose exec backend python -m scripts.create_admin`. The script prompts for credentials; there is no default admin account. Keep existing database credentials unchanged unless intentionally rotating them; changing `.env` does not change passwords in an existing PostgreSQL volume.
 
-**Recommendation PostgreSQL Compose note:** the PostgreSQL container listens on port `5432`, while `RECOMMENDATION_POSTGRES_PORT` controls host-port publishing. Current Compose also interpolates this variable into service-to-service database URLs, which use the container network. If the Recommendation API or worker cannot connect, verify the in-network database URL uses container port `5432`; changing a host-published port should not change the container port.
+**Recommendation PostgreSQL Compose note:** the PostgreSQL container listens on port `5432`, while `RECOMMENDATION_POSTGRES_PORT` controls host-port publishing only. Service-to-service database URLs in Compose (`recommendation` and `recommendation-worker`) connect over the container network on port `5432`, so changing the host-published port does not affect in-network connectivity.
 
 
 ### Run API locally without Docker
