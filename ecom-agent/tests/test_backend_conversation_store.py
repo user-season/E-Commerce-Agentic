@@ -15,7 +15,8 @@ from fastapi.testclient import TestClient
 
 from app.application.chat_service import AssistantUnavailable, ChatService, ConversationNotFound
 from app.core.config import Settings, get_settings
-from app.domain.chat import ConversationState, SearchProductsArgs
+from app.domain.catalog import SearchProductsArgs
+from app.domain.chat import ConversationState
 from app.infrastructure.conversation_store import (
     BackendConversationStore,
     ConversationStoreUnavailable,

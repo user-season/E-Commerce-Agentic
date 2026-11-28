@@ -22,7 +22,7 @@ def test_application_does_not_import_outer_layers():
 
 
 def test_http_endpoints_do_not_construct_stores_or_run_ml():
-    endpoint_dir = APP / "representation/api/v1/enpoints"
+    endpoint_dir = APP / "representation/api/v1/endpoints"
     for path in endpoint_dir.glob("*.py"):
         module = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(module):

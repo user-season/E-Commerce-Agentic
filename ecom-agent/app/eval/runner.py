@@ -23,8 +23,8 @@ from typing import Any
 
 import httpx
 
-from app.application.chat_service import CHAT_TOOLS, SYSTEM_PROMPT
-from app.application.seller_tools import SELLER_CHAT_TOOLS, SELLER_SYSTEM_PROMPT
+from app.application.prompts import SELLER_SYSTEM_PROMPT, SYSTEM_PROMPT
+from app.application.tools import CHAT_TOOLS, SELLER_CHAT_TOOLS
 from app.core.config import get_settings
 from app.domain.policies import SELLER_POLICIES, STORE_POLICIES
 from app.eval.calibration import export_blind_calibration_csv, score_calibration

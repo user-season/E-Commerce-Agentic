@@ -6,9 +6,11 @@ from uuid import UUID, uuid4
 
 from openai.types.responses import ResponseFunctionToolCall
 
-from app.application.chat_service import SEARCH_TOOL, ChatService
+from app.application.chat_service import ChatService
+from app.application.tools import SEARCH_TOOL
 from app.core.config import Settings
-from app.domain.chat import ConversationState, ProductCard, SearchProductsArgs
+from app.domain.catalog import ProductCard, SearchProductsArgs
+from app.domain.chat import ConversationState
 
 FAKE_PRODUCT_ID = UUID("00000000-0000-0000-0000-000000000001")
 FAKE_PRODUCT = ProductCard(

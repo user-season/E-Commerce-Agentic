@@ -4,7 +4,8 @@ from uuid import uuid4
 
 from fake_conversation_store import FakeConversationStore
 
-from app.domain.chat import ConversationState, SearchProductsArgs
+from app.domain.catalog import SearchProductsArgs
+from app.domain.chat import ConversationState
 
 
 def test_conversation_history_is_limited_and_owner_scoped():

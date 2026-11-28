@@ -16,14 +16,11 @@ import pytest
 from fake_conversation_store import FakeConversationStore as ConversationStore
 from fastapi.testclient import TestClient
 
-from app.application.chat_service import SYSTEM_PROMPT, ChatService, ConversationNotFound
-from app.application.seller_tools import (
-    SELLER_CHAT_TOOLS,
-    SELLER_SYSTEM_PROMPT,
-    SELLER_TOOL_REGISTRY,
-)
+from app.application.chat_service import ChatService, ConversationNotFound
+from app.application.prompts import SELLER_SYSTEM_PROMPT, SYSTEM_PROMPT
+from app.application.tools import SELLER_CHAT_TOOLS, SELLER_TOOL_REGISTRY
 from app.core.config import Settings
-from app.domain.chat import (
+from app.domain.seller import (
     LowStockVariantItem,
     SanitizedSellerOrder,
     SanitizedSellerOrderItem,
@@ -258,8 +255,7 @@ class _FakeSellerCatalog:
 
 
 def test_seller_tool_schemas_are_openai_strict_compliant():
-    assert len(SELLER_CHAT_TOOLS) == 13
-    expected = {
+    expected_order = [
         "get_my_shops",
         "get_my_seller_applications",
         "get_seller_analytics",
@@ -273,8 +269,10 @@ def test_seller_tool_schemas_are_openai_strict_compliant():
         "search_products",
         "get_catalog_metadata",
         "get_seller_policy",
-    }
-    assert set(SELLER_TOOL_REGISTRY.names()) == expected
+    ]
+    assert len(SELLER_CHAT_TOOLS) == 13
+    assert SELLER_TOOL_REGISTRY.names() == expected_order
+    assert [tool["name"] for tool in SELLER_CHAT_TOOLS] == expected_order
 
     def _assert_strict(node):
         if isinstance(node, dict):

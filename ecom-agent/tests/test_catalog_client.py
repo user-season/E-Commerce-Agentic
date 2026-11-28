@@ -5,7 +5,7 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from app.domain.chat import RecommendationsArgs, SearchProductsArgs
+from app.domain.catalog import RecommendationsArgs, SearchProductsArgs
 from app.infrastructure.catalog_client import (
     CatalogClient,
     CatalogNotFound,

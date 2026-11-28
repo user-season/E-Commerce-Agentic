@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.representation.api.v1.enpoints import (
+from app.representation.api.v1.endpoints import (
     route_dataset,
     route_health,
     route_model,

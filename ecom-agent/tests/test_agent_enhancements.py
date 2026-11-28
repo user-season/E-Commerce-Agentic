@@ -16,18 +16,20 @@ from openai.types.responses import ResponseFunctionToolCall
 
 from app.application.chat_service import AssistantUnavailable, ChatService
 from app.core.config import Settings, get_settings
-from app.domain.chat import (
-    CartLine,
-    CartSummary,
+from app.domain.catalog import (
     CatalogPage,
-    CheckoutQuoteSummary,
-    ConversationState,
-    CustomerAddress,
-    OrderPage,
-    OrderSummary,
     ProductCard,
     ProductDetail,
     SearchProductsArgs,
+)
+from app.domain.chat import ConversationState
+from app.domain.customer import (
+    CartLine,
+    CartSummary,
+    CheckoutQuoteSummary,
+    CustomerAddress,
+    OrderPage,
+    OrderSummary,
 )
 from app.eval.runner import run_offline_audit
 from app.infrastructure.catalog_client import CatalogClient, CatalogUnavailable

@@ -3,7 +3,8 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.domain.chat import ChatRequest, ConversationState, SearchProductsArgs
+from app.domain.catalog import SearchProductsArgs
+from app.domain.chat import ChatRequest, ConversationState
 
 
 def test_chat_request_requires_nonblank_message():

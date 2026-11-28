@@ -286,7 +286,8 @@ def test_compare_wishlist_followed_shops_and_verified_auto_hydration(tmp_path):
 
     from openai.types.responses import ResponseFunctionToolCall
 
-    from app.domain.chat import ProductDetail, RecentItem, ShopCard
+    from app.domain.catalog import ProductDetail, ShopCard
+    from app.domain.chat import RecentItem
     from app.infrastructure.catalog_client import CatalogNotFound
 
     p1_id = UUID("00000000-0000-0000-0000-000000001001")

@@ -9,20 +9,19 @@ from openai.types.responses import ResponseFunctionToolCall
 
 from app.application.chat_service import ChatService
 from app.core.config import Settings
-from app.domain.chat import (
+from app.domain.catalog import (
     CatalogMetadata,
     CatalogPage,
-    ConversationState,
     ProductCard,
     ProductDetail,
     PublicReview,
-    RecentItem,
     RecommendationResult,
     RecommendedProductItem,
     ReviewPage,
     ShopCard,
     ShopPage,
 )
+from app.domain.chat import ConversationState, RecentItem
 from app.infrastructure.catalog_client import CatalogNotFound
 
 PRODUCT_ID = UUID("00000000-0000-0000-0000-000000000011")

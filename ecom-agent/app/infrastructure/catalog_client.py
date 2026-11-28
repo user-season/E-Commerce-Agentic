@@ -6,26 +6,33 @@ from uuid import UUID
 
 import httpx
 
-from app.domain.chat import (
-    CartSummary,
+from app.domain.catalog import (
     CatalogMetadata,
     CatalogPage,
-    CheckoutQuoteArgs,
-    CheckoutQuoteSummary,
-    CustomerAddress,
-    LowStockVariantItem,
-    MyOrdersArgs,
-    OrderPage,
     ProductDetail,
     RecommendationResult,
     RecommendationsArgs,
     ReviewPage,
+    SearchProductsArgs,
+    ShopCard,
+    ShopPage,
+    ShopSearchArgs,
+)
+from app.domain.customer import (
+    CartSummary,
+    CheckoutQuoteArgs,
+    CheckoutQuoteSummary,
+    CustomerAddress,
+    MyOrdersArgs,
+    OrderPage,
+)
+from app.domain.seller import (
+    LowStockVariantItem,
     SanitizedSellerOrder,
     SanitizedSellerOrderItem,
     SanitizedSellerOrderPage,
     SanitizedShopConversation,
     SanitizedShopMessage,
-    SearchProductsArgs,
     SellerAnalyticsArgs,
     SellerAnalyticsSummary,
     SellerApplicationSummary,
@@ -37,9 +44,6 @@ from app.domain.chat import (
     SellerProductsArgs,
     SellerProductSummary,
     SellerShopSummary,
-    ShopCard,
-    ShopPage,
-    ShopSearchArgs,
 )
 
 

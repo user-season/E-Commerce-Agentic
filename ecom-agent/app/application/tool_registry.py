@@ -11,7 +11,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ValidationError
 
-from app.domain.chat import ConversationState, ProductCard, ShopCard
+from app.domain.catalog import ProductCard, ShopCard
+from app.domain.chat import ConversationState
 from app.infrastructure.catalog_client import (
     CatalogClient,
     CatalogNotFound,
