@@ -1,5 +1,65 @@
 # Product Recommendation Service
 
+This document describes the implemented service and operational behavior. Recommendation is a separate FastAPI service: the commerce backend exports snapshots and remains responsible for customer identity and live catalog eligibility. It does not connect directly to the commerce database. Training computes co-purchase and TF-IDF content-similarity artifacts from delivered purchases and catalog snapshots; it does not automatically activate a model.
+
+## Run locally
+
+From `ecom-recommendation/`:
+
+```bash
+python -m venv .venv
+# Activate the virtual environment for your shell
+python -m pip install -e ".[dev]"
+```
+
+Create `.env.recommendation` from `.env.example` if it does not already exist. Set a unique `API_KEY` of at least 32 characters. Local defaults use `ARTIFACT_DIR=artifacts`, SQLite metadata, local file artifacts, and in-process background training. To use the worker locally, configure a shared metadata database and set `TRAINING_EXECUTION=worker`, then run the worker in another terminal:
+
+```bash
+uvicorn app.main:app --reload --port 8001
+python -m app.infrastructure.worker
+```
+
+Run lint/tests from this directory:
+
+```bash
+ruff check app tests
+pytest -q
+```
+
+## Docker Compose deployment
+
+From the repository root, configure `.env`, `ecom-recommendation/.env.recommendation`, MinIO credentials and `infra/minio/minio.license`, then run:
+
+```bash
+docker compose up -d --build --wait
+```
+
+Compose sets `STORAGE_BACKEND=minio` and `TRAINING_EXECUTION=worker`, stores Recommendation metadata in `recommendation-postgres`, artifacts in MinIO, and runs a separate `recommendation-worker`. The host port for Recommendation API is `8001`; PostgreSQL is published on `RECOMMENDATION_POSTGRES_PORT` (default `5433` in Compose, while the root `.env.example` currently uses `5434`). The PostgreSQL container listens on port `5432`; service-to-service database URLs must use that internal port. The Recommendation API itself is authenticated by `X-API-Key`; health endpoints are public.
+
+Useful endpoints:
+
+| Endpoint | Purpose |
+|---|---|
+| `/docs` | OpenAPI UI. |
+| `/api/v1/health/live` | Liveness only; does not require or prove an active model. |
+| `/api/v1/health/ready` | Readiness; returns not-ready when no valid active model is selected. |
+| `/api/v1/datasets` | Authenticated dataset ingestion and lookup. |
+| `/api/v1/training-jobs` | Authenticated training job submission/status. |
+| `/api/v1/models` | Authenticated model registry. |
+| `/api/v1/deployments/active` | Authenticated active model selection/rollback. |
+| `/api/v1/recommendations` | Authenticated recommendation serving. |
+
+## Current workflow and limits
+
+1. Commerce backend extracts a snapshot of delivered purchase lines and eligible catalog data, excluding direct customer PII.
+2. Recommendation validates and persists the dataset, then accepts a training job.
+3. In Compose/worker mode, the worker claims the queued job and persists terminal status. In local mode, the API process runs the background job.
+4. Training writes a versioned artifact and chronological offline evaluation metrics when the data supports evaluation. Metrics are informational, not an activation quality gate.
+5. An admin explicitly activates a valid model; activation failure leaves the previous active version selected. An earlier valid version can be selected for rollback.
+6. Recommendation returns ranked product IDs and evidence reasons. The commerce backend re-checks current visibility, stock and purchase exclusions, and can fall back to delivered-sales popularity if recommendation is unavailable or yields no eligible results.
+
+The implementation does not consume clicks, views, impressions or cart browsing events. It does not automatically promote models, enforce an evaluation quality threshold, or provide production monitoring. See the later sections for dataset contracts, evaluation details, API behavior and current architecture. Sections explicitly labeled proposed/target/historical describe design guidance, not implemented functionality.
+
 ## 1. Goal and scope
 
 Build a basic, explainable product recommender for the marketplace using only:
@@ -544,7 +604,7 @@ Use small `Protocol` contracts for the storage, trainer, and scheduling boundari
 | `routes.py`: `_run_training_job` | Application training execution use case; invoked by a scheduling adapter |
 | `routes.py`: `_build_recommendation_artifact` | Infrastructure trainer composing co-purchase and content modules |
 | `routes.py`: `get_dataset_store`, `get_training_store` | Concrete construction in bootstrap; API dependency providers expose use cases |
-| `enpoints/route_dataset.py`: schemas, validators, save/get orchestration | API schemas, domain snapshot invariants, application dataset use cases |
+| `endpoints/route_dataset.py`: schemas, validators, save/get orchestration | API schemas, domain snapshot invariants, application dataset use cases |
 | `infrastructure/dataset_store.py`, `training_store.py`, `metadata_stores.py`, `object_store.py` | Local and MinIO/PostgreSQL persistence adapters behind application storage ports |
 | `v1/security.py` and shared error helper | API authentication and safe exception mapping; no HTTP exceptions in inner layers |
 | `routes.py`: model/deployment/recommendation/health handlers | Separate endpoint modules; retain explicit unavailable behavior until implemented |
