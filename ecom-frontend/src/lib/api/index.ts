@@ -12,6 +12,7 @@ export { apiGet } from "./client";
 
 export type {
   AdminDashboard,
+  SystemHealth,
   AdminOrderRead,
   AdminOrderPage,
   AdminUserRead,

@@ -41,7 +41,7 @@ export function StorefrontLayout() {
           if (q.trim()) market.setSearchHistory(h => [q.trim(), ...h.filter(x => x !== q.trim())].slice(0, 12));
           navigate(`/products${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
         }}
-        onWishlist={() => navigate('/products?wishlist=1')}
+        onWishlist={() => navigate('/account/wishlist')}
         onAccount={handleAccountClick}
         accountName={auth.user?.name}
         isAdmin={auth.isAdmin}

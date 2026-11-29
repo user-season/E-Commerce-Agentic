@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { Bot, ChevronDown, History, Plus, Send, Trash2, X } from "lucide-react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { Bot, ChevronDown, History, Maximize2, Minimize2, Plus, Send, Trash2, X } from "lucide-react";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { ApiError } from "../../lib/api/errors";
 import { toast } from "../../lib/toast";
@@ -87,6 +89,34 @@ function productHeading(product: Record<string, unknown>, index: number): string
   return typeof product.name === "string" ? product.name : `Sản phẩm ${index + 1}`;
 }
 
+function AssistantMarkdown({ content }: { content: string }) {
+  return (
+    <Markdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        a: ({ node, href, children, ...props }) =>
+          href?.startsWith("/") && !href.startsWith("//") ? (
+            <Link to={href} {...props}>{children}</Link>
+          ) : (
+            <a href={href} {...props}>{children}</a>
+          ),
+        table: ({ node, ...props }) => (
+          <div
+            className="chat-markdown-table-wrapper"
+            role="region"
+            aria-label="Bảng, có thể cuộn ngang"
+            tabIndex={0}
+          >
+            <table {...props} />
+          </div>
+        ),
+      }}
+    >
+      {content}
+    </Markdown>
+  );
+}
+
 export function ChatWidget() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -112,6 +142,7 @@ export function ChatWidget() {
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [streamingAnswer, setStreamingAnswer] = useState("");
+  const [isExpanded, setIsExpanded] = useState(false);
   const requestVersion = useRef(0);
   const previousMode = useRef<ChatMode>(chatMode);
   const nextMessageId = useRef(0);
@@ -307,7 +338,11 @@ export function ChatWidget() {
   return (
     <div className="chat-widget">
       {isOpen && (
-        <section id="chat-panel" className="chat-panel" aria-label={assistantTitle}>
+        <section
+          id="chat-panel"
+          className={`chat-panel${isExpanded ? " chat-panel-expanded" : ""}`}
+          aria-label={assistantTitle}
+        >
           <header className="chat-header">
             <span className="chat-avatar" aria-hidden="true"><Bot size={20} /></span>
             <div className="chat-heading">
@@ -316,6 +351,16 @@ export function ChatWidget() {
             </div>
             {auth.isAuthenticated && (
               <>
+                <button
+                  className="chat-icon-button"
+                  type="button"
+                  aria-label={isExpanded ? "Thu nhỏ khung chat" : "Mở rộng khung chat"}
+                  title={isExpanded ? "Thu nhỏ khung chat" : "Mở rộng khung chat"}
+                  aria-pressed={isExpanded}
+                  onClick={() => setIsExpanded((expanded) => !expanded)}
+                >
+                  {isExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                </button>
                 <button
                   className="chat-icon-button"
                   type="button"
@@ -423,7 +468,11 @@ export function ChatWidget() {
                 )}
                 {messages.map((message) => (
                   <article className={`chat-message chat-message-${message.role}`} key={message.id}>
-                    <p>{message.content}</p>
+                    {message.role === "assistant" ? (
+                      <AssistantMarkdown content={message.content} />
+                    ) : (
+                      <p>{message.content}</p>
+                    )}
                     {message.clarification && (
                       <p className="chat-clarification" role="note">
                         <strong>Cần làm rõ:</strong> {message.clarification}
@@ -488,7 +537,7 @@ export function ChatWidget() {
                 ))}
                 {isSending && streamingAnswer && (
                   <article className="chat-message chat-message-assistant" aria-live="polite">
-                    <p>{streamingAnswer}</p>
+                    <AssistantMarkdown content={streamingAnswer} />
                   </article>
                 )}
                 {isSending && !streamingAnswer && (

@@ -626,19 +626,6 @@ export default function AdminRecommendationPage() {
                     <StatusBadge status={activeDeployment.evaluation_status} />
                   </h3>
                 </div>
-                {activeDeployment.previous_model_version && (
-                  <button
-                    type="button"
-                    className="rec-btn ghost-light"
-                    disabled={activatingVersion !== null}
-                    onClick={() => void activateModel(activeDeployment.previous_model_version!)}
-                  >
-                    <RotateCcw size={14} />
-                    {activatingVersion === activeDeployment.previous_model_version
-                      ? "Đang rollback…"
-                      : `Rollback về ${shortId(activeDeployment.previous_model_version, 10, 6)}`}
-                  </button>
-                )}
               </div>
               <div className="rec-active-meta">
                 <div className="rec-active-meta-item">

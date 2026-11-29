@@ -203,85 +203,52 @@ export function AdminOrdersPage() {
   );
 }
 
-const SYSTEM_HEALTH_ENDPOINTS = [
-  {
-    label: "FastAPI Backend REST API",
-    description: "Cổng dịch vụ nghiệp vụ thương mại điện tử và xác thực.",
-    path: "/health",
-    icon: Server,
-  },
-  {
-    label: "PostgreSQL Database",
-    description: "Kết nối lưu trữ chính (readiness check qua backend).",
-    path: "/ready",
-    icon: Database,
-  },
-] as const;
-
-type HealthState = "checking" | "active" | "unavailable";
+type HealthState = "checking" | "active" | "unavailable" | "unknown";
 
 interface HealthProbe {
-  state: HealthState;
-  latencyMs: number | null;
+  id: string;
+  label: string;
+  status: HealthState;
+  latency_ms?: number | null;
 }
 
+const SYSTEM_HEALTH_LABELS: Record<string, { label: string; description: string; icon: typeof Server }> = {
+  backend: { label: "FastAPI Backend REST API", description: "Cổng dịch vụ nghiệp vụ thương mại điện tử và xác thực.", icon: Server },
+  postgres: { label: "PostgreSQL Database", description: "Kết nối lưu trữ chính (readiness check qua backend).", icon: Database },
+  agent: { label: "AI Agent API", description: "Dịch vụ AI Agent xử lý hội thoại.", icon: Server },
+  recommendation: { label: "Recommendation API", description: "API recommendation và trạng thái model đang triển khai.", icon: Activity },
+  recommendation_postgres: { label: "Recommendation PostgreSQL", description: "Cơ sở dữ liệu riêng của Recommendation (chưa có health probe độc lập).", icon: Database },
+  minio: { label: "MinIO Object Storage", description: "Liveness của object storage; chưa xác minh quyền truy cập bucket.", icon: Database },
+  recommendation_worker: { label: "Recommendation Worker", description: "Chưa có heartbeat tiến trình để xác nhận worker.", icon: Activity },
+};
+
 export function AdminSystemPage() {
-  const [probes, setProbes] = useState<Record<string, HealthProbe>>({});
+  const [probes, setProbes] = useState<HealthProbe[]>([]);
   const [checking, setChecking] = useState(false);
 
   const runHealthCheck = useCallback(() => {
     let active = true;
     setChecking(true);
-    setProbes(
-      Object.fromEntries(
-        SYSTEM_HEALTH_ENDPOINTS.map(({ path }) => [
-          path,
-          { state: "checking" as HealthState, latencyMs: null },
-        ]),
-      ),
-    );
-    Promise.all(
-      SYSTEM_HEALTH_ENDPOINTS.map(async ({ path }) => {
-        const startedAt = performance.now();
-        try {
-          const response = await fetch(
-            `${API_BASE_URL.replace(/\/$/, "")}${path}`,
-          );
-          const body = response.ok
-            ? ((await response.json()) as { status?: string })
-            : null;
-          const elapsed = Math.round(performance.now() - startedAt);
-          const ok = body?.status === "ok" || body?.status === "ready";
-          return [
-            path,
-            {
-              state: ok ? ("active" as HealthState) : ("unavailable" as HealthState),
-              latencyMs: elapsed,
-            },
-          ] as const;
-        } catch {
-          return [
-            path,
-            { state: "unavailable" as HealthState, latencyMs: null },
-          ] as const;
-        }
-      }),
-    )
-      .then((results) => {
-        if (active) setProbes(Object.fromEntries(results));
+    adminService.getSystemHealth()
+      .then(({ services }) => {
+        if (active) setProbes(services);
+      })
+      .catch(() => {
+        if (active) setProbes(Object.entries(SYSTEM_HEALTH_LABELS).map(([id]) => ({
+          id,
+          label: id,
+          status: "unavailable" as HealthState,
+        })));
       })
       .finally(() => {
         if (active) setChecking(false);
       });
-
     return () => {
       active = false;
     };
   }, []);
 
-  useEffect(() => {
-    return runHealthCheck();
-  }, [runHealthCheck]);
+  useEffect(() => runHealthCheck(), [runHealthCheck]);
 
   return (
     <div className="adm-page">
@@ -303,30 +270,35 @@ export function AdminSystemPage() {
       />
 
       <div className="adm-health-grid">
-        {SYSTEM_HEALTH_ENDPOINTS.map(({ label, description, path, icon: Icon }) => {
-          const probe = probes[path] ?? { state: "checking", latencyMs: null };
+        {(probes.length ? probes : Object.entries(SYSTEM_HEALTH_LABELS).map(([id]) => ({
+          id,
+          label: id,
+          status: "checking" as HealthState,
+          latency_ms: null,
+        }))).map(({ id, label, status, latency_ms }) => {
+          const { description, icon: Icon } = SYSTEM_HEALTH_LABELS[id] ?? {
+            description: "Trạng thái dịch vụ.", icon: Server,
+          };
           return (
-            <section className="adm-health-card" key={path}>
+            <section className="adm-health-card" key={id}>
               <div className="adm-health-head">
                 <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                   <span className="adm-kpi-icon">
                     <Icon size={17} />
                   </span>
                   <div>
-                    <h3>{label}</h3>
+                    <h3>{SYSTEM_HEALTH_LABELS[id]?.label ?? label}</h3>
                     <p className="adm-subtitle" style={{ marginTop: 4 }}>
                       {description}
                     </p>
                   </div>
                 </div>
-                <AdminStatusBadge status={probe.state} />
+                <AdminStatusBadge status={status} />
               </div>
-
               <div className="adm-health-meta">
-                <code className="adm-mono">GET {path}</code>
                 <span>
                   <Activity size={13} style={{ verticalAlign: "-2px", marginRight: 5 }} />
-                  {probe.latencyMs !== null ? `${probe.latencyMs} ms` : "—"}
+                  {typeof latency_ms === "number" ? `${latency_ms} ms` : "—"}
                 </span>
               </div>
             </section>
@@ -338,8 +310,8 @@ export function AdminSystemPage() {
         <span className="adm-alert-main">
           <ShieldAlert size={17} />
           <span>
-            API Base URL hiện tại: <code className="adm-mono">{API_BASE_URL}</code>. Trạng thái
-            xác thực JWT và RBAC không được endpoint health hiện tại kiểm tra riêng.
+            API Base URL hiện tại: <code className="adm-mono">{API_BASE_URL}</code>. Endpoint này yêu cầu
+            xác thực quản trị viên; các dịch vụ chưa có health probe độc lập được đánh dấu “Chưa xác định”.
           </span>
         </span>
       </div>

@@ -55,6 +55,7 @@ const STATUS_META: Record<string, { label: string; tone: BadgeTone }> = {
   PENDING: { label: "Chờ xử lý", tone: "warn" },
   requested: { label: "Đã yêu cầu", tone: "warn" },
   checking: { label: "Đang kiểm tra", tone: "info" },
+  unknown: { label: "Chưa xác định", tone: "neutral" },
   suspended: { label: "Đã khóa", tone: "danger" },
   rejected: { label: "Từ chối", tone: "danger" },
   cancelled: { label: "Đã hủy", tone: "danger" },

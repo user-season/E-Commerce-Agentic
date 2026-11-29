@@ -115,7 +115,7 @@ export function CustomerReviewWorkspace() {
                   className="btn btn-dark"
                   to={`/products/${item.productId}?tab=reviews&orderItemId=${item.id}`}
                 >
-                  Đánh giá tại trang sản phẩm →
+                  Đánh giá →
                 </Link>
               </article>
             ))}

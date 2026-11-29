@@ -5,6 +5,15 @@
 import { apiDelete, apiDownloadBlob, apiGet, apiPatch, apiPost, apiPut } from "../client";
 import { ApiError } from "../errors";
 
+export interface SystemHealth {
+  services: {
+    id: string;
+    label: string;
+    status: "active" | "unavailable" | "unknown";
+    latency_ms?: number | null;
+  }[];
+}
+
 export interface AdminDashboard {
   users: number;
   shops: number;
@@ -329,6 +338,10 @@ export function activateRecommendationModel(modelVersion: string): Promise<Activ
 }
 
 /** Lấy số liệu thống kê Dashboard Admin */
+export function getSystemHealth(): Promise<SystemHealth> {
+  return apiGet<SystemHealth>("/admin/system/health");
+}
+
 export async function getDashboard(): Promise<AdminDashboard> {
   return apiGet<AdminDashboard>("/admin/dashboard");
 }

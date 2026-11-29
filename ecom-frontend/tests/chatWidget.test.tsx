@@ -8,20 +8,27 @@ const seam = vi.hoisted(() => ({
   navigate: vi.fn(),
   location: { pathname: "/", search: "" },
   messages: [] as Array<Record<string, unknown>>,
+  isExpanded: false,
 }));
 
 vi.mock("react", async (importOriginal) => ({
   ...await importOriginal<typeof import("react")>(),
   useState: (initial: unknown) => {
     const index = seam.stateIndex++;
-    const value = index === 0 ? seam.isOpen : index === 2 ? seam.messages : initial;
+    const value = index === 0
+      ? seam.isOpen
+      : index === 2
+        ? seam.messages
+        : index === 10
+          ? seam.isExpanded
+          : initial;
     return [typeof value === "function" ? value() : value, vi.fn()];
   },
   useEffect: vi.fn(),
   useRef: (initial: unknown) => ({ current: initial }),
 }));
 vi.mock("react-router", () => ({
-  Link: ({ to, children, ...props }: { to: string; children: unknown }) => <a href={to} {...props}>{children as never}</a>,
+  Link: ({ to, children, ...props }: { to: string; children: unknown }) => <a href={to} data-router-link="true" {...props}>{children as never}</a>,
   useNavigate: () => seam.navigate,
   useLocation: () => seam.location,
 }));
@@ -40,9 +47,73 @@ beforeEach(() => {
   seam.auth = { user: null, isAuthenticated: false };
   seam.location = { pathname: "/", search: "" };
   seam.messages = [];
+  seam.isExpanded = false;
 });
 
 describe("ChatWidget accessibility", () => {
+  it("renders assistant Markdown with GFM tables and safe raw HTML", () => {
+    seam.auth = { user: { id: "customer-1" }, isAuthenticated: true };
+    seam.isOpen = true;
+    seam.messages = [{
+      id: 1,
+      role: "assistant",
+      content: `**Chữ đậm**
+
+| Tên | Giá |
+| --- | ---: |
+| Tai nghe | 950000₫ |
+
+\`const answer = true\`
+
+\`\`\`ts
+const answer = true
+\`\`\`
+
+[Liên kết lỗi](javascript:alert(1))
+
+[Quản lý đơn hàng](/seller/orders)
+
+[External site](https://example.com)
+
+<img src=x onerror=alert(1)>`,
+    }];
+
+    const markup = renderWidget();
+
+    expect(markup).toContain("<strong>Chữ đậm</strong>");
+    expect(markup).toContain('class="chat-markdown-table-wrapper"');
+    expect(markup).toContain("<table>");
+    expect(markup).toContain("<code>const answer = true</code>");
+    expect(markup).toContain('<pre><code class="language-ts">const answer = true');
+    expect(markup).toContain('role="region" aria-label="Bảng, có thể cuộn ngang" tabindex="0"');
+    expect(markup).toContain('href="/seller/orders" data-router-link="true"');
+    expect(markup).toContain('href="https://example.com"');
+    expect(markup).not.toContain('href="javascript:alert(1)"');
+    expect(markup).not.toContain("<img src=x onerror=");
+    expect(markup).toContain("&lt;img src=x onerror=alert(1)&gt;");
+  });
+
+  it("shows a control to expand the chat when it is compact", () => {
+    seam.auth = { user: { id: "customer-1" }, isAuthenticated: true };
+    seam.isOpen = true;
+
+    const markup = renderWidget();
+
+    expect(markup).not.toContain("chat-panel-expanded");
+    expect(markup).toContain('aria-label="Mở rộng khung chat"');
+  });
+
+  it("shows a wide chat layout and a control to return to compact mode", () => {
+    seam.auth = { user: { id: "customer-1" }, isAuthenticated: true };
+    seam.isOpen = true;
+    seam.isExpanded = true;
+
+    const markup = renderWidget();
+
+    expect(markup).toContain("chat-panel-expanded");
+    expect(markup).toContain('aria-label="Thu nhỏ khung chat"');
+  });
+
   it("only references the chat panel while it is mounted", () => {
     const closedMarkup = renderWidget();
     expect(closedMarkup).not.toContain('aria-controls="chat-panel"');
