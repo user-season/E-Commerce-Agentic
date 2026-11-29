@@ -16,12 +16,19 @@ from app.modules.admin import (
 )
 from app.modules.admin.schemas import AccountStatusUpdate, ShopStatusUpdate
 from app.modules.admin.service import audit
+from app.modules.admin.system_health import SystemHealth, get_system_health
 from app.modules.catalog.models import Product
 from app.modules.orders.models import Order
 from app.modules.sellers.seller_models import Shop
 from app.modules.users.user_models import User
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
+
+
+@router.get("/system/health", response_model=SystemHealth)
+def system_health(admin: AdminUser):
+    del admin
+    return get_system_health()
 
 
 @router.get("/dashboard")

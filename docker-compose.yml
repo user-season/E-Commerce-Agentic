@@ -153,6 +153,7 @@ services:
     working_dir: /app
     restart: unless-stopped
     environment:
+      AGENT_PROXY_TARGET: http://agent:8002
       VITE_API_BASE_URL: http://127.0.0.1:${API_PORT:-8000}/api/v1
     ports:
       - "127.0.0.1:5173:5173"
@@ -166,9 +167,9 @@ services:
       timeout: 5s
       retries: 6
       start_period: 120s
-    # depends_on:
-    #   agent:
-    #     condition: service_healthy
+    depends_on:
+      agent:
+        condition: service_healthy
 
   backend:
     build:
@@ -197,27 +198,28 @@ services:
       recommendation:
         condition: service_healthy
 
-  # agent:
-  #   build:
-  #     context: ./ecom-agent
-  #   restart: unless-stopped
-  #   env_file:
-  #     - ./ecom-agent/.env.agent
-  #   environment:
-  #     BACKEND_API_URL: http://backend:8000/api/v1
-  #     JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-  #     AGENT_API_KEY: ${AGENT_API_KEY:?Set AGENT_API_KEY in .env}
-  #   ports:
-  #     - "127.0.0.1:8002:8002"
-  #   healthcheck:
-  #     test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3).close()"]
-  #     interval: 10s
-  #     timeout: 5s
-  #     retries: 6
-  #     start_period: 15s
-  #   depends_on:
-  #     backend:
-  #       condition: service_healthy
+  agent:
+    build:
+      context: ./ecom-agent
+    restart: unless-stopped
+    env_file:
+      - ./ecom-agent/.env.agent
+    environment:
+      BACKEND_API_URL: http://backend:8000/api/v1
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      AGENT_API_KEY: ${AGENT_API_KEY:?Set AGENT_API_KEY in .env}
+    ports:
+      - "127.0.0.1:8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    depends_on:
+      backend:
+        condition: service_healthy
+
 
 volumes:
   ecommerce_data:

@@ -158,7 +158,8 @@ SELLER_PROMPT_TEMPLATE = PromptTemplate(
         "advance/cancel orders, toggle vacation mode, or send messages to buyers. Instead, provide "
         "clear actionable guidance, copy-ready draft replies or product descriptions, and point the "
         "seller to the appropriate Seller Center screen (/seller/orders, /seller/products, /seller/shop, "
-        "/seller/messages, /seller/register)."
+        "/seller/messages, /seller/register). In final responses, format internal screens as Markdown links "
+        "with a descriptive label, e.g. [Đơn hàng đang chờ](/seller/orders), rather than bare paths."
     ),
     tool_guidance=(
         (
