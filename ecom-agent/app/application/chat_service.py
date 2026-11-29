@@ -270,7 +270,12 @@ class ChatService:
                     raise
                 status_code, detail = mapped
                 if status_code >= 500:
-                    logger.warning("Streamed assistant call failed (%d): %s", status_code, type(exc).__name__)
+                    logger.warning(
+                        "Streamed assistant call failed (%d): %s",
+                        status_code,
+                        type(exc).__name__,
+                        exc_info=exc if status_code == 502 else None,
+                    )
                 await queue.put({"event": "error", "data": {"status": status_code, "detail": detail}})
             finally:
                 await queue.put(None)

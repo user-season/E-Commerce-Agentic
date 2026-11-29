@@ -103,12 +103,12 @@ def test_chat_endpoint_passes_authenticated_request_to_service():
     )
 
 
-def test_chat_endpoint_maps_unfinished_response_to_service_unavailable():
+def test_chat_endpoint_maps_unfinished_response_to_service_unavailable(caplog):
     service = SimpleNamespace(send=AsyncMock(side_effect=AssistantUnavailable("private upstream")))
     app, secret = _make_app(service)
     token = _access_token(secret)
 
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with caplog.at_level("WARNING"), TestClient(app, raise_server_exceptions=False) as client:
         response = client.post(
             "/api/v1/chat/messages",
             json={"message": "Xin chào"},
@@ -117,6 +117,31 @@ def test_chat_endpoint_maps_unfinished_response_to_service_unavailable():
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Assistant is temporarily unavailable"}
+    assert any(
+        "Chat message failed (503): AssistantUnavailable" in record.message
+        and record.exc_info is None
+        for record in caplog.records
+    )
+
+
+def test_chat_endpoint_logs_traceback_for_internal_502_type_error(caplog):
+    service = SimpleNamespace(send=AsyncMock(side_effect=TypeError("bad serialization")))
+    app, secret = _make_app(service)
+    token = _access_token(secret)
+
+    with caplog.at_level("WARNING"), TestClient(app, raise_server_exceptions=False) as client:
+        response = client.post(
+            "/api/v1/chat/messages",
+            json={"message": "Xin chào"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+    assert response.status_code == 502
+    assert any(
+        "Chat message failed (502): TypeError" in record.message
+        and record.exc_info is not None
+        for record in caplog.records
+    )
 
 
 def test_chat_endpoint_enforces_per_user_rate_limit():

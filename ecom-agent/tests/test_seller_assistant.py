@@ -18,8 +18,10 @@ from fastapi.testclient import TestClient
 
 from app.application.chat_service import ChatService, ConversationNotFound
 from app.application.prompts import SELLER_SYSTEM_PROMPT, SYSTEM_PROMPT
+from app.application.tool_registry import ToolContext, serialize_tool_output
 from app.application.tools import SELLER_CHAT_TOOLS, SELLER_TOOL_REGISTRY
 from app.core.config import Settings
+from app.domain.chat import ConversationState
 from app.domain.seller import (
     LowStockVariantItem,
     SanitizedSellerOrder,
@@ -508,3 +510,66 @@ def test_route_messages_separates_customer_and_seller_endpoints_and_streaming(tm
         assert seller_list[0]["id"] != customer_list[0]["id"]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_seller_list_tools_serialize_nested_pydantic_models():
+    shop_id = uuid4()
+    product_id = uuid4()
+    catalog = _FakeSellerCatalog(shop_id, product_id)
+
+    async def _run():
+        ctx = ToolContext(catalog=catalog, state=ConversationState(), access_token="tok")
+
+        products_res = await SELLER_TOOL_REGISTRY.dispatch(
+            "get_seller_products",
+            json.dumps({"shop_id": str(shop_id), "status": None, "search": None}),
+            ctx,
+        )
+        assert not products_res.had_error
+        products_payload = json.loads(products_res.output)
+        assert products_payload["total"] == 1
+        assert products_payload["items"][0]["id"] == str(product_id)
+        assert products_payload["items"][0]["name"] == "Tai nghe Studio"
+
+        low_stock_res = await SELLER_TOOL_REGISTRY.dispatch(
+            "get_seller_low_stock",
+            json.dumps({"shop_id": str(shop_id), "threshold": 5, "limit": 10}),
+            ctx,
+        )
+        assert not low_stock_res.had_error
+        low_stock_payload = json.loads(low_stock_res.output)
+        assert low_stock_payload["threshold"] == 5
+        assert low_stock_payload["total"] == 1
+        assert low_stock_payload["items"][0]["sku"] == "TN-BLK"
+        assert low_stock_payload["items"][0]["price"] == "1200000.00"
+
+        convs_res = await SELLER_TOOL_REGISTRY.dispatch(
+            "get_seller_conversations",
+            json.dumps({"shop_id": str(shop_id), "limit": 10, "offset": 0}),
+            ctx,
+        )
+        assert not convs_res.had_error
+        convs_payload = json.loads(convs_res.output)
+        assert convs_payload["total"] == 1
+        assert convs_payload["items"][0]["shop_id"] == str(shop_id)
+        assert convs_payload["items"][0]["messages"][0]["sender_role"] == "customer"
+
+    asyncio.run(_run())
+
+    nested = serialize_tool_output({
+        "shop_id": shop_id,
+        "amount": Decimal("1200000.00"),
+        "wrapped": (
+            SellerShopSummary(
+                id=shop_id,
+                owner_id=uuid4(),
+                name="NAOH Audio",
+                slug="naoh-audio",
+                status="active",
+            ),
+        ),
+    })
+    nested_payload = json.loads(nested)
+    assert nested_payload["shop_id"] == str(shop_id)
+    assert nested_payload["amount"] == "1200000.00"
+    assert nested_payload["wrapped"][0]["id"] == str(shop_id)

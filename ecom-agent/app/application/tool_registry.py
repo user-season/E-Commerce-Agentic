@@ -10,6 +10,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ValidationError
+from pydantic_core import to_jsonable_python
 
 from app.domain.catalog import ProductCard, ShopCard
 from app.domain.chat import ConversationState
@@ -173,15 +174,19 @@ def parse_raw_tool_arguments(raw: str, tool_name: str) -> dict[str, Any]:
     return arguments
 
 
-def serialize_tool_output(result: Any) -> str:
-    if hasattr(result, "model_dump"):
-        result = result.model_dump(mode="json")
-    elif isinstance(result, list):
-        result = [
-            item.model_dump(mode="json") if hasattr(item, "model_dump") else item
-            for item in result
-        ]
-    return json.dumps(result, ensure_ascii=False)
+def _fallback_jsonable(value: Any) -> Any:
+    if not isinstance(value, type) and hasattr(value, "model_dump"):
+        return value.model_dump(mode="json")
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
+def serialize_tool_output(result: object) -> str:
+    """Serialize a tool handler result (including nested Pydantic models) to JSON."""
+    return json.dumps(
+        to_jsonable_python(result, fallback=_fallback_jsonable),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
 
 
 @dataclass(frozen=True)

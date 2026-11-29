@@ -63,7 +63,12 @@ async def send_message(
             raise
         status_code, detail = mapped
         if status_code >= 500:
-            logger.warning("Chat message failed (%d): %s", status_code, type(exc).__name__)
+            logger.warning(
+                "Chat message failed (%d): %s",
+                status_code,
+                type(exc).__name__,
+                exc_info=exc if status_code == 502 else None,
+            )
         raise HTTPException(status_code=status_code, detail=detail) from None
 
 
@@ -133,11 +138,11 @@ async def get_conversation(
             mode=mode,
             access_token=access_token,
         )
+        if detail is None:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        return detail
     except ConversationStoreUnavailable as exc:
         _raise_for_store_unavailable(exc)
-    if detail is None:
-        raise HTTPException(status_code=404, detail="Conversation not found")
-    return detail
 
 
 @router.delete("/chat/conversations/{conversation_id}", status_code=204)
@@ -155,8 +160,8 @@ async def delete_conversation(
             mode=mode,
             access_token=access_token,
         )
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Conversation not found")
     except ConversationStoreUnavailable as exc:
         _raise_for_store_unavailable(exc)
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Conversation not found")
     return Response(status_code=204)
