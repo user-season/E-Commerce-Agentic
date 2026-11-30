@@ -150,3 +150,16 @@ class PublicProductDetail(PublicProductRead):
     max_price: Decimal | None = None
     total_stock: int = 0
     shop: PublicShopSummary | None = None
+
+
+class EmbeddingSyncRequest(BaseModel):
+    base_url: str | None = Field(default=None, max_length=300)
+    api_key: str | None = Field(default=None, max_length=300)
+    model: str | None = Field(default=None, max_length=120)
+    batch_size: int = Field(default=32, ge=1, le=128)
+
+
+class EmbeddingSyncResponse(BaseModel):
+    total_approved: int
+    updated: int
+    skipped: int

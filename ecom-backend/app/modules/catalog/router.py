@@ -5,7 +5,8 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
 from app.api.deps import DB, CurrentUser, AdminUser, ensure_shop_access
 from app.core.errors import conflict, not_found
-from app.modules.catalog import schemas, service, repository
+from app.modules.catalog import embedding_sync, hybrid_search, repository, schemas, service
+from app.modules.catalog.embedding_models import ProductEmbedding  # noqa: F401
 from app.modules.catalog.models import Brand, Category, Product, ProductImage
 from app.modules.sellers.seller_models import Shop
 
@@ -65,6 +66,7 @@ def list_products(
     attributes: str | None = Query(default=None, max_length=2048),
     in_stock: bool | None = None,
     shop_id: UUID | None = None,
+    search_mode: str = Query(default="hybrid", pattern="^(hybrid|keyword)$"),
 ):
     if min_price is not None and max_price is not None and min_price > max_price:
         raise HTTPException(status_code=422, detail="min_price must be less than or equal to max_price")
@@ -82,10 +84,30 @@ def list_products(
         )
     ):
         raise HTTPException(status_code=422, detail="attributes must contain bounded string keys and values")
-    return repository.public_products(
+    return hybrid_search.hybrid_public_products(
         db, category_id, search, page, page_size, sort, min_price, max_price,
         min_rating, min_sold, brand, variant_attributes, in_stock, shop_id,
+        search_mode=search_mode,
     )
+
+
+@router.post("/admin/products/embeddings/sync", response_model=schemas.EmbeddingSyncResponse)
+def sync_product_embeddings_endpoint(
+    payload: schemas.EmbeddingSyncRequest,
+    db: DB,
+    admin: AdminUser,
+):
+    del admin
+    try:
+        return embedding_sync.backfill_product_embeddings(
+            db,
+            base_url=payload.base_url,
+            api_key=payload.api_key,
+            model=payload.model,
+            batch_size=payload.batch_size,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
 
 @router.get("/products/{product_id}", response_model=schemas.PublicProductDetail)
 def detail(product_id: UUID, db: DB):

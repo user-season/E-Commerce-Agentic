@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     JWT_EXPIRE_MINUTES: int = Field(default=60, ge=1, le=10080)
     AUTH_COOKIE_SECURE: bool | None = None
     GOOGLE_CLIENT_ID: str = ""
-    CORS_ORIGINS: list[str] = ["http://localhost:5173"]
+    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     RECOMMENDATION_BASE_URL: str = Field(
         default="http://localhost:8001",
         validation_alias=AliasChoices("RECOMMENDATION_BASE_URL"),
@@ -55,6 +55,26 @@ class Settings(BaseSettings):
     RECOMMENDATION_POLL_INTERVAL_SECONDS: float = Field(
         default=5.0, ge=0, le=60,
         validation_alias=AliasChoices("RECOMMENDATION_POLL_INTERVAL_SECONDS"),
+    )
+    EMBEDDING_API_BASE: str = Field(
+        default="",
+        validation_alias=AliasChoices("EMBEDDING_API_BASE"),
+    )
+    EMBEDDING_API_KEY: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("EMBEDDING_API_KEY"),
+    )
+    EMBEDDING_MODEL: str = Field(
+        default="qwen/qwen3-embedding-8b",
+        validation_alias=AliasChoices("EMBEDDING_MODEL"),
+    )
+    EMBEDDING_DIMENSIONS: int = Field(
+        default=1536, ge=64, le=4096,
+        validation_alias=AliasChoices("EMBEDDING_DIMENSIONS"),
+    )
+    EMBEDDING_TIMEOUT_SECONDS: float = Field(
+        default=30.0, gt=0, le=120,
+        validation_alias=AliasChoices("EMBEDDING_TIMEOUT_SECONDS"),
     )
 
 
