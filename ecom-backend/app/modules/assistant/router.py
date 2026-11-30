@@ -8,11 +8,13 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 
 from app.api.deps import DB, CurrentUser
 from app.core.config import get_settings
-from app.modules.assistant import service
+from app.modules.assistant import feedback_service, service
 from app.modules.assistant.schemas import (
     AssistantConversationContext,
     AssistantConversationDetail,
     AssistantConversationSummary,
+    AssistantFeedbackRead,
+    AssistantFeedbackRequest,
     AssistantMode,
     AssistantTelemetryAck,
     AssistantTurnCreate,
@@ -117,3 +119,12 @@ def record_turn_telemetry(
     _: AgentAuth,
 ) -> AssistantTelemetryAck:
     return service.record_turn_telemetry(db, user.id, payload)
+
+
+@router.post("/feedback", response_model=AssistantFeedbackRead)
+def submit_turn_feedback(
+    payload: AssistantFeedbackRequest,
+    db: DB,
+    user: CurrentUser,
+) -> AssistantFeedbackRead:
+    return feedback_service.record_turn_feedback(db, user.id, payload)

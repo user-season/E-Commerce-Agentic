@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-AiModeFilter = Literal["all", "customer", "seller"]
+AiModeFilter = Literal["all", "customer", "seller", "admin"]
 AiStatusFilter = Literal["all", "ok", "error"]
 
 
@@ -69,6 +69,9 @@ class AdminAiOverview(BaseModel):
     total_tool_calls: int = 0
     total_tool_errors: int = 0
     tool_error_rate: float = 0.0
+    feedback_up_count: int = 0
+    feedback_down_count: int = 0
+    satisfaction_rate: float | None = None
     by_mode: dict[str, AiModeBreakdown] = Field(default_factory=dict)
     daily_series: list[AiDailyPoint] = Field(default_factory=list)
     tool_usage: list[AiToolUsageItem] = Field(default_factory=list)
@@ -79,7 +82,7 @@ class AdminAiOverview(BaseModel):
 class AdminAiTurnRead(BaseModel):
     id: UUID
     trace_id: str
-    mode: Literal["customer", "seller"]
+    mode: Literal["customer", "seller", "admin"]
     status: Literal["ok", "error"]
     error_type: str | None = None
     model: str
@@ -93,6 +96,7 @@ class AdminAiTurnRead(BaseModel):
     cached_tokens: int
     products_returned: int
     shops_returned: int
+    user_feedback: Literal["up", "down"] | None = None
     created_at: datetime
 
 

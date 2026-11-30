@@ -29,7 +29,7 @@ _BIGINT_COMPAT = BigInteger().with_variant(Integer(), "sqlite")
 class AssistantConversation(Base, IdMixin, TimestampMixin):
     __tablename__ = "assistant_conversations"
     __table_args__ = (
-        CheckConstraint("mode IN ('customer', 'seller')", name="mode"),
+        CheckConstraint("mode IN ('customer', 'seller', 'admin')", name="mode"),
         Index(
             "ix_assistant_conversations_owner_mode_updated",
             "owner_id",
@@ -81,7 +81,7 @@ class AssistantMessage(Base):
 class AssistantTurnMetric(Base, IdMixin):
     __tablename__ = "assistant_turn_metrics"
     __table_args__ = (
-        CheckConstraint("mode IN ('customer', 'seller')", name="mode"),
+        CheckConstraint("mode IN ('customer', 'seller', 'admin')", name="mode"),
         CheckConstraint("status IN ('ok', 'error')", name="status"),
         Index("ix_assistant_turn_metrics_created_at", "created_at"),
         Index(
@@ -145,6 +145,8 @@ class AssistantTurnMetric(Base, IdMixin):
     shops_returned: Mapped[int] = mapped_column(
         SmallInteger, default=0, server_default="0", nullable=False
     )
+    user_feedback: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    feedback_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

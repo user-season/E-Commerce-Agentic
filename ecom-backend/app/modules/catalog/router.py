@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.api.deps import DB, CurrentUser, AdminUser, ensure_shop_access
 from app.core.errors import conflict, not_found
 from app.modules.catalog import schemas, service, repository
-from app.modules.catalog.models import Brand, Category, Product, ProductVariant, ProductImage
+from app.modules.catalog.models import Brand, Category, Product, ProductImage
 from app.modules.sellers.seller_models import Shop
 
 router = APIRouter(tags=["Catalog"])
@@ -178,22 +178,23 @@ def seller_product_detail(product_id: UUID, db: DB, user: CurrentUser):
 
 @router.patch("/seller/products/{product_id}", response_model=schemas.ProductRead)
 def edit_product(product_id: UUID, payload: schemas.ProductUpdate, db: DB, user: CurrentUser):
-    product = db.get(Product, product_id)
-    if not product:
-        raise not_found("Product")
-    ensure_shop_access(db, user, product.shop_id)
-    if product.status not in ("draft", "rejected"):
-        raise conflict("Product is locked during/after moderation")
-    for key, value in payload.model_dump(exclude_unset=True).items():
-        setattr(product, key, value)
-    db.commit()
-    db.refresh(product)
-    return product
+    return service.update_product(db, user, product_id, payload)
 
 
 @router.post("/seller/products/{product_id}/variants", response_model=schemas.VariantRead, status_code=201)
 def add_variant(product_id: UUID, payload: schemas.VariantCreate, db: DB, user: CurrentUser):
     return service.add_variant(db, user, product_id, payload)
+
+
+@router.patch("/seller/products/{product_id}/variants/{variant_id}", response_model=schemas.VariantRead)
+def edit_variant(
+    product_id: UUID,
+    variant_id: UUID,
+    payload: schemas.VariantUpdate,
+    db: DB,
+    user: CurrentUser,
+):
+    return service.update_variant(db, user, product_id, variant_id, payload)
 
 
 @router.post("/seller/products/{product_id}/submit", response_model=schemas.ProductRead)
@@ -213,19 +214,9 @@ def moderate_product(product_id: UUID, payload: schemas.ProductModerate, db: DB,
 
 @router.post("/seller/products/{product_id}/images", response_model=schemas.ImageRead, status_code=201)
 def add_product_image(product_id: UUID, payload: schemas.ImageCreate, db: DB, user: CurrentUser):
-    product = db.get(Product, product_id)
-    if not product:
-        raise not_found("Product")
-    ensure_shop_access(db, user, product.shop_id)
-    if product.status not in ("draft", "rejected"):
-        raise conflict("Images are locked during/after moderation")
-    if payload.variant_id:
-        variant = db.get(ProductVariant, payload.variant_id)
-        if not variant or variant.product_id != product_id:
-            raise not_found("Variant")
-    image = ProductImage(product_id=product_id, variant_id=payload.variant_id,
-                         url=str(payload.url), sort_order=payload.sort_order)
-    db.add(image)
-    db.commit()
-    db.refresh(image)
-    return image
+    return service.add_image(db, user, product_id, payload)
+
+
+@router.delete("/seller/products/{product_id}/images/{image_id}", status_code=204)
+def delete_product_image(product_id: UUID, image_id: UUID, db: DB, user: CurrentUser):
+    service.delete_image(db, user, product_id, image_id)

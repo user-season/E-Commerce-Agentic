@@ -43,6 +43,15 @@ def _clear_refresh_cookie(response: Response) -> None:
         path="/",
     )
 
+@router.get("/providers", response_model=auth_schemas.AuthProvidersResponse)
+def auth_providers():
+    client_id = get_settings().GOOGLE_CLIENT_ID.strip()
+    return auth_schemas.AuthProvidersResponse(
+        google_enabled=bool(client_id),
+        google_client_id=client_id or None,
+    )
+
+
 @router.post(
     "/register",
     response_model=auth_schemas.UserResponse,
@@ -54,6 +63,8 @@ def register(payload: auth_schemas.RegisterRequest, db: DB):
         id=user.id,
         email=user.email,
         full_name=user.full_name,
+        phone=user.phone,
+        avatar_url=user.avatar_url,
         status=user.status,
         roles=["CUSTOMER"],
     )
@@ -62,6 +73,13 @@ def register(payload: auth_schemas.RegisterRequest, db: DB):
 @router.post("/login", response_model=auth_schemas.TokenResponse)
 def login(payload: auth_schemas.LoginRequest, db: DB, response: Response):
     token_response, refresh_token = auth_service.login(db, payload)
+    _set_refresh_cookie(response, refresh_token)
+    return token_response
+
+
+@router.post("/google", response_model=auth_schemas.TokenResponse)
+def google_login(payload: auth_schemas.GoogleLoginRequest, db: DB, response: Response):
+    token_response, refresh_token = auth_service.login_with_google(db, payload.credential)
     _set_refresh_cookie(response, refresh_token)
     return token_response
 
@@ -107,6 +125,8 @@ def me(user: CurrentUser, db: DB):
         id=user.id,
         email=user.email,
         full_name=user.full_name,
+        phone=user.phone,
+        avatar_url=user.avatar_url,
         status=user.status,
         roles=auth_service.get_user_roles(db, user.id),
     )

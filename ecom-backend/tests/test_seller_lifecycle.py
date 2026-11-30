@@ -39,6 +39,10 @@ def test_seller_lifecycle_persists_children_rejection_and_resubmission(client, d
     reloaded = client.get(url, headers=seller).json()
     assert reloaded['status'] == 'approved' and reloaded['rejection_reason'] is None
     assert client.get(f'/api/v1/products/{product_id}').status_code == 200
-    assert client.patch(url, headers=seller, json={'name': 'Cannot edit approved'}).status_code == 409
+    remod = client.patch(url, headers=seller, json={'name': 'Edited approved product'})
+    assert remod.status_code == 200
+    assert remod.json()['status'] == 'pending'
+    assert client.get(f'/api/v1/products/{product_id}').status_code == 404
+    assert client.patch(url, headers=seller, json={'name': 'Locked while pending'}).status_code == 409
     assert client.post(f'{url}/variants', headers=seller, json={'sku': 'NEW', 'price': '1', 'stock': 1}).status_code == 409
     assert client.post(f'{url}/images', headers=seller, json={'url': 'https://example.com/new.jpg'}).status_code == 409

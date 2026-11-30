@@ -189,3 +189,52 @@ def test_failed_stock_adjustment_creates_no_movement_or_audit(client, db, seller
     assert data['inventory'].quantity_on_hand == 9
     assert db.scalar(select(InventoryMovement.id)) is None
     assert db.scalar(select(AuditLog.id)) is None
+
+
+def test_editing_approved_product_variant_and_image_transitions_to_pending(client, db, seller_catalog):
+    data = seller_catalog
+    product = data['product']
+    product.status = 'approved'
+    db.commit()
+    as_user(data['owner'])
+
+    # Metadata update moves approved product to pending
+    meta_resp = client.patch(
+        f"/api/v1/seller/products/{product.id}",
+        json={'name': 'Updated Approved Shirt', 'description': 'New specs'},
+    )
+    assert meta_resp.status_code == 200, meta_resp.text
+    assert meta_resp.json()['status'] == 'pending'
+    assert meta_resp.json()['name'] == 'Updated Approved Shirt'
+
+    # While pending, further edits are locked
+    locked_resp = client.patch(
+        f"/api/v1/seller/products/{product.id}",
+        json={'name': 'Should Be Locked'},
+    )
+    assert locked_resp.status_code == 409
+
+    # Re-approve then test variant price/attributes edit -> pending
+    product.status = 'approved'
+    db.commit()
+    variant_resp = client.patch(
+        f"/api/v1/seller/products/{product.id}/variants/{data['variant'].id}",
+        json={'price': '145000.00', 'attributes': {'size': 'L'}},
+    )
+    assert variant_resp.status_code == 200, variant_resp.text
+    assert variant_resp.json()['price'] == '145000.00'
+    assert variant_resp.json()['attributes'] == {'size': 'L'}
+    db.expire_all()
+    assert db.get(Product, product.id).status == 'pending'
+
+    # Re-approve then test image delete -> pending
+    product = db.get(Product, product.id)
+    product.status = 'approved'
+    db.commit()
+    first_image = db.scalar(select(ProductImage).where(ProductImage.product_id == product.id))
+    delete_img_resp = client.delete(
+        f"/api/v1/seller/products/{product.id}/images/{first_image.id}",
+    )
+    assert delete_img_resp.status_code == 204
+    db.expire_all()
+    assert db.get(Product, product.id).status == 'pending'

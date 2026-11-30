@@ -8,34 +8,29 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import desc, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.admin.ai_analytics_schemas import (
     AdminAiOverview,
-    AdminAiTurnPage,
-    AdminAiTurnRead,
     AiDailyPoint,
     AiErrorCountItem,
     AiModeBreakdown,
     AiModeFilter,
     AiModelPromptItem,
-    AiStatusFilter,
     AiToolUsageItem,
 )
+from app.modules.admin.ai_analytics_turns import list_ai_turns, utc_dt
 from app.modules.assistant.models import (
     AssistantConversation,
     AssistantMessage,
     AssistantTurnMetric,
 )
 
+__all__ = ["ALLOWED_DAY_WINDOWS", "get_ai_overview", "get_dashboard_ai_summary", "list_ai_turns"]
+
 ALLOWED_DAY_WINDOWS = frozenset({1, 7, 30, 90})
-
-
-def _utc(dt: datetime) -> datetime:
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=UTC)
-    return dt.astimezone(UTC)
+_utc = utc_dt
 
 
 def _percentile(sorted_values: list[int], ratio: float) -> float:
@@ -239,6 +234,10 @@ def get_ai_overview(
         )
     ]
 
+    feedback_up_count = sum(1 for r in rows if r.user_feedback == "up")
+    feedback_down_count = sum(1 for r in rows if r.user_feedback == "down")
+    feedback_total = feedback_up_count + feedback_down_count
+
     return AdminAiOverview(
         days=days,
         mode=mode,
@@ -264,87 +263,12 @@ def get_ai_overview(
         total_tool_calls=total_tool_calls,
         total_tool_errors=total_tool_errors,
         tool_error_rate=round(total_tool_errors / total_tool_calls, 4) if total_tool_calls else 0.0,
+        feedback_up_count=feedback_up_count,
+        feedback_down_count=feedback_down_count,
+        satisfaction_rate=round(feedback_up_count / feedback_total, 4) if feedback_total else None,
         by_mode=by_mode,
         daily_series=daily_series,
         tool_usage=tool_usage,
         errors_by_type=errors_by_type,
         by_model_prompt=by_model_prompt,
-    )
-
-
-def list_ai_turns(
-    db: Session,
-    *,
-    page: int = 1,
-    page_size: int = 30,
-    mode: AiModeFilter = "all",
-    status: AiStatusFilter = "all",
-    error_type: str | None = None,
-    date_from: datetime | None = None,
-    date_to: datetime | None = None,
-) -> AdminAiTurnPage:
-    if page < 1 or not 1 <= page_size <= 100:
-        raise HTTPException(status_code=422, detail="Invalid pagination")
-
-    filters = []
-    if mode != "all":
-        filters.append(AssistantTurnMetric.mode == mode)
-    if status != "all":
-        filters.append(AssistantTurnMetric.status == status)
-    if error_type and error_type.strip():
-        filters.append(AssistantTurnMetric.error_type == error_type.strip())
-    if date_from is not None:
-        filters.append(AssistantTurnMetric.created_at >= _utc(date_from))
-    if date_to is not None:
-        filters.append(AssistantTurnMetric.created_at <= _utc(date_to))
-
-    total = int(
-        db.scalar(select(func.count(AssistantTurnMetric.id)).where(*filters)) or 0
-    )
-    rows = db.scalars(
-        select(AssistantTurnMetric)
-        .where(*filters)
-        .order_by(desc(AssistantTurnMetric.created_at), desc(AssistantTurnMetric.id))
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    ).all()
-
-    available_errors = [
-        err
-        for err in db.scalars(
-            select(AssistantTurnMetric.error_type)
-            .where(AssistantTurnMetric.error_type.is_not(None))
-            .distinct()
-            .order_by(AssistantTurnMetric.error_type.asc())
-        ).all()
-        if err
-    ]
-
-    return AdminAiTurnPage(
-        items=[
-            AdminAiTurnRead(
-                id=row.id,
-                trace_id=row.trace_id,
-                mode=row.mode,  # type: ignore[arg-type]
-                status=row.status,  # type: ignore[arg-type]
-                error_type=row.error_type,
-                model=row.model,
-                prompt_version=row.prompt_version,
-                duration_ms=row.duration_ms,
-                tool_rounds=row.tool_rounds,
-                tools_used=list(row.tools_used or []),
-                tool_errors=row.tool_errors,
-                input_tokens=row.input_tokens,
-                output_tokens=row.output_tokens,
-                cached_tokens=row.cached_tokens,
-                products_returned=row.products_returned,
-                shops_returned=row.shops_returned,
-                created_at=row.created_at,
-            )
-            for row in rows
-        ],
-        page=page,
-        page_size=page_size,
-        total=total,
-        available_error_types=available_errors,
     )

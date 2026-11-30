@@ -38,6 +38,15 @@ class ChangePasswordRequest(BaseModel):
     new_password: str = Field(min_length=12, max_length=128)
 
 
+class GoogleLoginRequest(BaseModel):
+    credential: str = Field(min_length=10, max_length=4096)
+
+
+class AuthProvidersResponse(BaseModel):
+    google_enabled: bool
+    google_client_id: str | None = None
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -49,5 +58,7 @@ class UserResponse(BaseModel):
     id: UUID
     email: EmailStr
     full_name: str
+    phone: str | None = None
+    avatar_url: str | None = None
     status: str
     roles: list[str] = Field(default_factory=list)

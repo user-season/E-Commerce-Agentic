@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     JWT_SECRET: str = " "
     JWT_EXPIRE_MINUTES: int = Field(default=60, ge=1, le=10080)
     AUTH_COOKIE_SECURE: bool | None = None
+    GOOGLE_CLIENT_ID: str = ""
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
     RECOMMENDATION_BASE_URL: str = Field(
         default="http://localhost:8001",

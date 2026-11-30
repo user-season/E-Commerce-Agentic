@@ -7,8 +7,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-AssistantMode = Literal["customer", "seller"]
+AssistantMode = Literal["customer", "seller", "admin"]
 AssistantRole = Literal["user", "assistant"]
+FeedbackRating = Literal["up", "down"]
 
 MAX_STATE_BYTES = 65_536
 
@@ -99,3 +100,17 @@ class AssistantTurnRead(BaseModel):
 class AssistantTelemetryAck(BaseModel):
     trace_id: str
     recorded: bool
+
+
+class AssistantFeedbackRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    trace_id: str = Field(min_length=1, max_length=64)
+    rating: FeedbackRating
+    note: str | None = Field(default=None, max_length=500)
+
+
+class AssistantFeedbackRead(BaseModel):
+    trace_id: str
+    rating: FeedbackRating
+    note: str | None = None

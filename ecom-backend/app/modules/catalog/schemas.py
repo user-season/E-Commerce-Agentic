@@ -37,6 +37,8 @@ class ProductCreate(BaseModel):
 class ProductUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=3, max_length=255)
     description: str | None = None
+    category_id: UUID | None = None
+    brand_id: UUID | None = None
 
 
 class ProductRead(ProductCreate):
@@ -50,6 +52,12 @@ class VariantCreate(BaseModel):
     price: Decimal = Field(ge=0, max_digits=18, decimal_places=2)
     attributes: dict[str, str] = Field(default_factory=dict)
     stock: int = Field(default=0, ge=0)
+
+
+class VariantUpdate(BaseModel):
+    price: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=2)
+    attributes: dict[str, str] | None = None
+    is_active: bool | None = None
 
 
 class VariantRead(BaseModel):
