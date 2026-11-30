@@ -57,11 +57,33 @@ const ADMIN_QUICK_PROMPTS = [
   "Danh sách sản phẩm đang chờ kiểm duyệt",
 ];
 
-export function resolveChatMode(pathname: string, isAuthenticated: boolean): ChatMode {
-  if (!isAuthenticated) return "guest";
-  if (pathname.startsWith("/admin")) return "admin";
-  if (pathname.startsWith("/seller")) return "seller";
-  return "customer";
+export const MODE_SHORT_LABELS: Record<ChatMode, string> = {
+  guest: "Khách",
+  customer: "Mua sắm",
+  seller: "Người bán",
+  admin: "Quản trị",
+};
+
+export function getAllowedChatModes(
+  isAuthenticated: boolean,
+  roles?: string[] | null,
+): ChatMode[] {
+  if (!isAuthenticated) return ["guest"];
+  const normalized = new Set((roles ?? []).map((r) => r.toUpperCase()));
+  const modes: ChatMode[] = ["customer"];
+  if (normalized.has("SELLER")) modes.push("seller");
+  if (normalized.has("ADMIN")) modes.push("admin");
+  return modes;
+}
+
+export function resolveActiveChatMode(
+  selectedMode: ChatMode | null,
+  allowedModes: ChatMode[],
+): ChatMode {
+  if (selectedMode && allowedModes.includes(selectedMode)) {
+    return selectedMode;
+  }
+  return allowedModes[0] ?? "guest";
 }
 
 const UUID_PATTERN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";

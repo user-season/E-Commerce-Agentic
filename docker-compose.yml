@@ -185,6 +185,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173","http://localhost:3000"]}
       AGENT_API_KEY: ${AGENT_API_KEY:?Set AGENT_API_KEY in .env}
+      AGENT_BASE_URL: http://agent:8002
       RECOMMENDATION_BASE_URL: http://recommendation:8001
       RECOMMENDATION_API_KEY: ${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}
       EMBEDDING_API_BASE: ${EMBEDDING_API_BASE:-}

@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.modules.admin.router import router as admin_router
+from app.modules.assistant.gateway_router import router as assistant_gateway_router
 from app.modules.assistant.router import router as assistant_router
 from app.modules.auth.auth_router import router as auth_router
 from app.modules.carts.router import router as carts_router
@@ -29,6 +30,7 @@ for router in (
     notifications_router,
     admin_router,
     assistant_router,
+    assistant_gateway_router,
     recommendation_admin_router,
     recommendations_router,
 ):

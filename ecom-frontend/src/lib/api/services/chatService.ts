@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPost, refreshAccessToken } from "../client";
+import { API_BASE_URL } from "../config";
 import { ApiError, throwIfNotOk } from "../errors";
 import { tokenStore } from "../tokenStore";
 import type {
@@ -14,8 +15,9 @@ import type {
 
 export * from "./chatTypes";
 
-function agentUrl(path: string): string {
-  return new URL(`/agent/api/v1${path}`, window.location.origin).href;
+function assistantUrl(path: string): string {
+  const base = API_BASE_URL.replace(/\/$/, "");
+  return `${base}/assistant${path}`;
 }
 
 function buildChatBody(
@@ -39,7 +41,7 @@ export async function sendMessage(
   pageContext?: PageContext,
 ): Promise<ChatResponse> {
   return apiPost<ChatResponse>(
-    agentUrl("/chat/messages"),
+    assistantUrl("/chat/messages"),
     buildChatBody(message, conversationId, mode, pageContext),
   );
 }
@@ -131,7 +133,7 @@ export async function sendMessageStream(
   mode: ChatMode = "customer",
   pageContext?: PageContext,
 ): Promise<ChatResponse> {
-  const url = agentUrl("/chat/messages/stream");
+  const url = assistantUrl("/chat/messages/stream");
   const body = JSON.stringify(buildChatBody(message, conversationId, mode, pageContext));
 
   const doFetch = (token: string | null) =>
@@ -171,7 +173,7 @@ export async function sendGuestMessageStream(
   onDelta?: (delta: string) => void,
   pageContext?: PageContext,
 ): Promise<ChatResponse> {
-  const response = await fetch(agentUrl("/chat/guest/messages/stream"), {
+  const response = await fetch(assistantUrl("/chat/guest/messages/stream"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -192,7 +194,7 @@ export async function executeChatAction(
   actionType: string,
   payload: Record<string, unknown>,
 ): Promise<ActionExecuteResponse> {
-  return apiPost<ActionExecuteResponse>(agentUrl("/chat/actions/execute"), {
+  return apiPost<ActionExecuteResponse>(assistantUrl("/chat/actions/execute"), {
     action_id: actionId,
     action_type: actionType,
     payload,
@@ -204,7 +206,7 @@ export async function submitChatFeedback(
   rating: "up" | "down",
   note?: string,
 ): Promise<TurnFeedbackResponse> {
-  return apiPost<TurnFeedbackResponse>(agentUrl("/chat/feedback"), {
+  return apiPost<TurnFeedbackResponse>(assistantUrl("/feedback"), {
     trace_id: traceId,
     rating,
     ...(note ? { note } : {}),
@@ -215,7 +217,7 @@ export async function listConversations(
   limit = 20,
   mode: ChatMode = "customer",
 ): Promise<ConversationSummary[]> {
-  return apiGet<ConversationSummary[]>(agentUrl("/chat/conversations"), {
+  return apiGet<ConversationSummary[]>(assistantUrl("/chat/conversations"), {
     params: { limit, mode },
   });
 }
@@ -224,7 +226,7 @@ export async function getConversation(
   conversationId: string,
   mode: ChatMode = "customer",
 ): Promise<ConversationDetail> {
-  return apiGet<ConversationDetail>(agentUrl(`/chat/conversations/${conversationId}`), {
+  return apiGet<ConversationDetail>(assistantUrl(`/chat/conversations/${conversationId}`), {
     params: { mode },
   });
 }
@@ -233,7 +235,7 @@ export async function deleteConversation(
   conversationId: string,
   mode: ChatMode = "customer",
 ): Promise<void> {
-  return apiDelete(agentUrl(`/chat/conversations/${conversationId}`), {
+  return apiDelete(assistantUrl(`/chat/conversations/${conversationId}`), {
     params: { mode },
   });
 }

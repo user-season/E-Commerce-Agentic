@@ -56,7 +56,7 @@ describe("chatService.sendMessage", () => {
     await expect(sendMessage("Tìm tai nghe")).resolves.toEqual(response);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:5173/agent/api/v1/chat/messages",
+      "http://localhost:8000/api/v1/assistant/chat/messages",
       expect.objectContaining({
         method: "POST",
         credentials: "include",
@@ -179,17 +179,17 @@ describe("chatService streaming and conversation history", () => {
 
     await listConversations(15, "seller");
     expect(fetchMock.mock.calls[1][0]).toBe(
-      "http://localhost:5173/agent/api/v1/chat/conversations?limit=15&mode=seller",
+      "http://localhost:8000/api/v1/assistant/chat/conversations?limit=15&mode=seller",
     );
 
     await getConversation("s1", "seller");
     expect(fetchMock.mock.calls[2][0]).toBe(
-      "http://localhost:5173/agent/api/v1/chat/conversations/s1?mode=seller",
+      "http://localhost:8000/api/v1/assistant/chat/conversations/s1?mode=seller",
     );
 
     await deleteConversation("s1", "seller");
     expect(fetchMock.mock.calls[3][0]).toBe(
-      "http://localhost:5173/agent/api/v1/chat/conversations/s1?mode=seller",
+      "http://localhost:8000/api/v1/assistant/chat/conversations/s1?mode=seller",
     );
   });
 });

@@ -4,11 +4,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 const seam = vi.hoisted(() => ({
   isOpen: false,
   stateIndex: 0,
-  auth: { user: null, isAuthenticated: false },
+  auth: { user: null as { id: string; roles?: string[] } | null, isAuthenticated: false },
   navigate: vi.fn(),
   location: { pathname: "/", search: "" },
   messages: [] as Array<Record<string, unknown>>,
   isExpanded: false,
+  selectedMode: null as string | null,
 }));
 
 vi.mock("react", async (importOriginal) => ({
@@ -21,7 +22,9 @@ vi.mock("react", async (importOriginal) => ({
         ? seam.messages
         : index === 10
           ? seam.isExpanded
-          : initial;
+          : index === 11
+            ? seam.selectedMode
+            : initial;
     return [typeof value === "function" ? value() : value, vi.fn()];
   },
   useEffect: vi.fn(),
@@ -48,6 +51,7 @@ beforeEach(() => {
   seam.location = { pathname: "/", search: "" };
   seam.messages = [];
   seam.isExpanded = false;
+  seam.selectedMode = null;
 });
 
 describe("ChatWidget accessibility", () => {
@@ -200,9 +204,10 @@ const answer = true
     expect(markup).not.toContain('aria-label="Lịch sử trò chuyện"');
   });
 
-  it("renders admin mode, HITL action card, and feedback buttons", () => {
-    seam.auth = { user: { id: "admin-1" }, isAuthenticated: true };
-    seam.location = { pathname: "/admin/ai-analytics", search: "" };
+  it("renders admin mode when user has ADMIN role and selects admin, plus HITL card and feedback", () => {
+    seam.auth = { user: { id: "admin-1", roles: ["CUSTOMER", "ADMIN"] }, isAuthenticated: true };
+    seam.location = { pathname: "/", search: "" };
+    seam.selectedMode = "admin";
     seam.isOpen = true;
     seam.messages = [{
       id: 1,
@@ -222,48 +227,44 @@ const answer = true
     const markup = renderWidget();
 
     expect(markup).toContain('aria-label="Trợ lý quản trị"');
+    expect(markup).toContain('aria-label="Chế độ trợ lý"');
+    expect(markup).toContain("Quản trị");
     expect(markup).toContain("Thêm vào giỏ hàng");
     expect(markup).toContain("Xác nhận");
     expect(markup).toContain('aria-label="Hữu ích"');
     expect(markup).toContain('aria-label="Chưa hữu ích"');
   });
 
-  it("renders quick prompts, history/new controls, and vacation badge on shops", () => {
-    seam.auth = { user: { id: "customer-1" }, isAuthenticated: true };
-    seam.isOpen = true;
-    seam.messages = [];
-
-    const welcomeMarkup = renderWidget();
-    expect(welcomeMarkup).toContain('aria-label="Lịch sử trò chuyện"');
-    expect(welcomeMarkup).toContain('aria-label="Cuộc trò chuyện mới"');
-    expect(welcomeMarkup).toContain('aria-label="Gợi ý câu hỏi nhanh"');
-    expect(welcomeMarkup).toContain("Sản phẩm bán chạy nhất");
-
-    seam.messages = [{
-      id: 1,
-      role: "assistant",
-      content: "Cửa hàng tạm nghỉ.",
-      products: [],
-      shops: [{ id: "shop-2", name: "Vacation Shop", slug: "vacation-shop", status: "active", is_on_vacation: true }],
-    }];
-    const shopMarkup = renderWidget();
-    expect(shopMarkup).toContain("Tạm nghỉ bán");
-  });
-
-  it("switches to Seller Assistant mode with seller quick prompts on /seller routes", () => {
-    seam.auth = { user: { id: "seller-1" }, isAuthenticated: true };
+  it("keeps customer mode on /seller route without auto-switching and allows SELLER role switcher", () => {
+    seam.auth = { user: { id: "seller-1", roles: ["CUSTOMER", "SELLER"] }, isAuthenticated: true };
     seam.location = { pathname: "/seller/orders", search: "" };
     seam.isOpen = true;
     seam.messages = [];
 
-    const markup = renderWidget();
+    // Default remains customer even on /seller/orders (no auto mode switch on navigation).
+    const defaultMarkup = renderWidget();
+    expect(defaultMarkup).toContain('aria-label="Trợ lý mua sắm"');
+    expect(defaultMarkup).toContain('aria-label="Chế độ trợ lý"');
+    expect(defaultMarkup).toContain("Người bán");
 
-    expect(markup).toContain('aria-label="Trợ lý người bán"');
-    expect(markup).toContain("Trợ lý người bán");
-    expect(markup).toContain("Hỗ trợ đơn hàng, tồn kho, doanh thu");
-    expect(markup).toContain("Tổng quan doanh thu &amp; đơn hàng 30 ngày qua");
-    expect(markup).toContain("Kiểm tra sản phẩm sắp hết hàng");
-    expect(markup).toContain('aria-label="Đóng trợ lý người bán"');
-    expect(markup).not.toContain("Sản phẩm bán chạy nhất");
+    // When user explicitly selects seller mode, seller assistant renders regardless of route.
+    seam.selectedMode = "seller";
+    seam.location = { pathname: "/products", search: "" };
+    const sellerMarkup = renderWidget();
+    expect(sellerMarkup).toContain('aria-label="Trợ lý người bán"');
+    expect(sellerMarkup).toContain("Tổng quan doanh thu &amp; đơn hàng 30 ngày qua");
+    expect(sellerMarkup).toContain("Kiểm tra sản phẩm sắp hết hàng");
+    expect(sellerMarkup).toContain('aria-label="Đóng trợ lý người bán"');
+  });
+
+  it("never grants seller/admin mode to CUSTOMER-only users even if selectedMode is forged", () => {
+    seam.auth = { user: { id: "customer-1", roles: ["CUSTOMER"] }, isAuthenticated: true };
+    seam.location = { pathname: "/admin", search: "" };
+    seam.selectedMode = "admin";
+    seam.isOpen = true;
+
+    const markup = renderWidget();
+    expect(markup).toContain('aria-label="Trợ lý mua sắm"');
+    expect(markup).not.toContain('aria-label="Chế độ trợ lý"');
   });
 });

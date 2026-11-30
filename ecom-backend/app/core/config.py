@@ -28,6 +28,14 @@ class Settings(BaseSettings):
         default=SecretStr(""),
         validation_alias=AliasChoices("AGENT_API_KEY"),
     )
+    AGENT_BASE_URL: str = Field(
+        default="http://localhost:8002",
+        validation_alias=AliasChoices("AGENT_BASE_URL"),
+    )
+    AGENT_TIMEOUT_SECONDS: float = Field(
+        default=90.0, gt=0, le=300,
+        validation_alias=AliasChoices("AGENT_TIMEOUT_SECONDS"),
+    )
     RECOMMENDATION_TIMEOUT_SECONDS: float = Field(
         default=20.0, gt=0, le=300,
         validation_alias=AliasChoices("RECOMMENDATION_TIMEOUT_SECONDS"),

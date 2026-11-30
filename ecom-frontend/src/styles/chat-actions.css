@@ -1,4 +1,31 @@
-/* HITL Action Cards, Feedback Controls & Guest Banner */
+/* HITL Action Cards, Feedback Controls, Mode Switcher & Guest Banner */
+
+.chat-mode-switcher {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px;
+  background: #f8f6f2;
+  border-bottom: 1px solid var(--border-color, #e8e5df);
+}
+
+.chat-mode-pill {
+  flex: 1;
+  padding: 5px 10px;
+  border: 1px solid var(--border-color, #e0ddd6);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink-muted, #5c574f);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.chat-mode-pill.is-active {
+  background: var(--brand, #d96242);
+  border-color: var(--brand, #d96242);
+  color: #ffffff;
+}
 
 .chat-guest-banner {
   display: flex;

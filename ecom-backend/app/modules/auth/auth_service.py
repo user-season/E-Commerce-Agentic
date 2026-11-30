@@ -73,7 +73,7 @@ def _issue_session(db: Session, user: User) -> tuple[TokenResponse, str]:
         )
     )
     db.commit()
-    return TokenResponse(access_token=create_access_token(user.id)), refresh_token
+    return TokenResponse(access_token=create_access_token(user.id, get_user_roles(db, user.id))), refresh_token
 
 
 def login(db: Session, data: LoginRequest) -> tuple[TokenResponse, str]:
@@ -273,7 +273,7 @@ def refresh_session(db: Session, token: str) -> tuple[TokenResponse, str]:
         )
     )
     db.commit()
-    return TokenResponse(access_token=create_access_token(user.id)), next_token
+    return TokenResponse(access_token=create_access_token(user.id, get_user_roles(db, user.id))), next_token
 
 
 def revoke_refresh_session(db: Session, token: str | None) -> None:

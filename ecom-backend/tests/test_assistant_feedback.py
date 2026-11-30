@@ -90,3 +90,49 @@ def test_admin_ai_analytics_aggregates_feedback_and_admin_mode(client, db):
     assert turns.status_code == 200
     assert turns.json()["total"] == 1
     assert turns.json()["items"][0]["trace_id"] == "trace-fb-3"
+
+
+def test_backend_gateway_enforces_roles_before_forwarding_to_agent(client, db, monkeypatch):
+    from fastapi import Response
+    from app.modules.assistant import gateway_router
+
+    forwarded: list[tuple[str, str]] = []
+
+    async def _fake_proxy(method, path, request, *, json_body=None, params=None, include_auth=True):
+        forwarded.append((method, path))
+        return Response(content='{"ok": true}', status_code=200, media_type="application/json")
+
+    monkeypatch.setattr(gateway_router, "_proxy_json", _fake_proxy)
+    _, cust_headers = register_and_login(client, "gw-cust@example.com")
+    _, admin_headers = _make_admin(client, db, email="gw-admin@example.com")
+
+    # Customer is blocked with 403 at backend BEFORE calling agent.
+    assert client.post(
+        "/api/v1/assistant/chat/messages",
+        json={"message": "check", "mode": "admin"},
+        headers=cust_headers,
+    ).status_code == 403
+    assert client.post(
+        "/api/v1/assistant/chat/messages",
+        json={"message": "check", "mode": "seller"},
+        headers=cust_headers,
+    ).status_code == 403
+    assert client.post(
+        "/api/v1/assistant/chat/actions/execute",
+        json={"action_id": "11111111-1111-1111-1111-111111111111", "action_type": "advance_shop_order", "payload": {}},
+        headers=cust_headers,
+    ).status_code == 403
+    assert forwarded == []
+
+    # Customer allowed for customer mode; Admin allowed for admin mode.
+    assert client.post(
+        "/api/v1/assistant/chat/messages",
+        json={"message": "tìm tai nghe", "mode": "customer"},
+        headers=cust_headers,
+    ).status_code == 200
+    assert client.post(
+        "/api/v1/assistant/chat/messages",
+        json={"message": "xem health", "mode": "admin"},
+        headers=admin_headers,
+    ).status_code == 200
+    assert forwarded == [("POST", "/chat/messages"), ("POST", "/chat/messages")]

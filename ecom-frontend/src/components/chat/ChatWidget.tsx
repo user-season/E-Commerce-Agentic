@@ -24,9 +24,10 @@ import {
 } from "./chatActionHandlers";
 import {
   extractPageContext,
+  getAllowedChatModes,
   getModeMeta,
   MAX_MESSAGE_LENGTH,
-  resolveChatMode,
+  resolveActiveChatMode,
   type ChatMessage,
 } from "./chatHelpers";
 import "../../styles/chat-actions.css";
@@ -35,9 +36,7 @@ export function ChatWidget() {
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const chatMode: ChatMode = resolveChatMode(location.pathname, auth.isAuthenticated);
-  const isGuest = chatMode === "guest";
-  const meta = getModeMeta(chatMode);
+  const allowedModes = getAllowedChatModes(auth.isAuthenticated, auth.user?.roles);
 
   // Keep first 11 useState slots stable (isOpen=0, input=1, messages=2, ..., isExpanded=10).
   const [isOpen, setIsOpen] = useState(false);
@@ -51,6 +50,11 @@ export function ChatWidget() {
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [streamingAnswer, setStreamingAnswer] = useState("");
   const [isExpanded, setIsExpanded] = useState(false);
+  const [selectedMode, setSelectedMode] = useState<ChatMode | null>(null);
+
+  const chatMode: ChatMode = resolveActiveChatMode(selectedMode, allowedModes);
+  const isGuest = chatMode === "guest";
+  const meta = getModeMeta(chatMode);
 
   const requestVersion = useRef(0);
   const previousMode = useRef<ChatMode>(chatMode);
@@ -167,14 +171,10 @@ export function ChatWidget() {
     setIsSending(true);
 
     const onStatus = (status: { message?: string }) => {
-      if (version === requestVersion.current && status.message) {
-        setStatusMessage(status.message);
-      }
+      if (version === requestVersion.current && status.message) setStatusMessage(status.message);
     };
     const onDelta = (delta: string) => {
-      if (version === requestVersion.current && delta) {
-        setStreamingAnswer((prev) => prev + delta);
-      }
+      if (version === requestVersion.current && delta) setStreamingAnswer((prev) => prev + delta);
     };
 
     try {
@@ -232,6 +232,9 @@ export function ChatWidget() {
             subtitle={meta.subtitle}
             isGuest={isGuest}
             isExpanded={isExpanded}
+            allowedModes={allowedModes}
+            activeMode={chatMode}
+            onSelectMode={(next) => setSelectedMode(next)}
             onToggleExpand={() => setIsExpanded((expanded) => !expanded)}
             onToggleHistory={toggleHistory}
             onNewConversation={startNewConversation}
