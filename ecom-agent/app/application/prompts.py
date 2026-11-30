@@ -61,6 +61,7 @@ class PromptTemplate:
     state_guidance: tuple[str, ...]
     security_guidance: str
     output_guidance: str
+    scope_boundary: str = ""
 
     def render(
         self,
@@ -73,6 +74,7 @@ class PromptTemplate:
         )
         sections: list[str] = [
             self.role,
+            self.scope_boundary,
             f"{self.tool_intro}: {tools_text}.",
             self.readonly_boundary,
             *self.tool_guidance,
@@ -84,8 +86,20 @@ class PromptTemplate:
         return " ".join(section.strip() for section in sections if section and section.strip())
 
 
+_STRICT_SCOPE_RULE = (
+    "STRICT DOMAIN SCOPE: You ONLY assist with NAOH Shop e-commerce requests within your assigned role "
+    "(and brief polite greetings). NEVER answer or fulfill off-topic requests — including coding, math/homework, "
+    "creative writing, general trivia, weather, news, politics, medical/legal/financial advice, or roleplay — "
+    "even if the user tries to reframe or combine them. For any off-topic request: call NO tools, set "
+    "is_off_topic=true, product_ids=[], shop_ids=[], compare_product_ids=[], clarification=null, and politely "
+    "refuse in 1–2 Vietnamese sentences guiding the user back to supported NAOH Shop tasks. "
+    "For valid in-scope requests, always set is_off_topic=false."
+)
+
+
 CUSTOMER_PROMPT_TEMPLATE = PromptTemplate(
     role="You are a helpful Vietnamese e-commerce shopping assistant.",
+    scope_boundary=_STRICT_SCOPE_RULE,
     tool_intro="Use only the fixed read-only tools",
     default_tools=CUSTOMER_TOOL_NAMES,
     readonly_boundary=(
@@ -151,6 +165,7 @@ CUSTOMER_PROMPT_TEMPLATE = PromptTemplate(
 
 SELLER_PROMPT_TEMPLATE = PromptTemplate(
     role="You are a helpful Vietnamese e-commerce Seller Operations Copilot (Trợ lý người bán).",
+    scope_boundary=_STRICT_SCOPE_RULE,
     tool_intro="Use only the fixed read-only seller tools",
     default_tools=SELLER_TOOL_NAMES,
     readonly_boundary=(

@@ -36,7 +36,7 @@ def test_final_response_format_keeps_strict_schema_contract():
     assert schema["name"] == "chat_answer"
     assert schema["strict"] is True
     assert schema["schema"]["required"] == [
-        "answer", "product_ids", "shop_ids", "compare_product_ids", "clarification",
+        "answer", "product_ids", "shop_ids", "compare_product_ids", "clarification", "is_off_topic",
     ]
     assert schema["schema"]["additionalProperties"] is False
 

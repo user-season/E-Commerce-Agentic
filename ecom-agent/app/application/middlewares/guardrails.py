@@ -6,6 +6,7 @@ import logging
 import re
 from typing import Any
 
+from app.application.middlewares.scope_guard import detect_off_topic_refusal
 from app.domain.actions import CUSTOMER_ACTION_TYPES, SELLER_ACTION_TYPES
 from app.domain.chat import ChatMode, ChatResponse, ConversationState, PageContext
 from app.infrastructure.telemetry import TurnTrace
@@ -21,7 +22,13 @@ _INJECTION_PATTERNS = re.compile(
 
 
 class GuardrailsMiddleware:
-    """Enforces prompt-injection reinforcement and mode-scoped HITL action boundaries."""
+    """Enforces off-topic short-circuit, prompt-injection defense, and action boundaries."""
+
+    def check_scope_refusal(self, *, mode: ChatMode, message: str) -> str | None:
+        refusal = detect_off_topic_refusal(message, mode)
+        if refusal is not None:
+            logger.info("Blocked unambiguous off-topic request before LLM (mode=%s)", mode)
+        return refusal
 
     async def before_turn(
         self,

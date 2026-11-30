@@ -13,8 +13,13 @@ from uuid import UUID
 from app.application.agent_profiles import AgentProfile
 from app.application.hydration import build_comparison, hydrate_verified_references
 from app.application.middlewares.intent_router import scope_tools_for_message
+from app.application.middlewares.scope_guard import (
+    build_off_topic_response,
+    check_middleware_scope_refusal,
+    prepare_turn_inputs,
+)
 from app.application.ports import TurnMiddleware
-from app.application.response_builder import parse_final_answer
+from app.application.response_builder import parse_final_answer_structured
 from app.application.streaming import JsonStringFieldStreamExtractor
 from app.application.tool_execution import run_tool_batch
 from app.application.tool_registry import ToolContext
@@ -130,6 +135,12 @@ class TurnRunner:
         page_context: PageContext | None = None,
         on_event: EventCallback | None = None,
     ) -> tuple[ChatResponse, ConversationState]:
+        refusal = check_middleware_scope_refusal(self.middlewares, mode=profile.mode, message=message)  # type: ignore[arg-type]
+        if refusal is not None:
+            if on_event is not None:
+                await on_event({"event": "delta", "data": {"text": refusal}})
+            return build_off_topic_response(conversation_id=conversation_id, mode=profile.mode, trace_id=trace.trace_id, state=state), state  # type: ignore[arg-type]
+
         ctx = ToolContext(
             catalog=self.catalog,
             state=state,
@@ -137,33 +148,14 @@ class TurnRunner:
             shops={},
             access_token=access_token,
         )
-        input_items: list[dict[str, Any]] = [
-            *({"role": turn.role, "content": turn.content} for turn in history),
-            {"role": "user", "content": message},
-            {
-                "role": "system",
-                "content": (
-                    "Current structured conversation state: "
-                    f"{json.dumps(ctx.state.prompt_context(), ensure_ascii=False)}"
-                ),
-            },
-        ]
-        for middleware in self.middlewares:
-            try:
-                input_items = await middleware.before_turn(
-                    mode=profile.mode,  # type: ignore[arg-type]
-                    message=message,
-                    state=ctx.state,
-                    input_items=input_items,
-                    page_context=page_context,
-                )
-            except TypeError:
-                input_items = await middleware.before_turn(
-                    mode=profile.mode,  # type: ignore[arg-type]
-                    message=message,
-                    state=ctx.state,
-                    input_items=input_items,
-                )
+        input_items = await prepare_turn_inputs(
+            self.middlewares,
+            mode=profile.mode,  # type: ignore[arg-type]
+            message=message,
+            history=history,
+            state=ctx.state,
+            page_context=page_context,
+        )
 
         active_registry = (
             scope_tools_for_message(
@@ -250,25 +242,25 @@ class TurnRunner:
                     )
 
         try:
-            answer, product_ids, shop_ids, compare_ids, clarification = parse_final_answer(
-                completion.output_text,
-            )
+            parsed = parse_final_answer_structured(completion.output_text)
         except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
             logger.warning("Invalid structured final answer: %s", exc)
             raise AssistantUnavailable("The assistant returned an invalid final answer") from exc
-        if not answer:
+        if not parsed.answer:
             raise AssistantUnavailable("The assistant returned no answer")
+        if parsed.is_off_topic:
+            return build_off_topic_response(conversation_id=conversation_id, mode=profile.mode, trace_id=trace.trace_id, state=ctx.state), ctx.state  # type: ignore[arg-type]
 
         await hydrate_verified_references(
             self.catalog,
             ctx,
-            product_ids=[*product_ids, *compare_ids],
-            shop_ids=shop_ids,
+            product_ids=[*parsed.product_ids, *parsed.compare_ids],
+            shop_ids=parsed.shop_ids,
         )
-        selected_products = [ctx.products[pid] for pid in dict.fromkeys(product_ids) if pid in ctx.products]
-        selected_shops = [ctx.shops[sid] for sid in dict.fromkeys(shop_ids) if sid in ctx.shops]
-        comparison = build_comparison(ctx.products, compare_ids)
-        next_state = ctx.state.model_copy(update={"pending_clarification": clarification})
+        selected_products = [ctx.products[pid] for pid in dict.fromkeys(parsed.product_ids) if pid in ctx.products]
+        selected_shops = [ctx.shops[sid] for sid in dict.fromkeys(parsed.shop_ids) if sid in ctx.shops]
+        comparison = build_comparison(ctx.products, parsed.compare_ids)
+        next_state = ctx.state.model_copy(update={"pending_clarification": parsed.clarification})
         trace.products_returned = len(selected_products)
         trace.shops_returned = len(selected_shops)
 
@@ -276,11 +268,11 @@ class TurnRunner:
             conversation_id=conversation_id,
             mode=profile.mode,  # type: ignore[arg-type]
             trace_id=trace.trace_id,
-            answer=answer,
+            answer=parsed.answer,
             products=selected_products,
             shops=selected_shops,
             applied_filters=next_state.model_filters(),
-            clarification=clarification,
+            clarification=parsed.clarification,
             comparison=comparison,
             pending_action=ctx.pending_action,
         )

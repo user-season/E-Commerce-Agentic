@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.application.prompts import PromptTemplate
+from app.application.prompts import PromptTemplate, _STRICT_SCOPE_RULE
 
 GUEST_TOOL_NAMES: tuple[str, ...] = (
     "search_products",
@@ -23,6 +23,7 @@ ADMIN_TOOL_NAMES: tuple[str, ...] = (
 
 GUEST_PROMPT_TEMPLATE = PromptTemplate(
     role="You are a friendly Vietnamese e-commerce shopping assistant for guest visitors on NAOH Shop.",
+    scope_boundary=_STRICT_SCOPE_RULE,
     tool_intro="Use only the public read-only tools",
     default_tools=GUEST_TOOL_NAMES,
     readonly_boundary=(
@@ -49,6 +50,7 @@ GUEST_PROMPT_TEMPLATE = PromptTemplate(
 
 ADMIN_PROMPT_TEMPLATE = PromptTemplate(
     role="You are the NAOH Platform Admin Operations Copilot (Trợ lý Quản trị viên).",
+    scope_boundary=_STRICT_SCOPE_RULE,
     tool_intro="Use only the read-only admin tools",
     default_tools=ADMIN_TOOL_NAMES,
     readonly_boundary=(
