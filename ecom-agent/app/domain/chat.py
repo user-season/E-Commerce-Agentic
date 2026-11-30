@@ -3,9 +3,21 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.domain.actions import PendingAction
 from app.domain.catalog import ProductCard, SearchProductsArgs, ShopCard
 
-ChatMode = Literal["customer", "seller"]
+ChatMode = Literal["customer", "seller", "admin", "guest"]
+
+
+class PageContext(BaseModel):
+    """Lightweight UI route context sent from the storefront/dashboard."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    pathname: str = Field(default="/", max_length=200)
+    product_id: UUID | None = None
+    shop_id: UUID | None = None
+    order_id: UUID | None = None
 
 
 class ChatRequest(BaseModel):
@@ -14,10 +26,28 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     conversation_id: UUID | None = None
     mode: ChatMode = "customer"
+    page_context: PageContext | None = None
 
     @field_validator("message")
     @classmethod
     def message_must_not_be_blank(cls, value: str) -> str:
+        if not value:
+            raise ValueError("message must not be blank")
+        return value
+
+
+class GuestChatRequest(BaseModel):
+    """Stateless/ephemeral guest chat request using public catalog & policy tools only."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    message: str = Field(min_length=1, max_length=2000)
+    history: list["StoredMessage"] = Field(default_factory=list, max_length=10)
+    page_context: PageContext | None = None
+
+    @field_validator("message")
+    @classmethod
+    def guest_message_must_not_be_blank(cls, value: str) -> str:
         if not value:
             raise ValueError("message must not be blank")
         return value
@@ -126,12 +156,14 @@ class ConversationState(BaseModel):
 class ChatResponse(BaseModel):
     conversation_id: UUID
     mode: ChatMode = "customer"
+    trace_id: str | None = None
     answer: str
     products: list[ProductCard] = Field(default_factory=list)
     shops: list[ShopCard] = Field(default_factory=list)
     applied_filters: dict[str, Any] = Field(default_factory=dict)
     clarification: str | None = None
     comparison: list[dict[str, Any]] = Field(default_factory=list)
+    pending_action: PendingAction | None = None
 
 
 class StoredMessage(BaseModel):

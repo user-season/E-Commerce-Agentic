@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Literal, get_args
+from typing import Any
 from uuid import UUID
-
-from pydantic import BaseModel, ConfigDict, Field
 
 from app.application.hydration import (
     build_comparison_row,
@@ -20,6 +18,14 @@ from app.application.tool_registry import (
     ToolSpec,
     serialize_tool_output,
 )
+from app.application.tools.catalog_schemas import (
+    CLEARABLE_FILTERS,
+    AttributeEntrySchema,
+    ClearableFilter,
+    SearchProductsToolSchema,
+    ShopSearchToolSchema,
+)
+from app.application.tools.search_enhancer import build_relaxed_queries
 from app.domain.catalog import (
     CatalogMetadataArgs,
     CatalogPage,
@@ -35,72 +41,16 @@ from app.domain.chat import RecentItem
 
 logger = logging.getLogger(__name__)
 
-ClearableFilter = Literal[
-    "search",
-    "category_id",
-    "shop_id",
-    "min_price",
-    "max_price",
-    "min_rating",
-    "min_sold",
-    "brand",
-    "attributes",
-    "in_stock",
+__all__ = [
+    "AttributeEntrySchema",
+    "CATALOG_TOOL_REGISTRY",
+    "CLEARABLE_FILTERS",
+    "ClearableFilter",
+    "SEARCH_TOOL",
+    "SearchProductsToolSchema",
+    "ShopSearchToolSchema",
+    "build_catalog_tool_registry",
 ]
-
-CLEARABLE_FILTERS: tuple[str, ...] = get_args(ClearableFilter)
-
-
-class AttributeEntrySchema(BaseModel):
-    """Strict-compatible key/value representation of variant attributes."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    key: str = Field(min_length=1, max_length=40)
-    value: str = Field(max_length=80)
-
-
-class _StrictFilterToolArgs(BaseModel):
-    """OpenAI-strict filter args using list[AttributeEntrySchema] instead of free-form dict."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    category_id: str | None = None
-    min_price: float | None = Field(default=None, ge=0)
-    max_price: float | None = Field(default=None, ge=0)
-    min_rating: float | None = Field(default=None, ge=0, le=5)
-    min_sold: int | None = Field(default=None, ge=0)
-    brand: str | None = Field(default=None, max_length=100)
-    attributes: list[AttributeEntrySchema] | None = Field(default=None, max_length=8)
-    in_stock: bool | None = None
-
-
-class SearchProductsToolSchema(_StrictFilterToolArgs):
-    search: str | None = Field(default=None, max_length=100)
-    shop_id: str | None = None
-    clear_filters: list[ClearableFilter] = Field(
-        description=(
-            "Filter names to clear back to null. Only list a filter here when removing it completely "
-            "(leaving that field null). To replace an active filter with a new value, set the new value "
-            "directly without listing that field in clear_filters."
-        ),
-    )
-    reset_filters: bool = Field(
-        description=(
-            "Set true when the customer switches to a completely new product topic so previous "
-            "unrelated filters (brand, category, price, attributes, shop_id) are cleared before applying new values."
-        ),
-    )
-    sort: Literal["newest", "price_asc", "price_desc", "best_selling", "top_rated"] | None = None
-    page: int | None = Field(default=None, ge=1)
-    page_size: int | None = Field(default=None, ge=1, le=20)
-
-
-class ShopSearchToolSchema(_StrictFilterToolArgs):
-    search: str | None = Field(default=None, max_length=200)
-    product_search: str | None = Field(default=None, max_length=100)
-    page: int = Field(ge=1)
-    page_size: int = Field(ge=1, le=20)
 
 
 def _page_items(result: Any) -> list[Any]:
@@ -168,6 +118,15 @@ async def _handle_search_products(arguments: dict[str, Any], ctx: ToolContext) -
     )
     result = await ctx.catalog.search(ctx.state.filters)
     product_items = _page_items(result)
+    if not product_items and ctx.state.filters.search:
+        for relaxed_query in build_relaxed_queries(ctx.state.filters.search):
+            relaxed_filters = ctx.state.filters.model_copy(update={"search": relaxed_query, "page": 1})
+            fallback_result = await ctx.catalog.search(relaxed_filters)
+            fallback_items = _page_items(fallback_result)
+            if fallback_items:
+                result = fallback_result
+                product_items = fallback_items
+                break
     ctx.products.update({product.id: product for product in product_items})
     ctx.state = ctx.state.model_copy(update={
         "result_ids": [product.id for product in product_items[:20]],

@@ -12,6 +12,7 @@ from uuid import UUID
 
 from app.application.agent_profiles import AgentProfile
 from app.application.hydration import build_comparison, hydrate_verified_references
+from app.application.middlewares.intent_router import scope_tools_for_message
 from app.application.ports import TurnMiddleware
 from app.application.response_builder import parse_final_answer
 from app.application.streaming import JsonStringFieldStreamExtractor
@@ -19,7 +20,7 @@ from app.application.tool_execution import run_tool_batch
 from app.application.tool_registry import ToolContext
 from app.core.config import Settings
 from app.core.errors import AssistantUnavailable
-from app.domain.chat import ChatResponse, ConversationState, StoredMessage
+from app.domain.chat import ChatResponse, ConversationState, PageContext, StoredMessage
 from app.infrastructure.llm_gateway import LLMCompletion, LLMGateway, LLMGatewayError
 from app.infrastructure.telemetry import TurnTrace
 
@@ -37,11 +38,13 @@ class TurnRunner:
         llm: LLMGateway,
         catalog: Any,
         middlewares: Sequence[TurnMiddleware] = (),
+        enable_intent_routing: bool = False,
     ) -> None:
         self.settings = settings
         self.llm = llm
         self.catalog = catalog
         self.middlewares = tuple(middlewares)
+        self.enable_intent_routing = enable_intent_routing
 
     async def _complete_llm_round(
         self,
@@ -124,6 +127,7 @@ class TurnRunner:
         state: ConversationState,
         trace: TurnTrace,
         access_token: str | None = None,
+        page_context: PageContext | None = None,
         on_event: EventCallback | None = None,
     ) -> tuple[ChatResponse, ConversationState]:
         ctx = ToolContext(
@@ -145,14 +149,33 @@ class TurnRunner:
             },
         ]
         for middleware in self.middlewares:
-            input_items = await middleware.before_turn(
+            try:
+                input_items = await middleware.before_turn(
+                    mode=profile.mode,  # type: ignore[arg-type]
+                    message=message,
+                    state=ctx.state,
+                    input_items=input_items,
+                    page_context=page_context,
+                )
+            except TypeError:
+                input_items = await middleware.before_turn(
+                    mode=profile.mode,  # type: ignore[arg-type]
+                    message=message,
+                    state=ctx.state,
+                    input_items=input_items,
+                )
+
+        active_registry = (
+            scope_tools_for_message(
                 mode=profile.mode,  # type: ignore[arg-type]
                 message=message,
                 state=ctx.state,
-                input_items=input_items,
+                registry=profile.tool_registry,
             )
-
-        tool_definitions = profile.tool_registry.definitions()
+            if self.enable_intent_routing
+            else profile.tool_registry
+        )
+        tool_definitions = active_registry.definitions()
         max_rounds = (
             profile.max_tool_rounds
             if profile.max_tool_rounds is not None
@@ -252,12 +275,14 @@ class TurnRunner:
         response = ChatResponse(
             conversation_id=conversation_id,
             mode=profile.mode,  # type: ignore[arg-type]
+            trace_id=trace.trace_id,
             answer=answer,
             products=selected_products,
             shops=selected_shops,
             applied_filters=next_state.model_filters(),
             clarification=clarification,
             comparison=comparison,
+            pending_action=ctx.pending_action,
         )
         for middleware in self.middlewares:
             response = await middleware.after_response(

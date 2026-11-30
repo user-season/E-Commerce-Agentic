@@ -13,7 +13,9 @@ class Settings(BaseSettings):
     OPENAI_API_BASE: str = ""
     OPENAI_API_KEY: SecretStr = Field(default=SecretStr(""))
     OPENAI_MODEL: str = ""
+    OPENAI_FALLBACK_MODEL: str = ""
     OPENAI_TIMEOUT_SECONDS: float = Field(default=30, gt=0, le=120)
+    OPENAI_MAX_RETRIES: int = Field(default=2, ge=0, le=5)
 
     BACKEND_API_URL: str = ""
     JWT_SECRET: SecretStr = Field(default=SecretStr(""))
@@ -33,6 +35,7 @@ class Settings(BaseSettings):
     MAX_TOOL_ROUNDS: int = Field(default=5, ge=1, le=8)
     MAX_HISTORY_MESSAGES: int = Field(default=12, ge=2, le=40)
     RATE_LIMIT_REQUESTS: int = Field(default=30, ge=1, le=1000)
+    GUEST_RATE_LIMIT_REQUESTS: int = Field(default=15, ge=1, le=200)
     RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
 
     def validate_runtime(self) -> None:

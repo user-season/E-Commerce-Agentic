@@ -1,17 +1,19 @@
 import { useEffect, useMemo } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { Store, Heart, MessageCircle, Tag } from 'lucide-react';
+import { Store, Heart, MessageCircle } from 'lucide-react';
 import { useMarketplace } from '../app/providers/MarketplaceProvider';
+import { useShop } from '../app/providers/ShopProvider';
 import { mapListingSummary } from '../app/providers/marketplaceCatalog';
 import { ProductCard } from '../components/product/ProductCard';
 import { usePublicShop } from '../features/shop-search/hooks/usePublicShop';
 import { useShopProducts } from '../features/shop-search/hooks/useShopProducts';
 import { ListingPagination } from '../features/product-listing/components/ListingPagination';
-import { toast, useErrorToast } from '../lib/toast';
+import { useErrorToast } from '../lib/toast';
 
 export function ShopDetailPage() {
   const { shopId } = useParams();
   const m = useMarketplace();
+  const shopCtx = useShop();
   const [params, setParams] = useSearchParams();
   const requestedPage = Number(params.get('page') || 1);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
@@ -48,7 +50,7 @@ export function ShopDetailPage() {
     );
   }
 
-  const followed = m.followedShops.includes(shop.id);
+  const followed = shopCtx.followedShops.includes(shop.id);
 
   return (
     <main className="container public-extra">
@@ -73,18 +75,9 @@ export function ShopDetailPage() {
           <button
             className="btn btn-outline"
             type="button"
-            onClick={() => {
-              m.setFollowedShops((v) =>
-                followed ? v.filter((x) => x !== shop.id) : [...v, shop.id],
-              );
-              if (followed) {
-                toast.info(`Đã bỏ theo dõi ${shop.name}.`);
-              } else {
-                toast.success(`Đã theo dõi ${shop.name}.`);
-              }
-            }}
+            onClick={() => void shopCtx.toggleFollowShop(shop.id, shop.name)}
           >
-            <Heart size={16} aria-hidden="true" />
+            <Heart size={16} aria-hidden="true" fill={followed ? 'currentColor' : 'none'} />
             {followed ? 'Đang theo dõi' : 'Theo dõi cửa hàng'}
           </button>
         </div>
@@ -126,67 +119,3 @@ export function ShopDetailPage() {
     </main>
   );
 }
-
-export function PromotionsPage() {
-  const m = useMarketplace();
-  const activeVouchers = m.vouchers.filter((v) => v.active);
-  const saleProducts = m.publicProducts.filter((p) => p.originalPrice && p.originalPrice > p.price);
-
-  return (
-    <main className="container public-extra">
-      <span className="eyebrow">ƯU ĐÃI NAOH</span>
-      <h1>Voucher & Khuyến mãi</h1>
-      <p>Khám phá các chương trình giảm giá đang diễn ra trên hệ thống.</p>
-
-      <h2>Mã giảm giá</h2>
-      {activeVouchers.length === 0 ? (
-        <p style={{ padding: '16px 0', color: 'var(--text-secondary)' }}>
-          Hiện chưa có mã voucher ưu đãi nào.
-        </p>
-      ) : (
-        <div className="address-grid">
-          {activeVouchers.map((v) => (
-            <article className="workspace-card" key={v.id}>
-              <Tag color="#d06f56" />
-              <h2>{v.code}</h2>
-              <p>
-                Giảm {v.discount.toLocaleString('vi-VN')}đ, cho đơn từ{' '}
-                {v.minSpend.toLocaleString('vi-VN')}đ.
-              </p>
-              <button
-                className="btn btn-dark"
-                onClick={() => {
-                  const alreadySaved = m.savedVouchers.includes(v.code);
-                  if (alreadySaved) {
-                    toast.info(`Bạn đã lưu voucher ${v.code}.`);
-                    return;
-                  }
-                  m.setSavedVouchers((s) =>
-                    s.includes(v.code) ? s : [...s, v.code],
-                  );
-                  toast.success(`Đã lưu voucher ${v.code}.`);
-                }}
-              >
-                {m.savedVouchers.includes(v.code) ? 'Đã lưu' : 'Lưu voucher'}
-              </button>
-            </article>
-          ))}
-        </div>
-      )}
-
-      <h2>Sản phẩm đang giảm giá</h2>
-      {saleProducts.length === 0 ? (
-        <p style={{ padding: '16px 0', color: 'var(--text-secondary)' }}>
-          Hiện chưa có sản phẩm nào đang giảm giá.
-        </p>
-      ) : (
-        <div className="product-grid">
-          {saleProducts.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-        </div>
-      )}
-    </main>
-  );
-}
-

@@ -105,6 +105,8 @@ async def run_tool_batch(
             ctx.products.update(local_ctx.products)
             ctx.shops.update(local_ctx.shops)
             ctx.state = ctx.state.merge_from(initial_state, local_ctx.state)
+            if local_ctx.pending_action is not None:
+                ctx.pending_action = local_ctx.pending_action
             outputs.append(
                 _record_dispatch_outcome(
                     call,

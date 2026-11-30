@@ -2,7 +2,27 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { sellerService, type ShopRead } from "../../lib/api";
 import { listBrands, listCategories, type BrandRead, type CategoryRead } from "../../lib/api/services/catalogService";
-import { addSellerImage, addSellerVariant, adjustSellerStock, parseVariantInput, editableProduct, createSellerDraft, getSellerProduct, listSellerProducts, submitSellerProduct, saveSellerMetadata, SavedButRefreshFailed, type SellerProduct, type SellerProductDetail, type SellerVariant } from "../../lib/api/services/sellerProductsService";
+import {
+  addSellerImage,
+  addSellerVariant,
+  adjustSellerStock,
+  createSellerDraft,
+  deleteSellerImage,
+  editableProduct,
+  getSellerProduct,
+  listSellerProducts,
+  parseVariantInput,
+  parseVariantUpdateInput,
+  SavedButRefreshFailed,
+  saveSellerMetadata,
+  submitSellerProduct,
+  submittableProduct,
+  updateSellerVariant,
+  type SellerProduct,
+  type SellerProductDetail,
+  type SellerVariant,
+  type UpdateSellerVariant,
+} from "../../lib/api/services/sellerProductsService";
 import { vnd } from "../../data/store";
 import { PageHeading, Field } from "../../features/marketplace/components/WorkspaceLayout";
 import { toast } from "../../lib/toast";
@@ -115,7 +135,15 @@ export function SellerProductFormPage() {
   }, [id, reload]);
 
   const editable = !product || editableProduct(product);
+  const submittable = Boolean(product && submittableProduct(product));
+  const isApproved = product?.status === "approved";
   const disabled = busy || stale;
+  const confirmRemoderationIfNeeded = () => {
+    if (!isApproved) return true;
+    return window.confirm(
+      "Sản phẩm đang hiển thị (Đã duyệt). Lưu thay đổi này sẽ chuyển sản phẩm về trạng thái Chờ duyệt để Admin kiểm duyệt lại. Tiếp tục?",
+    );
+  };
   const refresh = async (productId: string) => {
     try {
       const saved = await getSellerProduct(productId);
@@ -152,7 +180,15 @@ export function SellerProductFormPage() {
     event.preventDefault();
     if (lock.current || stale || !editable) return;
     if (id) {
-      if (product) await mutate(() => saveSellerMetadata(product, form.name, form.description.trim()), "Đã lưu tên và mô tả trên máy chủ.");
+      if (product) {
+        if (!confirmRemoderationIfNeeded()) return;
+        await mutate(
+          () => saveSellerMetadata(product, form.name, form.description.trim()),
+          isApproved
+            ? "Đã lưu thay đổi và chuyển sản phẩm sang Chờ duyệt."
+            : "Đã lưu tên và mô tả trên máy chủ.",
+        );
+      }
       return;
     }
     lock.current = true; setBusy(true);
@@ -170,15 +206,48 @@ export function SellerProductFormPage() {
     try { payload = parseVariantInput(variant.sku, variant.price, variant.stock, variant.attributes); }
     catch (e) { toast.warning(errorText(e)); return; }
     if (product?.variants.some((item) => item.sku === payload.sku)) { toast.warning("SKU đã tồn tại trong sản phẩm này."); return; }
-    void mutate(() => addSellerVariant(product!, payload), "Đã lưu SKU và tồn ban đầu trên máy chủ.", () => setVariant({ sku: "", price: "", stock: "0", attributes: "{}" }));
+    if (!confirmRemoderationIfNeeded()) return;
+    void mutate(
+      () => addSellerVariant(product!, payload),
+      isApproved
+        ? "Đã thêm SKU mới và chuyển sản phẩm sang Chờ duyệt."
+        : "Đã lưu SKU và tồn ban đầu trên máy chủ.",
+      () => setVariant({ sku: "", price: "", stock: "0", attributes: "{}" }),
+    );
+  };
+  const editVariant = async (variantId: string, payload: UpdateSellerVariant) => {
+    if (!product || !confirmRemoderationIfNeeded()) return;
+    await mutate(
+      () => updateSellerVariant(product, variantId, payload),
+      isApproved
+        ? "Đã cập nhật SKU và chuyển sản phẩm sang Chờ duyệt."
+        : "Đã cập nhật thông tin SKU trên máy chủ.",
+    );
   };
   const saveImage = (event: FormEvent) => {
     event.preventDefault();
-    void mutate(() => addSellerImage(product!, imageUrl), "Đã lưu URL ảnh trên máy chủ.", () => setImageUrl(""));
+    if (!confirmRemoderationIfNeeded()) return;
+    void mutate(
+      () => addSellerImage(product!, imageUrl),
+      isApproved
+        ? "Đã thêm URL ảnh và chuyển sản phẩm sang Chờ duyệt."
+        : "Đã lưu URL ảnh trên máy chủ.",
+      () => setImageUrl(""),
+    );
+  };
+  const removeImage = (imageId: string) => {
+    if (!product) return;
+    if (!window.confirm(isApproved ? "Xóa ảnh này? Sản phẩm sẽ chuyển về Chờ duyệt." : "Xóa ảnh này khỏi sản phẩm?")) return;
+    void mutate(
+      () => deleteSellerImage(product, imageId),
+      isApproved
+        ? "Đã xóa ảnh và chuyển sản phẩm sang Chờ duyệt."
+        : "Đã xóa ảnh khỏi sản phẩm.",
+    );
   };
   const submit = () => {
     if (!product?.variants.some((item) => item.is_active)) { toast.warning("Cần ít nhất một SKU hoạt động trước khi gửi duyệt."); return; }
-    if (!window.confirm("Gửi sản phẩm cho quản trị viên? Tên, mô tả, SKU và ảnh sẽ bị khóa trong khi chờ và sau khi duyệt.")) return;
+    if (!window.confirm("Gửi sản phẩm cho quản trị viên kiểm duyệt?")) return;
     void mutate(() => submitSellerProduct(product!), "Máy chủ đã nhận yêu cầu gửi duyệt.");
   };
 
@@ -189,7 +258,7 @@ export function SellerProductFormPage() {
       : shops.length === 0 ? <div className="workspace-card"><p>Bạn chưa có gian hàng.</p><Link to="/seller/register">Đăng ký mở gian hàng</Link></div>
       : <>
         {stale && <button className="btn" disabled={busy} onClick={() => setReload((value) => value + 1)}>Tải lại dữ liệu máy chủ</button>}
-        {product && <div className="workspace-card"><p>Trạng thái: <b>{statusNames[product.status] || product.status}</b> · ID: {product.id}</p>{product.status === "rejected" && <p role="alert">Lý do từ chối: {product.rejection_reason || "Máy chủ chưa cung cấp lý do."}</p>}{!editable && <p>Tên, mô tả, SKU và ảnh đang bị khóa. Backend chưa hỗ trợ sửa sản phẩm đã duyệt bằng quy trình revision. Chỉ được điều chỉnh tồn kho theo quyền hiện có.</p>}</div>}
+        {product && <div className="workspace-card"><p>Trạng thái: <b>{statusNames[product.status] || product.status}</b> · ID: {product.id}</p>{product.status === "rejected" && <p role="alert">Lý do từ chối: {product.rejection_reason || "Máy chủ chưa cung cấp lý do."}</p>}{product.status === "approved" && <p>Sản phẩm đang hiển thị (Đã duyệt). Nếu chỉnh sửa tên, mô tả, giá/thuộc tính SKU hoặc ảnh, sản phẩm sẽ tự chuyển sang <b>Chờ duyệt</b> để Admin kiểm duyệt lại. Riêng điều chỉnh tồn kho được áp dụng trực tiếp.</p>}{!editable && <p>Tên, mô tả, SKU và ảnh tạm khóa trong khi sản phẩm đang chờ quản trị viên duyệt. Bạn vẫn có thể điều chỉnh tồn kho bên dưới.</p>}</div>}
         <form className="workspace-card workspace-form" onSubmit={(event) => void saveMetadata(event)}>
           <fieldset disabled={disabled || !editable} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             <Field label="Gian hàng"><select required value={form.shop_id} disabled={!!id} onChange={(e) => setForm({ ...form, shop_id: e.target.value })}><option value="">Chọn gian hàng đang hoạt động</option>{shops.map((shop) => <option key={shop.id} value={shop.id} disabled={shop.status !== "active"}>{shop.name} ({shop.status})</option>)}</select></Field>
@@ -200,27 +269,50 @@ export function SellerProductFormPage() {
               <Field label="Thương hiệu"><select value={form.brand_id} disabled={!!id} onChange={(e) => setForm({ ...form, brand_id: e.target.value })}><option value="">Không có thương hiệu</option>{brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select></Field>
             </div>
             <Field label="Mô tả"><textarea rows={5} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
-            <p>{id ? "API chỉ cho sửa tên và mô tả ở bản nháp / bị từ chối. Shop, danh mục, thương hiệu và slug không thể thay đổi ở đây." : "Sau khi tạo bản nháp, tiếp tục thêm SKU và ảnh tại URL có ID máy chủ. Chưa có SKU thì chưa gửi duyệt được."}</p>
-            <button className="btn btn-dark" type="submit">{busy ? "Đang lưu..." : id ? "Lưu tên và mô tả" : "Tạo bản nháp trên máy chủ"}</button>
+            <p>{id ? (isApproved ? "Lưu thay đổi tên hoặc mô tả sẽ đưa sản phẩm về trạng thái Chờ duyệt để Admin duyệt lại." : "Có thể chỉnh sửa tên và mô tả khi sản phẩm ở trạng thái bản nháp, bị từ chối hoặc đã duyệt.") : "Sau khi tạo bản nháp, tiếp tục thêm SKU và ảnh tại URL có ID máy chủ. Chưa có SKU thì chưa gửi duyệt được."}</p>
+            <button className="btn btn-dark" type="submit">{busy ? "Đang lưu..." : id ? (isApproved ? "Lưu & gửi duyệt lại" : "Lưu tên và mô tả") : "Tạo bản nháp trên máy chủ"}</button>
           </fieldset>
         </form>
         {product && <>
-          <section className="workspace-card"><h3>SKU, giá và tồn kho</h3><p>Giá / thuộc tính của SKU đã lưu chưa có API sửa hoặc xóa. Có thể thêm nhiều SKU khi còn là bản nháp hoặc bị từ chối.</p>
-            {product.variants.length === 0 ? <p>Chưa có SKU.</p> : product.variants.map((item) => <SellerVariantRow key={item.id} variant={item} disabled={disabled} adjust={(delta, reason) => mutate(async () => { await adjustSellerStock(item.id, Number(delta), reason); }, "Máy chủ đã lưu điều chỉnh tồn kho. Không gửi lặp khi mất phản hồi; hãy kiểm tra tồn trước.")} />)}
+          <section className="workspace-card"><h3>SKU, giá và tồn kho</h3><p>Có thể cập nhật giá/thuộc tính SKU, thêm SKU mới và điều chỉnh tồn kho. Với sản phẩm đã duyệt, thay đổi giá/thuộc tính/thêm SKU sẽ chuyển sang Chờ duyệt lại.</p>
+            {product.variants.length === 0 ? <p>Chưa có SKU.</p> : product.variants.map((item) => <SellerVariantRow key={item.id} variant={item} disabled={disabled} editable={editable} onUpdate={(payload) => editVariant(item.id, payload)} adjust={(delta, reason) => mutate(async () => { await adjustSellerStock(item.id, Number(delta), reason); }, "Máy chủ đã lưu điều chỉnh tồn kho. Không gửi lặp khi mất phản hồi; hãy kiểm tra tồn trước.")} />)}
             {editable && <form className="workspace-form" onSubmit={saveVariant}><fieldset disabled={disabled} style={{ border: 0, padding: 0, minWidth: 0 }}><h4>Thêm SKU mới</h4><div className="form-two"><Field label="Mã SKU"><input required maxLength={100} value={variant.sku} onChange={(e) => setVariant({ ...variant, sku: e.target.value })} /></Field><Field label="Giá (VND, tối đa 2 chữ số thập phân)"><input required inputMode="decimal" value={variant.price} onChange={(e) => setVariant({ ...variant, price: e.target.value })} /></Field></div><Field label="Tồn ban đầu"><input required type="number" min={0} step={1} value={variant.stock} onChange={(e) => setVariant({ ...variant, stock: e.target.value })} /></Field><Field label={'Thuộc tính JSON, ví dụ {"Màu":"Đen","Size":"M"}'}><textarea required rows={2} value={variant.attributes} onChange={(e) => setVariant({ ...variant, attributes: e.target.value })} /></Field><button className="btn" type="submit">Lưu SKU và tồn ban đầu</button></fieldset></form>}
           </section>
-          <section className="workspace-card"><h3>Ảnh sản phẩm bằng URL</h3><p>Chỉ lưu URL HTTP/HTTPS; chưa có tải file, đổi thứ tự hoặc xóa ảnh. Dùng URL ảnh công khai mà bạn có quyền sử dụng.</p>{product.images.length === 0 ? <p>Chưa có ảnh.</p> : <ul>{product.images.map((image) => <li key={image.id}><a href={image.url} target="_blank" rel="noopener noreferrer">Ảnh {image.sort_order + 1}</a></li>)}</ul>}{editable && <form className="workspace-form" onSubmit={saveImage}><Field label="URL ảnh"><input type="url" required disabled={disabled} value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://..." /></Field><button className="btn" disabled={disabled} type="submit">Lưu URL ảnh</button></form>}</section>
-          {editable && <div className="workspace-card"><p>Gửi duyệt sẽ khóa nội dung. Nếu bị từ chối, có thể sửa tên/mô tả, thêm SKU hoặc ảnh rồi nộp lại. Máy chủ kiểm tra điều kiện và quyết định trạng thái.</p><button className="btn btn-dark" disabled={disabled || !product.variants.some((item) => item.is_active)} onClick={submit}>{product.status === "rejected" ? "Nộp lại để duyệt" : "Gửi duyệt"}</button></div>}
+          <section className="workspace-card"><h3>Ảnh sản phẩm bằng URL</h3><p>Lưu URL ảnh HTTP/HTTPS công khai. Có thể thêm hoặc xóa ảnh khi sản phẩm không ở trạng thái Chờ duyệt.</p>{product.images.length === 0 ? <p>Chưa có ảnh.</p> : <ul>{product.images.map((image) => <li key={image.id} style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 6 }}><a href={image.url} target="_blank" rel="noopener noreferrer">Ảnh {image.sort_order + 1}</a>{editable && <button type="button" className="btn" disabled={disabled} onClick={() => removeImage(image.id)}>Xóa ảnh</button>}</li>)}</ul>}{editable && <form className="workspace-form" onSubmit={saveImage}><Field label="URL ảnh"><input type="url" required disabled={disabled} value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://..." /></Field><button className="btn" disabled={disabled} type="submit">Lưu URL ảnh</button></form>}</section>
+          {submittable && <div className="workspace-card"><p>Gửi sản phẩm để quản trị viên xét duyệt. Nếu bị từ chối, bạn có thể sửa và nộp lại.</p><button className="btn btn-dark" disabled={disabled || !product.variants.some((item) => item.is_active)} onClick={submit}>{product.status === "rejected" ? "Nộp lại để duyệt" : "Gửi duyệt"}</button></div>}
         </>}
       </>}
   </>;
 }
 
-function SellerVariantRow({ variant, disabled, adjust }: { variant: SellerVariant; disabled: boolean; adjust: (delta: string, reason: string) => Promise<void> }) {
+function SellerVariantRow({
+  variant,
+  disabled,
+  editable,
+  onUpdate,
+  adjust,
+}: {
+  variant: SellerVariant;
+  disabled: boolean;
+  editable: boolean;
+  onUpdate: (payload: UpdateSellerVariant) => Promise<void>;
+  adjust: (delta: string, reason: string) => Promise<void>;
+}) {
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("");
   const [uncertain, setUncertain] = useState(false);
-  const submit = async (event: FormEvent) => {
+  const [editing, setEditing] = useState(false);
+  const [editPrice, setEditPrice] = useState(String(variant.price));
+  const [editAttributes, setEditAttributes] = useState(JSON.stringify(variant.attributes));
+  const [editActive, setEditActive] = useState(variant.is_active);
+
+  useEffect(() => {
+    setEditPrice(String(variant.price));
+    setEditAttributes(JSON.stringify(variant.attributes));
+    setEditActive(variant.is_active);
+  }, [variant.price, variant.attributes, variant.is_active]);
+
+  const submitStock = async (event: FormEvent) => {
     event.preventDefault();
     if (!window.confirm(`Điều chỉnh SKU ${variant.sku} thêm ${delta}? Số âm là giảm tồn. Nếu mất phản hồi, kiểm tra số tồn trước khi thao tác lại.`)) return;
     // Clear the delta after every attempt, including lost response, so it cannot be accidentally replayed.
@@ -228,5 +320,43 @@ function SellerVariantRow({ variant, disabled, adjust }: { variant: SellerVarian
     await adjust(delta, reason);
     setDelta(""); setReason("");
   };
-  return <div style={{ borderTop: "1px solid #aaa", padding: "12px 0" }}><b>{variant.sku}</b> · {vnd(Number(variant.price))} · {variant.is_active ? "Hoạt động" : "Ngừng hoạt động"}<p>{Object.entries(variant.attributes).map(([key, value]) => `${key}: ${value}`).join(" · ") || "Không có thuộc tính"}</p><p>Tồn: {variant.quantity_on_hand} · Đang giữ: {variant.quantity_reserved} · Khả dụng: {variant.available_quantity}</p><form className="workspace-form" onSubmit={(event) => void submit(event)}><fieldset disabled={disabled} style={{ border: 0, padding: 0, minWidth: 0 }}><div className="form-two"><Field label="Số lượng điều chỉnh (+ / -)"><input type="number" required min={-1_000_000} max={1_000_000} step={1} value={delta} onChange={(e) => { setDelta(e.target.value); setUncertain(false); }} /></Field><Field label="Lý do điều chỉnh"><input required minLength={3} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div><button className="btn" type="submit">Điều chỉnh tồn SKU</button></fieldset></form>{uncertain && <p>Đã kết thúc lượt gửi. Kiểm tra thông báo và số tồn máy chủ phía trên; không gửi lại số lượng cũ nếu chưa xác nhận kết quả.</p>}</div>;
+
+  const submitEdit = async (event: FormEvent) => {
+    event.preventDefault();
+    let payload: UpdateSellerVariant;
+    try {
+      payload = parseVariantUpdateInput(editPrice, editAttributes, editActive);
+    } catch (e) {
+      toast.warning(errorText(e));
+      return;
+    }
+    await onUpdate(payload);
+    setEditing(false);
+  };
+
+  return <div style={{ borderTop: "1px solid #aaa", padding: "12px 0" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+      <span><b>{variant.sku}</b> · {vnd(Number(variant.price))} · {variant.is_active ? "Hoạt động" : "Ngừng hoạt động"}</span>
+      {editable && <button type="button" className="btn" disabled={disabled} onClick={() => setEditing((v) => !v)}>{editing ? "Đóng sửa SKU" : "Sửa giá / thuộc tính"}</button>}
+    </div>
+    <p>{Object.entries(variant.attributes).map(([key, value]) => `${key}: ${value}`).join(" · ") || "Không có thuộc tính"}</p>
+    <p>Tồn: {variant.quantity_on_hand} · Đang giữ: {variant.quantity_reserved} · Khả dụng: {variant.available_quantity}</p>
+    {editing && editable && (
+      <form className="workspace-form" onSubmit={(event) => void submitEdit(event)} style={{ marginBottom: 12 }}>
+        <fieldset disabled={disabled} style={{ border: 0, padding: 0, minWidth: 0 }}>
+          <Field label="Giá mới (VND)">
+            <input required inputMode="decimal" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} />
+          </Field>
+          <Field label="Thuộc tính JSON">
+            <textarea required rows={2} value={editAttributes} onChange={(e) => setEditAttributes(e.target.value)} />
+          </Field>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} />
+            SKU đang hoạt động
+          </label>
+          <button className="btn btn-dark" type="submit">Lưu thay đổi SKU</button>
+        </fieldset>
+      </form>
+    )}
+    <form className="workspace-form" onSubmit={(event) => void submitStock(event)}><fieldset disabled={disabled} style={{ border: 0, padding: 0, minWidth: 0 }}><div className="form-two"><Field label="Số lượng điều chỉnh (+ / -)"><input type="number" required min={-1_000_000} max={1_000_000} step={1} value={delta} onChange={(e) => { setDelta(e.target.value); setUncertain(false); }} /></Field><Field label="Lý do điều chỉnh"><input required minLength={3} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div><button className="btn" type="submit">Điều chỉnh tồn SKU</button></fieldset></form>{uncertain && <p>Đã kết thúc lượt gửi. Kiểm tra thông báo và số tồn máy chủ phía trên; không gửi lại số lượng cũ nếu chưa xác nhận kết quả.</p>}</div>;
 }

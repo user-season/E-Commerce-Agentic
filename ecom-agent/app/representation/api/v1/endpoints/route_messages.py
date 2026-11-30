@@ -56,6 +56,7 @@ async def send_message(
             payload.conversation_id,
             mode=payload.mode,
             access_token=access_token,
+            page_context=payload.page_context,
         )
     except Exception as exc:
         mapped = map_service_error(exc)
@@ -86,6 +87,7 @@ async def send_message_stream(
             payload.conversation_id,
             mode=payload.mode,
             access_token=access_token,
+            page_context=payload.page_context,
         ):
             event_name = item["event"]
             data_json = json.dumps(item["data"], ensure_ascii=False)

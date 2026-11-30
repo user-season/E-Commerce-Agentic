@@ -17,29 +17,22 @@ import OrderSuccessPage from "../pages/OrderSuccessPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import LoginPage from "../pages/auth/LoginPage";
 import RegisterPage from "../pages/auth/RegisterPage";
-import {
-  ShopDetailPage,
-  PromotionsPage,
-} from "../pages/PublicExtrasPages";
+import { ShopDetailPage } from "../pages/PublicExtrasPages";
 import AccountOverviewPage from "../pages/customer/AccountOverviewPage";
 import {
   ProfilePage,
   SecurityPage,
   AddressPage,
-  DeleteDemoAccountPage,
+  DeleteAccountPage,
 } from "../pages/customer/ProfilePages";
 import {
   OrdersPage,
   OrderDetailAccountPage,
-  ReturnsPage,
   CustomerReviewsPage,
 } from "../pages/customer/OrdersPages";
 import {
   WishlistPage,
   FollowingPage,
-  SearchHistoryPage,
-  VoucherPage,
-  LoyaltyPage,
   NotificationsPage,
   CustomerMessagesPage,
 } from "../pages/customer/CustomerExtrasPages";
@@ -54,8 +47,6 @@ import {
 } from "../pages/seller/SellerProductsPages";
 import {
   SellerOrdersPage,
-  SellerReturnsPage,
-  SellerVoucherPage,
   SellerReviewsPage,
   SellerMessagesPage,
 } from "../pages/seller/SellerOperationsPages";
@@ -82,12 +73,13 @@ import {
 } from "../pages/admin/AdminOperationsPages";
 import AdminRecommendationPage from "../pages/admin/AdminRecommendationPage";
 import AdminAiAnalyticsPage from "../pages/admin/AdminAiAnalyticsPage";
+
 const customerLayout = (
   <RequireCustomerAuth>
     <WorkspaceLayout
       type="customer"
       title="Tài khoản của bạn"
-      description="Theo dõi đơn hàng, ưu đãi và thông tin cá nhân."
+      description="Theo dõi đơn hàng, cửa hàng yêu thích và thông tin cá nhân."
       nav={customerNav}
     />
   </RequireCustomerAuth>
@@ -141,8 +133,6 @@ export const router = createBrowserRouter([
       { path: "products/:productId", Component: ProductDetailPage },
       { path: "shops", Component: ShopListingPage },
       { path: "shops/:shopId", Component: ShopDetailPage },
-      { path: "promotions", Component: PromotionsPage },
-      { path: "flash-sale", Component: PromotionsPage },
       { path: "cart", Component: CartPage },
       {
         path: "checkout",
@@ -166,16 +156,12 @@ export const router = createBrowserRouter([
           { path: "addresses", Component: AddressPage },
           { path: "orders", Component: OrdersPage },
           { path: "orders/:id", Component: OrderDetailAccountPage },
-          { path: "returns", Component: ReturnsPage },
           { path: "reviews", Component: CustomerReviewsPage },
           { path: "wishlist", Component: WishlistPage },
           { path: "followed-shops", Component: FollowingPage },
-          { path: "search-history", Component: SearchHistoryPage },
-          { path: "vouchers", Component: VoucherPage },
-          { path: "loyalty", Component: LoyaltyPage },
           { path: "notifications", Component: NotificationsPage },
           { path: "messages", Component: CustomerMessagesPage },
-          { path: "delete", Component: DeleteDemoAccountPage },
+          { path: "delete", Component: DeleteAccountPage },
         ],
       },
       {
@@ -189,8 +175,6 @@ export const router = createBrowserRouter([
           { path: "products/new", Component: SellerProductFormPage },
           { path: "products/:id/edit", Component: SellerProductFormPage },
           { path: "orders", Component: SellerOrdersPage },
-          { path: "returns", Component: SellerReturnsPage },
-          { path: "vouchers", Component: SellerVoucherPage },
           { path: "reviews", Component: SellerReviewsPage },
           { path: "messages", Component: SellerMessagesPage },
         ],

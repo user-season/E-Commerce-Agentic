@@ -11,7 +11,6 @@ import {
   Layers,
   Play,
   RefreshCw,
-  RotateCcw,
   Sparkles,
   Trash2,
 } from "lucide-react";

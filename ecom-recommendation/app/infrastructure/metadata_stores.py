@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import desc, select
 
 from app.infrastructure.metadata_db import (
     DatasetRecord,
@@ -14,6 +14,7 @@ from app.infrastructure.metadata_db import (
     MetadataDatabase,
     ModelRecord,
     TrainingJobRecord,
+    WorkerHeartbeatRecord,
 )
 
 
@@ -270,6 +271,46 @@ class TrainingMetadataStore:
         with self._database.session() as session:
             record = session.get(DeploymentRecord, "production")
         return record.document if record else None
+
+    def ping_database(self) -> float:
+        return self._database.ping()
+
+    def record_worker_heartbeat(
+        self,
+        worker_id: str,
+        status: str = "idle",
+        active_job_id: str | None = None,
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with self._database.session() as session:
+            session.merge(
+                WorkerHeartbeatRecord(
+                    worker_id=worker_id,
+                    status=status,
+                    active_job_id=active_job_id,
+                    last_seen_at=now,
+                )
+            )
+            session.commit()
+
+    def get_latest_worker_heartbeat(self) -> dict[str, Any] | None:
+        with self._database.session() as session:
+            record = session.scalar(
+                select(WorkerHeartbeatRecord)
+                .order_by(desc(WorkerHeartbeatRecord.last_seen_at))
+                .limit(1)
+            )
+        if record is None:
+            return None
+        last_seen = record.last_seen_at
+        if last_seen.tzinfo is None:
+            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        return {
+            "worker_id": record.worker_id,
+            "status": record.status,
+            "active_job_id": record.active_job_id,
+            "last_seen_at": last_seen.isoformat(),
+        }
 
 
 def _parse_datetime(value: str) -> datetime:

@@ -24,6 +24,11 @@ export interface ChangePasswordRequest {
   new_password: string;
 }
 
+export interface AuthProvidersResponse {
+  google_enabled: boolean;
+  google_client_id: string | null;
+}
+
 export interface TokenResponse {
   access_token: string;
   token_type: string;
@@ -33,6 +38,8 @@ export interface UserResponse {
   id: string;
   email: string;
   full_name: string;
+  phone?: string | null;
+  avatar_url?: string | null;
   status: string;
   roles?: string[];
 }
@@ -62,6 +69,31 @@ export async function login(payload: LoginRequest): Promise<UserResponse> {
     ...payload,
     email: payload.email.trim().toLowerCase(),
   });
+  if (!tokenStore.set(token.access_token, generation)) {
+    throw new Error("Authentication operation superseded");
+  }
+  try {
+    const user = await apiGet<UserResponse>("/auth/me");
+    if (!isAuthOperationCurrent(generation)) {
+      throw new Error("Authentication operation superseded");
+    }
+    return user;
+  } catch (error) {
+    tokenStore.invalidate(generation);
+    throw error;
+  }
+}
+
+export async function getAuthProviders(): Promise<AuthProvidersResponse> {
+  return apiGet<AuthProvidersResponse>("/auth/providers");
+}
+
+/**
+ * Đăng nhập bằng Google ID token (Google Identity Services).
+ */
+export async function loginWithGoogle(credential: string): Promise<UserResponse> {
+  const generation = tokenStore.beginAuthOperation();
+  const token = await apiPost<TokenResponse>("/auth/google", { credential });
   if (!tokenStore.set(token.access_token, generation)) {
     throw new Error("Authentication operation superseded");
   }

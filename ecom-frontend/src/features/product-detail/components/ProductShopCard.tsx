@@ -1,6 +1,6 @@
 import { Heart, MessageCircle, Package, Star, Store } from 'lucide-react';
 import { Link } from 'react-router';
-import { useMarketplace } from '../../../app/providers/MarketplaceProvider';
+import { useShop } from '../../../app/providers/ShopProvider';
 import type { PublicShopSummary } from '../../../lib/api/services/catalogService';
 import { formatDateVi } from '../utils/formatAttributes';
 
@@ -11,7 +11,7 @@ type Props = {
 };
 
 export function ProductShopCard({ shopId, shopName, shop }: Props) {
-  const { followedShops, setFollowedShops } = useMarketplace();
+  const { followedShops, toggleFollowShop } = useShop();
   const followed = followedShops.includes(shopId);
 
   const displayName = shop?.name || shopName;
@@ -78,11 +78,7 @@ export function ProductShopCard({ shopId, shopName, shop }: Props) {
         <button
           type="button"
           className={`detail-shop-btn ${followed ? 'followed' : ''}`}
-          onClick={() =>
-            setFollowedShops((prev) =>
-              followed ? prev.filter((id) => id !== shopId) : [...prev, shopId],
-            )
-          }
+          onClick={() => void toggleFollowShop(shopId, displayName)}
         >
           <Heart size={15} fill={followed ? 'currentColor' : 'none'} />
           {followed ? 'Đang theo dõi' : 'Theo dõi'}

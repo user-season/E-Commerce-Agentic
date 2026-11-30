@@ -188,15 +188,44 @@ const answer = true
     expect(markup).toContain('href="/shops/shop-1"');
   });
 
-  it("renders a login action for guests and does not expose the composer", () => {
+  it("exposes guest chat composer with login banner and hides history for guests", () => {
     seam.location = { pathname: "/products", search: "?q=headphones" };
     seam.isOpen = true;
 
     const markup = renderWidget();
 
-    expect(markup).toContain("Đăng nhập để trò chuyện");
+    expect(markup).toContain("Đăng nhập để xem đơn hàng");
     expect(markup).toContain('aria-label="Đóng trợ lý mua sắm"');
-    expect(markup).not.toContain('id="chat-message-input"');
+    expect(markup).toContain('id="chat-message-input"');
+    expect(markup).not.toContain('aria-label="Lịch sử trò chuyện"');
+  });
+
+  it("renders admin mode, HITL action card, and feedback buttons", () => {
+    seam.auth = { user: { id: "admin-1" }, isAuthenticated: true };
+    seam.location = { pathname: "/admin/ai-analytics", search: "" };
+    seam.isOpen = true;
+    seam.messages = [{
+      id: 1,
+      role: "assistant",
+      content: "Tôi đề xuất thêm vào giỏ hàng.",
+      traceId: "trace-123",
+      pendingAction: {
+        action_id: "11111111-1111-1111-1111-111111111111",
+        action_type: "add_to_cart",
+        title: "Thêm vào giỏ hàng",
+        summary: "Thêm 1 sản phẩm vào giỏ hàng",
+        payload: { variant_id: "22222222-2222-2222-2222-222222222222", quantity: 1 },
+      },
+      actionStatus: "pending",
+    }];
+
+    const markup = renderWidget();
+
+    expect(markup).toContain('aria-label="Trợ lý quản trị"');
+    expect(markup).toContain("Thêm vào giỏ hàng");
+    expect(markup).toContain("Xác nhận");
+    expect(markup).toContain('aria-label="Hữu ích"');
+    expect(markup).toContain('aria-label="Chưa hữu ích"');
   });
 
   it("renders quick prompts, history/new controls, and vacation badge on shops", () => {

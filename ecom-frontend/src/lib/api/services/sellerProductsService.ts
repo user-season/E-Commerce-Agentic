@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from "../client";
+import { apiDelete, apiGet, apiPatch, apiPost } from "../client";
 import { ApiError } from "../errors";
 import type { ImageRead } from "./catalogService";
 
@@ -48,7 +48,18 @@ export interface SellerStock {
   quantity_reserved: number;
 }
 
+export interface UpdateSellerVariant {
+  price?: string;
+  attributes?: Record<string, string>;
+  is_active?: boolean;
+}
+
 export const editableProduct = (product: SellerProduct) =>
+  product.status === "draft" ||
+  product.status === "rejected" ||
+  product.status === "approved";
+
+export const submittableProduct = (product: SellerProduct) =>
   product.status === "draft" || product.status === "rejected";
 
 export const listSellerProducts = (shopId: string) =>
@@ -96,9 +107,8 @@ export async function createSellerDraft(input: CreateSellerProduct): Promise<Sel
 }
 
 export async function saveSellerMetadata(product: SellerProduct, name: string, description: string) {
-  if (!editableProduct(product)) throw new Error("Sản phẩm đang/sau duyệt bị khóa chỉnh sửa.");
+  if (!editableProduct(product)) throw new Error("Sản phẩm đang chờ duyệt nên tạm khóa chỉnh sửa.");
   if (name.trim().length < 3 || name.trim().length > 255) throw new Error("Tên cần 3–255 ký tự.");
-  // ProductUpdate accepts ONLY these two fields, not category, brand, SKU or inventory.
   await apiPatch<SellerProduct>(`/seller/products/${product.id}`, { name: name.trim(), description });
   return refreshSaved(product.id);
 }
@@ -116,8 +126,39 @@ export function parseVariantInput(sku: string, price: string, stock: string, att
   return { sku: sku.trim(), price: price.trim(), stock: Number(stock), attributes: attributes as Record<string, string> };
 }
 
+export function parseVariantUpdateInput(
+  price: string,
+  attributesJson: string,
+  isActive: boolean,
+): UpdateSellerVariant {
+  if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(price.trim())) {
+    throw new Error("Giá phải không âm, tối đa 16 chữ số nguyên và 2 chữ số thập phân.");
+  }
+  let attributes: unknown;
+  try {
+    attributes = JSON.parse(attributesJson);
+  } catch {
+    throw new Error('Thuộc tính phải là JSON, ví dụ {"Màu":"Đỏ","Size":"M"}.');
+  }
+  if (
+    !attributes ||
+    Array.isArray(attributes) ||
+    typeof attributes !== "object" ||
+    Object.entries(attributes).some(
+      ([key, value]) => !key.trim() || typeof value !== "string",
+    )
+  ) {
+    throw new Error("Thuộc tính phải là object có khóa và giá trị chuỗi.");
+  }
+  return {
+    price: price.trim(),
+    attributes: attributes as Record<string, string>,
+    is_active: isActive,
+  };
+}
+
 export async function addSellerVariant(product: SellerProductDetail, input: CreateSellerVariant) {
-  if (!editableProduct(product)) throw new Error("SKU bị khóa trong/sau quá trình duyệt.");
+  if (!editableProduct(product)) throw new Error("SKU tạm khóa trong khi chờ duyệt.");
   if (product.variants.some((variant) => variant.sku === input.sku)) throw new Error("SKU đã tồn tại. Hãy tải lại trước khi thử lại.");
   // Validate again at the service boundary, preserving Decimal as a string.
   const payload = parseVariantInput(input.sku, input.price, String(input.stock), JSON.stringify(input.attributes));
@@ -125,8 +166,21 @@ export async function addSellerVariant(product: SellerProductDetail, input: Crea
   return refreshSaved(product.id);
 }
 
+export async function updateSellerVariant(
+  product: SellerProductDetail,
+  variantId: string,
+  input: UpdateSellerVariant,
+) {
+  if (!editableProduct(product)) throw new Error("SKU tạm khóa trong khi chờ duyệt.");
+  await apiPatch<SellerVariant>(
+    `/seller/products/${product.id}/variants/${variantId}`,
+    input,
+  );
+  return refreshSaved(product.id);
+}
+
 export async function addSellerImage(product: SellerProductDetail, rawUrl: string) {
-  if (!editableProduct(product)) throw new Error("Ảnh bị khóa trong/sau quá trình duyệt.");
+  if (!editableProduct(product)) throw new Error("Ảnh tạm khóa trong khi chờ duyệt.");
   let url: URL;
   try { url = new URL(rawUrl.trim()); } catch { throw new Error("Hãy nhập URL ảnh HTTP(S) hợp lệ."); }
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Chỉ hỗ trợ URL ảnh HTTP(S), không chứa thông tin đăng nhập.");
@@ -136,8 +190,14 @@ export async function addSellerImage(product: SellerProductDetail, rawUrl: strin
   return refreshSaved(product.id);
 }
 
+export async function deleteSellerImage(product: SellerProductDetail, imageId: string) {
+  if (!editableProduct(product)) throw new Error("Ảnh tạm khóa trong khi chờ duyệt.");
+  await apiDelete(`/seller/products/${product.id}/images/${imageId}`);
+  return refreshSaved(product.id);
+}
+
 export async function submitSellerProduct(product: SellerProductDetail) {
-  if (!editableProduct(product)) throw new Error("Sản phẩm không ở trạng thái có thể gửi duyệt.");
+  if (!submittableProduct(product)) throw new Error("Sản phẩm không ở trạng thái có thể gửi duyệt.");
   if (!product.variants.length) throw new Error("Cần tạo ít nhất một SKU trước khi gửi duyệt.");
   await apiPost<SellerProduct>(`/seller/products/${product.id}/submit`);
   return refreshSaved(product.id);

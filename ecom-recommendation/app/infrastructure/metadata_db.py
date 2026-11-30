@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
+from time import perf_counter
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, String, create_engine
+from sqlalchemy import JSON, DateTime, String, create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
@@ -52,6 +53,15 @@ class DeploymentRecord(Base):
     document: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
+class WorkerHeartbeatRecord(Base):
+    __tablename__ = "recommendation_worker_heartbeats"
+
+    worker_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    status: Mapped[str] = mapped_column(String(32))
+    active_job_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class MetadataDatabase:
     """Own the metadata engine and initialize its isolated schema."""
 
@@ -64,3 +74,9 @@ class MetadataDatabase:
 
     def session(self) -> Session:
         return Session(self.engine)
+
+    def ping(self) -> float:
+        started_at = perf_counter()
+        with self.session() as session:
+            session.execute(text("SELECT 1"))
+        return round((perf_counter() - started_at) * 1000, 2)

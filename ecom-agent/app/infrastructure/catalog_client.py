@@ -43,6 +43,7 @@ from app.domain.seller import (
     SellerProductSummary,
     SellerShopSummary,
 )
+from app.infrastructure.backend.admin import BackendAdminClient
 from app.infrastructure.backend.catalog import PublicCatalogClient
 from app.infrastructure.backend.customer import CustomerAccountClient
 from app.infrastructure.backend.errors import (
@@ -80,6 +81,7 @@ class CatalogClient:
         self.public = PublicCatalogClient(self.http, metadata_cache_ttl=self.metadata_cache_ttl)
         self.customer = CustomerAccountClient(self.http)
         self.seller = SellerOperationsClient(self.http)
+        self.admin = BackendAdminClient(client, self.base_url)
 
     async def _get(
         self,

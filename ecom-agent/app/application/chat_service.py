@@ -14,6 +14,7 @@ from app.application.agent_profiles import (
     AgentProfileRegistry,
     build_default_profile_registry,
 )
+from app.application.guest_chat import run_guest_turn, stream_guest_turn
 from app.application.ports import (
     ConversationLockManager,
     ConversationStoreAdapter,
@@ -30,6 +31,8 @@ from app.domain.chat import (
     ConversationDetail,
     ConversationState,
     ConversationSummary,
+    PageContext,
+    StoredMessage,
 )
 from app.infrastructure.catalog_client import CatalogClient
 from app.infrastructure.conversation_store import BackendConversationStore
@@ -62,6 +65,7 @@ class ChatService:
         lock_manager: ConversationLockManager | None = None,
         middlewares: Sequence[TurnMiddleware] = (),
         trace_exporter: TraceExporter | None = None,
+        enable_intent_routing: bool = False,
     ) -> None:
         if llm is None:
             if openai is None:
@@ -86,6 +90,7 @@ class ChatService:
             llm=llm,
             catalog=catalog,
             middlewares=middlewares,
+            enable_intent_routing=enable_intent_routing,
         )
 
     async def list_conversations(
@@ -144,6 +149,7 @@ class ChatService:
         is_new: bool,
         mode: ChatMode = "customer",
         access_token: str | None = None,
+        page_context: PageContext | None = None,
         on_event: EventCallback | None = None,
     ) -> ChatResponse:
         profile = self.profiles.resolve(mode)
@@ -155,15 +161,11 @@ class ChatService:
         )
 
         if is_new:
-            history = []
-            state = ConversationState()
+            history, state = [], ConversationState()
         else:
             loaded = await self._store.load_context(
-                conversation_id,
-                owner_id,
-                self.settings.MAX_HISTORY_MESSAGES,
-                mode=mode,
-                access_token=access_token,
+                conversation_id, owner_id, self.settings.MAX_HISTORY_MESSAGES,
+                mode=mode, access_token=access_token,
             )
             if loaded is None:
                 raise ConversationNotFound
@@ -178,38 +180,27 @@ class ChatService:
                 state=state,
                 trace=trace,
                 access_token=access_token,
+                page_context=page_context,
                 on_event=on_event,
             )
             try:
                 await self._store.save_turn(
-                    conversation_id,
-                    owner_id,
-                    message,
-                    response.answer,
-                    next_state,
-                    mode=mode,
-                    access_token=access_token,
-                    expect_existing=not is_new,
-                    telemetry=trace.summary_dict(),
+                    conversation_id, owner_id, message, response.answer, next_state,
+                    mode=mode, access_token=access_token,
+                    expect_existing=not is_new, telemetry=trace.summary_dict(),
                 )
             except PermissionError as exc:
                 raise ConversationNotFound from exc
             self.trace_exporter.export(trace)
             return response
         except TimeoutError as exc:
-            trace.status = "error"
-            trace.error_type = "TimeoutError"
+            trace.status, trace.error_type = "error", "TimeoutError"
             self.trace_exporter.export(trace)
             await self._store.report_error_telemetry(trace, access_token=access_token)
-            logger.warning(
-                "Chat turn timed out after %.0fms (conversation=%s)",
-                trace.offset_ms(),
-                conversation_id,
-            )
+            logger.warning("Chat turn timed out after %.0fms (conversation=%s)", trace.offset_ms(), conversation_id)
             raise AssistantUnavailable("The assistant timed out") from exc
         except Exception as exc:
-            trace.status = "error"
-            trace.error_type = type(exc).__name__
+            trace.status, trace.error_type = "error", type(exc).__name__
             self.trace_exporter.export(trace)
             await self._store.report_error_telemetry(trace, access_token=access_token)
             raise
@@ -222,17 +213,14 @@ class ChatService:
         *,
         mode: ChatMode = "customer",
         access_token: str | None = None,
+        page_context: PageContext | None = None,
     ) -> ChatResponse:
         is_new = conversation_id is None
         resolved_id = conversation_id or uuid4()
         async with self.lock_manager.lock(resolved_id):
             return await self._send_unlocked(
-                owner_id,
-                message,
-                resolved_id,
-                is_new=is_new,
-                mode=mode,
-                access_token=access_token,
+                owner_id, message, resolved_id, is_new=is_new,
+                mode=mode, access_token=access_token, page_context=page_context,
             )
 
     async def send_stream(
@@ -243,6 +231,7 @@ class ChatService:
         *,
         mode: ChatMode = "customer",
         access_token: str | None = None,
+        page_context: PageContext | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
 
@@ -255,13 +244,9 @@ class ChatService:
             try:
                 async with self.lock_manager.lock(resolved_id):
                     result = await self._send_unlocked(
-                        owner_id,
-                        message,
-                        resolved_id,
-                        is_new=is_new,
-                        mode=mode,
-                        access_token=access_token,
-                        on_event=_emit,
+                        owner_id, message, resolved_id, is_new=is_new,
+                        mode=mode, access_token=access_token,
+                        page_context=page_context, on_event=_emit,
                     )
                 await queue.put({"event": "done", "data": result.model_dump(mode="json")})
             except Exception as exc:
@@ -269,13 +254,6 @@ class ChatService:
                 if mapped is None:
                     raise
                 status_code, detail = mapped
-                if status_code >= 500:
-                    logger.warning(
-                        "Streamed assistant call failed (%d): %s",
-                        status_code,
-                        type(exc).__name__,
-                        exc_info=exc if status_code == 502 else None,
-                    )
                 await queue.put({"event": "error", "data": {"status": status_code, "detail": detail}})
             finally:
                 await queue.put(None)
@@ -294,3 +272,19 @@ class ChatService:
                     await task
                 except asyncio.CancelledError:
                     pass
+
+    async def send_guest(
+        self, message: str, history: list[StoredMessage], *, page_context: PageContext | None = None,
+    ) -> ChatResponse:
+        return await run_guest_turn(
+            settings=self.settings, profiles=self.profiles, turn_runner=self.turn_runner,
+            trace_exporter=self.trace_exporter, message=message, history=history, page_context=page_context,
+        )
+
+    def send_guest_stream(
+        self, message: str, history: list[StoredMessage], *, page_context: PageContext | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        return stream_guest_turn(
+            settings=self.settings, profiles=self.profiles, turn_runner=self.turn_runner,
+            trace_exporter=self.trace_exporter, message=message, history=history, page_context=page_context,
+        )

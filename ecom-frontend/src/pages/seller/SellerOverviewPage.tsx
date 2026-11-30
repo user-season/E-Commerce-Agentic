@@ -14,8 +14,6 @@ import {
   ShoppingBag,
   Star,
   Store,
-  Tag,
-  TrendingUp,
 } from "lucide-react";
 import { Link } from "react-router";
 import { PageHeading } from "../../features/marketplace/components/WorkspaceLayout";
@@ -435,13 +433,13 @@ export default function SellerOverviewPage() {
                 </span>
                 <ArrowRight size={15} />
               </Link>
-              <Link className="sd-command-card" to="/seller/vouchers">
+              <Link className="sd-command-card" to="/seller/reviews">
                 <span className="sd-command-icon">
-                  <Tag size={18} />
+                  <Star size={18} />
                 </span>
                 <span>
-                  <strong>Voucher gian hàng</strong>
-                  <small>Tạo mã giảm giá thúc đẩy tỷ lệ chuyển đổi</small>
+                  <strong>Đánh giá &amp; phản hồi</strong>
+                  <small>Xem nhận xét khách hàng và gửi phản hồi từ shop</small>
                 </span>
                 <ArrowRight size={15} />
               </Link>
@@ -455,13 +453,6 @@ export default function SellerOverviewPage() {
                 </span>
                 <ArrowRight size={15} />
               </Link>
-            </div>
-            <div className="sd-command-footer">
-              <Link to="/seller/reviews">
-                <TrendingUp size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} />
-                Đánh giá & phản hồi
-              </Link>
-              <Link to="/seller/returns">Yêu cầu đổi trả</Link>
             </div>
           </section>
         </>

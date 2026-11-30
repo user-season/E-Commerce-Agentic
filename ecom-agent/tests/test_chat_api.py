@@ -90,6 +90,7 @@ def test_chat_endpoint_passes_authenticated_request_to_service():
     assert response.status_code == 200
     assert response.json() == {
         "conversation_id": str(conversation_id),
+        "trace_id": None,
         "mode": "customer",
         "answer": "Xin chào!",
         "products": [],
@@ -97,9 +98,15 @@ def test_chat_endpoint_passes_authenticated_request_to_service():
         "clarification": None,
         "comparison": [],
         "shops": [],
+        "pending_action": None,
     }
     service.send.assert_awaited_once_with(
-        user_id, "Xin chào", conversation_id, mode="customer", access_token=token,
+        user_id,
+        "Xin chào",
+        conversation_id,
+        mode="customer",
+        access_token=token,
+        page_context=None,
     )
 
 

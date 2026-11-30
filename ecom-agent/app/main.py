@@ -4,10 +4,15 @@ import httpx
 from fastapi import FastAPI
 from openai import AsyncOpenAI
 
+from app.application.actions.executor import ActionExecutor
+from app.application.agent_profiles import build_default_profile_registry
 from app.application.chat_service import ChatService
+from app.application.middlewares import build_default_middlewares
 from app.core.config import get_settings
+from app.infrastructure.backend.actions import BackendActionsClient
 from app.infrastructure.catalog_client import CatalogClient
 from app.infrastructure.conversation_store import BackendConversationStore
+from app.infrastructure.feedback_client import BackendFeedbackClient
 from app.infrastructure.llm_gateway import OpenAIResponsesGateway
 from app.infrastructure.telemetry import (
     CompositeTraceExporter,
@@ -49,7 +54,11 @@ async def lifespan(app: FastAPI):
     app.state.chat_service = ChatService(
         settings=settings,
         openai=openai_client,
-        llm=OpenAIResponsesGateway(openai_client),
+        llm=OpenAIResponsesGateway(
+            openai_client,
+            max_retries=settings.OPENAI_MAX_RETRIES,
+            fallback_model=settings.OPENAI_FALLBACK_MODEL or None,
+        ),
         catalog=CatalogClient(
             http_client,
             settings.BACKEND_API_URL,
@@ -58,6 +67,15 @@ async def lifespan(app: FastAPI):
         ),
         store=store,
         trace_exporter=trace_exporter,
+        profile_registry=build_default_profile_registry(include_action_proposals=True),
+        middlewares=build_default_middlewares(),
+        enable_intent_routing=True,
+    )
+    app.state.action_executor = ActionExecutor(
+        BackendActionsClient(http_client, settings.BACKEND_API_URL)
+    )
+    app.state.feedback_client = BackendFeedbackClient(
+        http_client, settings.BACKEND_API_URL
     )
     try:
         yield

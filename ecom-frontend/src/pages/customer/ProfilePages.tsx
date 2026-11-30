@@ -16,17 +16,74 @@ import {
 import { toast } from "../../lib/toast";
 
 export function ProfilePage() {
-  const { user } = useAuth();
+  const { user, updateProfile } = useAuth();
+  const [fullName, setFullName] = useState(user?.name ?? "");
+  const [phone, setPhone] = useState(user?.phone ?? "");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setFullName(user?.name ?? "");
+    setPhone(user?.phone ?? "");
+  }, [user?.name, user?.phone]);
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const trimmedName = fullName.trim();
+    const trimmedPhone = phone.trim();
+    if (trimmedName.length < 2 || trimmedName.length > 150) {
+      toast.warning("Họ và tên phải từ 2 đến 150 ký tự.");
+      return;
+    }
+    if (trimmedPhone && (trimmedPhone.length < 8 || trimmedPhone.length > 20)) {
+      toast.warning("Số điện thoại phải từ 8 đến 20 ký tự.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await updateProfile({
+        full_name: trimmedName,
+        phone: trimmedPhone || null,
+      });
+      toast.success("Đã cập nhật hồ sơ cá nhân trên máy chủ.");
+    } catch (cause) {
+      toast.error(
+        cause instanceof ApiError
+          ? cause.message
+          : "Không thể cập nhật hồ sơ cá nhân.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <>
       <PageHeading
         title="Hồ sơ cá nhân"
-        description="Thông tin tài khoản được lấy trực tiếp từ máy chủ cơ sở dữ liệu."
+        description="Xem và cập nhật thông tin tài khoản của bạn trên máy chủ."
       />
-      <div className="workspace-card workspace-form">
+      <form
+        className="workspace-card workspace-form"
+        onSubmit={(event) => void handleSubmit(event)}
+      >
         <Field label="Họ và tên">
-          <input readOnly value={user?.name ?? ""} />
+          <input
+            required
+            minLength={2}
+            maxLength={150}
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+          />
+        </Field>
+        <Field label="Số điện thoại (tùy chọn)">
+          <input
+            type="tel"
+            maxLength={20}
+            placeholder="0901234567"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
         </Field>
         <Field label="Email đăng ký">
           <input readOnly type="email" value={user?.email ?? ""} />
@@ -37,7 +94,12 @@ export function ProfilePage() {
         <Field label="Vai trò / Quyền hạn">
           <input readOnly value={user?.roles?.join(", ") || "CUSTOMER"} />
         </Field>
-      </div>
+        <div className="actions">
+          <button className="btn btn-dark" type="submit" disabled={saving}>
+            {saving ? "Đang lưu..." : "Lưu thay đổi"}
+          </button>
+        </div>
+      </form>
     </>
   );
 }
@@ -358,26 +420,108 @@ export function AddressPage() {
   );
 }
 
-export function DeleteDemoAccountPage() {
-  const { logout } = useAuth();
+export function DeleteAccountPage() {
+  const { user, isAdmin, logout, deleteAccount } = useAuth();
   const { notify } = useShop();
   const navigate = useNavigate();
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  const normalized = confirmation.trim().toLowerCase();
+  const isConfirmed =
+    normalized === "xoa tai khoan" ||
+    normalized === "delete" ||
+    (Boolean(user?.email) && normalized === user?.email.toLowerCase());
+
+  const handleDelete = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!isConfirmed) {
+      toast.warning("Vui lòng nhập 'XOA TAI KHOAN' hoặc email tài khoản để xác nhận.");
+      return;
+    }
+    if (
+      !window.confirm(
+        "Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản? Hành động này không thể hoàn tác.",
+      )
+    ) {
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      await deleteAccount({
+        current_password: password || null,
+        confirmation: confirmation.trim(),
+      });
+      toast.success("Tài khoản của bạn đã được xóa và thu hồi toàn bộ phiên đăng nhập.");
+      navigate("/", { replace: true });
+    } catch (cause) {
+      toast.error(
+        cause instanceof ApiError
+          ? cause.message
+          : "Không thể xóa tài khoản. Vui lòng kiểm tra lại mật khẩu hoặc xác nhận.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <>
       <PageHeading
-        title="Quản lý tài khoản & Phiên đăng nhập"
-        description="Đăng xuất hoặc kết thúc phiên hoạt động trên trình duyệt."
+        title="Xóa tài khoản"
+        description="Vô hiệu hóa vĩnh viễn tài khoản, ẩn danh thông tin cá nhân và thu hồi toàn bộ phiên đăng nhập."
       />
+      {isAdmin ? (
+        <div className="workspace-card">
+          <p>Tài khoản quản trị viên (ADMIN) không thể tự xóa từ trang này.</p>
+        </div>
+      ) : (
+        <form
+          className="workspace-card workspace-form"
+          onSubmit={(event) => void handleDelete(event)}
+        >
+          <p>
+            Sau khi xóa tài khoản, bạn sẽ không thể đăng nhập lại. Các đơn hàng
+            đã phát sinh vẫn được giữ ở dạng ẩn danh để phục vụ đối soát.
+          </p>
+          <Field label="Mật khẩu hiện tại (bỏ trống nếu chỉ đăng nhập bằng Google và xác nhận bằng email)">
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Nhập mật khẩu hiện tại"
+            />
+          </Field>
+          <Field label={`Nhập "XOA TAI KHOAN" hoặc "${user?.email ?? ""}" để xác nhận`}>
+            <input
+              required
+              value={confirmation}
+              onChange={(e) => setConfirmation(e.target.value)}
+              placeholder="XOA TAI KHOAN"
+            />
+          </Field>
+          <div className="actions">
+            <button
+              type="submit"
+              className="btn btn-dark"
+              disabled={deleting || !isConfirmed}
+            >
+              {deleting ? "Đang xóa tài khoản..." : "Xóa vĩnh viễn tài khoản"}
+            </button>
+          </div>
+        </form>
+      )}
+
       <div className="workspace-card workspace-form">
-        {/* <p>
-          Bạn đang đăng nhập phiên tài khoản bảo mật bằng JWT lưu trữ an toàn
-          trong bộ nhớ.
-        </p> */}
+        <h3>Đăng xuất phiên hiện tại</h3>
+        <p>Chỉ muốn thoát trên thiết bị này mà không xóa tài khoản?</p>
         <div className="actions">
           <button
             type="button"
-            className="btn btn-dark"
+            className="btn"
             onClick={() => {
               logout();
               notify("Đã đăng xuất khỏi tài khoản");

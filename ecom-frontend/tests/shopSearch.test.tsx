@@ -27,9 +27,9 @@ vi.mock('../src/features/product-listing/hooks/useProductListing', () => ({ useP
 }) }));
 vi.mock('../src/features/product-listing/components/FilterSidebar', () => ({ FilterSidebar: () => null }));
 vi.mock('../src/app/providers/MarketplaceProvider', () => ({ useMarketplace: () => ({
-  shops: [], publicProducts: [], followedShops: [], categoryNamesById: {}, setFollowedShops: vi.fn(),
+  shops: [], publicProducts: [], categoryNamesById: {},
 }) }));
-vi.mock('../src/app/providers/ShopProvider', () => ({ useShop: () => ({ wishlist: [], toggleWishlist: vi.fn(), addItem: vi.fn() }) }));
+vi.mock('../src/app/providers/ShopProvider', () => ({ useShop: () => ({ wishlist: [], toggleWishlist: vi.fn(), addItem: vi.fn(), followedShops: [], followedShopsLoading: false, toggleFollowShop: vi.fn() }) }));
 
 const shops = [1, 2].map((id) => ({ id: `shop-${id}`, owner_id: 'owner', name: `NAOH Shop ${id}`, slug: `shop-${id}`,
   description: `Actual shop description ${id}`, status: 'active', is_on_vacation: false }));

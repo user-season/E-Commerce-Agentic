@@ -19,7 +19,8 @@ export default function LoginPage() {
   const location = useLocation();
   const authState = location.state as AuthLocationState | null;
 
-  const { isAuthenticated, login, authError, clearAuthError } = useAuth();
+  const { isAuthenticated, login, loginWithGoogle, authError, clearAuthError } =
+    useAuth();
 
   const [fields, setFields] = useState<LoginFields>(() => ({
     email:
@@ -56,6 +57,31 @@ export default function LoginPage() {
     clearAuthError();
   };
 
+  const redirectForUser = (loggedUser: { roles: string[] }) => {
+    const rawFrom: unknown = authState?.from;
+    const validFrom =
+      typeof rawFrom === "string" &&
+      rawFrom.startsWith("/") &&
+      !rawFrom.startsWith("//")
+        ? rawFrom
+        : null;
+
+    if (loggedUser.roles.includes("ADMIN")) {
+      return validFrom && validFrom.startsWith("/admin") ? validFrom : "/admin";
+    }
+    if (loggedUser.roles.includes("SELLER")) {
+      return validFrom && validFrom.startsWith("/seller") ? validFrom : "/seller";
+    }
+    if (
+      validFrom &&
+      !validFrom.startsWith("/admin") &&
+      !validFrom.startsWith("/seller")
+    ) {
+      return validFrom;
+    }
+    return "/";
+  };
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextErrors = validateLogin(fields);
@@ -69,34 +95,20 @@ export default function LoginPage() {
     try {
       const loggedUser = await login(fields.email, fields.password);
       toast.success("Đăng nhập thành công!");
-      const rawFrom: unknown = authState?.from;
-      const validFrom =
-        typeof rawFrom === "string" &&
-        rawFrom.startsWith("/") &&
-        !rawFrom.startsWith("//")
-          ? rawFrom
-          : null;
+      navigate(redirectForUser(loggedUser), { replace: true });
+    } catch {
+      // Lỗi đã được ghi vào authError bởi AuthProvider và hiển thị qua toast
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-      let redirect = "/";
-      if (loggedUser.roles.includes("ADMIN")) {
-        redirect =
-          validFrom && validFrom.startsWith("/admin") ? validFrom : "/admin";
-      } else if (loggedUser.roles.includes("SELLER")) {
-        redirect =
-          validFrom && validFrom.startsWith("/seller") ? validFrom : "/seller";
-      } else {
-        // Customer
-        if (
-          validFrom &&
-          !validFrom.startsWith("/admin") &&
-          !validFrom.startsWith("/seller")
-        ) {
-          redirect = validFrom;
-        } else {
-          redirect = "/";
-        }
-      }
-      navigate(redirect, { replace: true });
+  const handleGoogleCredential = async (credential: string) => {
+    setSubmitting(true);
+    try {
+      const loggedUser = await loginWithGoogle(credential);
+      toast.success("Đăng nhập bằng Google thành công!");
+      navigate(redirectForUser(loggedUser), { replace: true });
     } catch {
       // Lỗi đã được ghi vào authError bởi AuthProvider và hiển thị qua toast
     } finally {
@@ -116,9 +128,9 @@ export default function LoginPage() {
       ) : (
         <>
           <GoogleAuthButton
-            onDemoClick={() =>
-              toast.info("Tính năng đăng nhập bằng Google sẽ sớm ra mắt.")
-            }
+            disabled={submitting}
+            text="signin_with"
+            onCredential={handleGoogleCredential}
           />
           <div className="auth-divider">
             <span>hoặc đăng nhập bằng email</span>

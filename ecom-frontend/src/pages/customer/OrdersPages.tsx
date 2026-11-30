@@ -2,8 +2,6 @@ import { useEffect, useState } from "react";
 import { CustomerReviewWorkspace } from "../../features/reviews/CustomerReviewWorkspace";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../../app/providers/AuthProvider";
-import { useShop } from "../../app/providers/ShopProvider";
-import { useMarketplace } from "../../app/providers/MarketplaceProvider";
 import { vnd } from "../../data/store";
 import { ordersService, reviewsService, ApiError } from "../../lib/api";
 import { useOrders, useOrderDetail } from "../../hooks/useOrders";
@@ -11,8 +9,6 @@ import {
   PageHeading,
   Pill,
   Empty,
-  Field,
-  uid,
 } from "../../features/marketplace/components/WorkspaceLayout";
 import { toast, useErrorToast } from "../../lib/toast";
 
@@ -280,128 +276,7 @@ export function OrderDetailAccountPage() {
     </>
   );
 }
-export function ReturnsPage() {
-  const shop = useShop(),
-    m = useMarketplace(),
-    auth = useAuth();
-  const [orderId, setOrderId] = useState(""),
-    [productId, setProductId] = useState(""),
-    [reason, setReason] = useState("Sản phẩm lỗi"),
-    [details, setDetails] = useState(""),
-    [evidence, setEvidence] = useState("");
-  const orders = shop
-    .getDemoOrders()
-    .filter((o) => m.orderStatuses[o.id] !== "Đã hủy");
-  const selected = orders.find((o) => o.id === orderId);
-  return (
-    <>
-      <PageHeading
-        title="Đổi trả & hoàn tiền"
-        description="Tạo yêu cầu, đính kèm tên file bằng chứng và theo dõi quyết định."
-      />
-      <div className="workspace-card workspace-form">
-        <h3>Tạo yêu cầu đổi trả</h3>
-        <Field label="Đơn hàng">
-          <select
-            value={orderId}
-            onChange={(e) => {
-              setOrderId(e.target.value);
-              setProductId("");
-            }}
-          >
-            <option value="">Chọn đơn</option>
-            {orders.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.id}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Sản phẩm">
-          <select
-            value={productId}
-            onChange={(e) => setProductId(e.target.value)}
-          >
-            <option value="">Chọn sản phẩm</option>
-            {selected?.lines.map((l) => (
-              <option key={l.key} value={l.productId}>
-                {l.product.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Lý do">
-          <select value={reason} onChange={(e) => setReason(e.target.value)}>
-            {["Sản phẩm lỗi", "Sai hàng", "Thiếu hàng", "Hư hỏng khi giao"].map(
-              (x) => (
-                <option key={x}>{x}</option>
-              ),
-            )}
-          </select>
-        </Field>
-        <Field label="Mô tả">
-          <textarea
-            rows={3}
-            value={details}
-            onChange={(e) => setDetails(e.target.value)}
-          />
-        </Field>
-        <Field label="Ảnh bằng chứng (chỉ ghi tên file demo)">
-          <input
-            type="file"
-            accept="image/*,video/*"
-            onChange={(e) => setEvidence(e.target.files?.[0]?.name ?? "")}
-          />
-        </Field>
-        <button
-          className="btn btn-dark"
-          disabled={!orderId || !productId}
-          onClick={() => {
-            m.setReturns((v) => [
-              {
-                id: uid(),
-                orderId,
-                productId: Number(productId),
-                reason,
-                details,
-                evidence,
-                status: "requested",
-                customerEmail: auth.user?.email,
-                createdAt: new Date().toISOString(),
-              },
-              ...v,
-            ]);
-            toast.success("Đã gửi yêu cầu đổi trả demo");
-            setOrderId("");
-            setDetails("");
-          }}
-        >
-          Gửi yêu cầu
-        </button>
-      </div>
-      <div className="workspace-stack">
-        {m.returns
-          .filter(
-            (r) => !r.customerEmail || r.customerEmail === auth.user?.email,
-          )
-          .map((r) => (
-            <div className="workspace-card" key={r.id}>
-              <div className="workspace-row">
-                <strong>
-                  {r.orderId} · {r.reason}
-                </strong>
-                <Pill status={r.status} />
-              </div>
-              <p>
-                {r.details || "Không có mô tả"}{" "}
-                {r.evidence && `· Bằng chứng: ${r.evidence}`}
-              </p>
-            </div>
-          ))}
-      </div>
-    </>
-  );
-}
+
 export function CustomerReviewsPage() {
   const auth = useAuth();
   return <CustomerReviewWorkspace key={auth.user?.id ?? "anonymous"} />;

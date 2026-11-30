@@ -10,7 +10,10 @@ vi.mock('../src/features/shop-search/hooks/usePublicShop', () => ({
   usePublicShop: () => seam.shopState,
 }));
 vi.mock('../src/app/providers/MarketplaceProvider', () => ({
-  useMarketplace: () => ({ shops: [], publicProducts: [], followedShops: [], categoryNamesById: {}, setFollowedShops: vi.fn() }),
+  useMarketplace: () => ({ shops: [], publicProducts: [], categoryNamesById: {} }),
+}));
+vi.mock('../src/app/providers/ShopProvider', () => ({
+  useShop: () => ({ followedShops: [], followedShopsLoading: false, toggleFollowShop: vi.fn() }),
 }));
 
 const shopId = '00000003-0000-0000-0004-000000000007';

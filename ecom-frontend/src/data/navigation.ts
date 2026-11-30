@@ -1,21 +1,19 @@
 import type { NavItem } from "../features/marketplace/components/WorkspaceLayout";
+
 export const customerNav: NavItem[] = [
   { label: "Tổng quan tài khoản", to: "/account" },
   { label: "Thông tin cá nhân", to: "/account/profile" },
   { label: "Bảo mật tài khoản", to: "/account/security" },
   { label: "Sổ địa chỉ", to: "/account/addresses" },
   { label: "Đơn hàng của tôi", to: "/account/orders" },
-  { label: "Đổi trả & hoàn tiền", to: "/account/returns" },
   { label: "Đánh giá của tôi", to: "/account/reviews" },
   { label: "Sản phẩm yêu thích", to: "/account/wishlist" },
   { label: "Cửa hàng theo dõi", to: "/account/followed-shops" },
-  { label: "Lịch sử tìm kiếm", to: "/account/search-history" },
-  { label: "Ví ưu đãi", to: "/account/vouchers" },
-  { label: "Điểm thưởng", to: "/account/loyalty" },
   { label: "Thông báo", to: "/account/notifications" },
   { label: "Tin nhắn", to: "/account/messages" },
   { label: "Xóa tài khoản", to: "/account/delete" },
 ];
+
 export const sellerNav: NavItem[] = [
   { label: "Tổng quan gian hàng", to: "/seller" },
   { label: "Đăng ký gian hàng", to: "/seller/register" },
@@ -23,11 +21,10 @@ export const sellerNav: NavItem[] = [
   { label: "Sản phẩm", to: "/seller/products" },
   { label: "Tạo sản phẩm", to: "/seller/products/new" },
   { label: "Đơn hàng", to: "/seller/orders" },
-  { label: "Đổi trả", to: "/seller/returns" },
-  { label: "Voucher gian hàng", to: "/seller/vouchers" },
   { label: "Đánh giá & phản hồi", to: "/seller/reviews" },
   { label: "Hộp thư", to: "/seller/messages" },
 ];
+
 export const adminNav: NavItem[] = [
   { label: "Dashboard toàn sàn", to: "/admin" },
   { label: "Khách hàng", to: "/admin/customers" },

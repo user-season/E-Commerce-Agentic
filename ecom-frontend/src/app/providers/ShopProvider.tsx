@@ -14,25 +14,11 @@ import {
 
 export type CartItem = { productId: number | string; variantId: string; quantity: number };
 export type CartLine = CartItem & { key: string; cartItemId?: string; product: Product; variant: Variant; unitPrice: number; lineTotal: number };
-export type DemoOrder = {
-  id: string;
-  createdAt: string;
-  addressId: string;
-  shippingId: string;
-  paymentId: string;
-  voucherCode: string;
-  subtotal: number;
-  discount: number;
-  shippingFee: number;
-  total: number;
-  lines: CartLine[];
-  customerEmail?: string;
-};
 
 const CART_KEY = 'naoh:cart:v1';
 const LEGACY_WISHLIST_KEY = 'naoh:wishlist:v1';
 const GUEST_WISHLIST_KEY = 'naoh:wishlist:guest:v1';
-const ORDERS_KEY = 'naoh:orders:v1';
+const LEGACY_ORDERS_KEY = 'naoh:orders:v1';
 const SELECTION_KEY = 'naoh:checkout-selection:v1';
 
 export const cartItemKey = (productId: number | string, variantId: string) => `${productId}::${variantId}`;
@@ -66,11 +52,6 @@ function loadWishlist(key: string): Array<number | string> {
   return Array.isArray(v) ? v.filter((id): id is string | number => typeof id === 'string' || typeof id === 'number') : [];
 }
 
-const allOrders = (): DemoOrder[] => {
-  const v = getStored(ORDERS_KEY);
-  return Array.isArray(v) ? v : [];
-};
-
 const persist = (key: string, value: unknown) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
@@ -102,15 +83,15 @@ type ShopContextValue = {
   refreshCart: () => Promise<void>;
   wishlist: Array<number | string>;
   toggleWishlist: (id: number | string) => void;
+  followedShops: string[];
+  followedShopsLoading: boolean;
+  toggleFollowShop: (shopId: string, shopName?: string) => Promise<void>;
   toast: string;
   notify: (message: string, options?: ToastVariant | ToastOptions) => void;
   dismissToast: (id?: string) => void;
   prepareCheckout: (keys: string[]) => void;
   selectedCheckoutLines: () => CartLine[];
   clearSelectedCheckout: () => void;
-  placeDemoOrder: (order: Omit<DemoOrder, 'id' | 'createdAt' | 'lines'>, lines: CartLine[]) => DemoOrder;
-  getDemoOrder: (id: string) => DemoOrder | undefined;
-  getDemoOrders: () => DemoOrder[];
 };
 
 const ShopContext = createContext<ShopContextValue | null>(null);
@@ -136,6 +117,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [serverWishlist, setServerWishlist] = useState<Array<number | string>>([]);
   const wishlistMutations = useRef(new Set<string>());
   const [wishlistAccount, setWishlistAccount] = useState<string | null>(null);
+  const [serverFollowedShops, setServerFollowedShops] = useState<string[]>([]);
+  const [followedShopsAccount, setFollowedShopsAccount] = useState<string | null>(null);
+  const [followedShopsLoading, setFollowedShopsLoading] = useState(false);
+  const followMutations = useRef(new Set<string>());
   const activeToasts = useToasts();
   const toast = activeToasts.find((item) => !item.closing)?.message ?? '';
   const notify = useCallback((message: string, options?: ToastVariant | ToastOptions) => {
@@ -147,6 +132,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const displayedWishlist = auth.status === 'authenticated'
     ? wishlistAccount === accountKey ? serverWishlist : []
     : auth.status === 'unauthenticated' ? wishlist : [];
+  const displayedFollowedShops =
+    auth.status === 'authenticated' && followedShopsAccount === accountKey
+      ? serverFollowedShops
+      : [];
 
   useEffect(() => {
     if (auth.status !== 'authenticated') {
@@ -183,17 +172,26 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [guestProductKey, isServerCart, market.ensureProducts]);
   useEffect(() => persist(GUEST_WISHLIST_KEY, wishlist), [wishlist]);
   useEffect(() => {
-    try { localStorage.removeItem(LEGACY_WISHLIST_KEY); } catch { /* storage may be unavailable */ }
+    try {
+      localStorage.removeItem(LEGACY_WISHLIST_KEY);
+      localStorage.removeItem(LEGACY_ORDERS_KEY);
+    } catch { /* storage may be unavailable */ }
   }, []);
   useEffect(() => {
     if (auth.status !== 'authenticated' || !accountKey) {
       setServerWishlist([]);
       setWishlistAccount(null);
+      setServerFollowedShops([]);
+      setFollowedShopsAccount(null);
+      setFollowedShopsLoading(false);
       return;
     }
     let active = true;
     setServerWishlist([]);
     setWishlistAccount(null);
+    setServerFollowedShops([]);
+    setFollowedShopsAccount(null);
+    setFollowedShopsLoading(true);
     usersService.listWishlist().then((ids) => {
       if (active) {
         setServerWishlist(ids);
@@ -201,6 +199,19 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       }
     }).catch((error: unknown) => {
       if (active) toastStore.error(error instanceof ApiError ? error.message : 'Không thể tải danh sách yêu thích.');
+    });
+    usersService.listFollowedShops().then((ids) => {
+      if (active) {
+        setServerFollowedShops(ids);
+        setFollowedShopsAccount(accountKey);
+      }
+    }).catch(() => {
+      if (active) {
+        setServerFollowedShops([]);
+        setFollowedShopsAccount(accountKey);
+      }
+    }).finally(() => {
+      if (active) setFollowedShopsLoading(false);
     });
     return () => { active = false; };
   }, [auth.status, accountKey]);
@@ -386,6 +397,38 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const toggleFollowShop = async (shopId: string, shopName?: string) => {
+    if (!isServerCart) {
+      toastStore.info('Vui lòng đăng nhập để theo dõi cửa hàng.');
+      return;
+    }
+    if (followedShopsAccount !== accountKey) return;
+    if (followMutations.current.has(shopId)) return;
+    followMutations.current.add(shopId);
+    const exists = serverFollowedShops.includes(shopId);
+    try {
+      if (exists) await usersService.unfollowShop(shopId);
+      else await usersService.followShop(shopId);
+      if (currentAccount.current !== accountKey) return;
+      setServerFollowedShops((previous) =>
+        exists ? previous.filter((id) => id !== shopId) : [...previous, shopId],
+      );
+      if (exists) {
+        toastStore.info(shopName ? `Đã bỏ theo dõi ${shopName}.` : 'Đã bỏ theo dõi cửa hàng.');
+      } else {
+        toastStore.success(shopName ? `Đã theo dõi ${shopName}.` : 'Đã theo dõi cửa hàng.');
+      }
+    } catch (error) {
+      if (currentAccount.current === accountKey) {
+        toastStore.error(
+          error instanceof ApiError ? error.message : 'Không thể cập nhật trạng thái theo dõi cửa hàng.',
+        );
+      }
+    } finally {
+      followMutations.current.delete(shopId);
+    }
+  };
+
   const prepareCheckout = (keys: string[]) => {
     setSelection({ key: selectionKey, keys });
     try { sessionStorage.setItem(selectionKey, JSON.stringify(keys)); } catch { /* in-memory selection still works */ }
@@ -399,20 +442,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const clearSelectedCheckout = () => {
     setSelection({ key: selectionKey, keys: [] });
     try { sessionStorage.removeItem(selectionKey); } catch { /* storage may be unavailable */ }
-  };
-
-  const placeDemoOrder = (order: Omit<DemoOrder, 'id' | 'createdAt' | 'lines'>, lines: CartLine[]): DemoOrder => {
-    const result: DemoOrder = {
-      ...order,
-      id: `DH${Date.now().toString().slice(-6)}`,
-      createdAt: new Date().toISOString(),
-      lines,
-      customerEmail: auth.user?.email,
-    };
-    const nextOrders = [result, ...allOrders()];
-    persist(ORDERS_KEY, nextOrders);
-    removeItems(lines.map(line => line.key));
-    return result;
   };
 
   const value: ShopContextValue = {
@@ -429,15 +458,15 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     refreshCart,
     wishlist: displayedWishlist,
     toggleWishlist,
+    followedShops: displayedFollowedShops,
+    followedShopsLoading: auth.status === 'loading' || followedShopsLoading,
+    toggleFollowShop,
     toast,
     notify,
     dismissToast,
     prepareCheckout,
     selectedCheckoutLines,
     clearSelectedCheckout,
-    placeDemoOrder,
-    getDemoOrder: id => allOrders().find(o => o.id === id),
-    getDemoOrders: () => allOrders(),
   };
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;

@@ -45,8 +45,8 @@ STORE_POLICIES: dict[str, dict[str, object]] = {
         "effective_date": POLICY_EFFECTIVE_DATE,
         "source": "platform_policy_handbook",
         "rules": [
-            "Khách hàng có thể yêu cầu đổi trả khi sản phẩm sai mẫu, thiếu hàng, hư hỏng trong quá trình vận chuyển hoặc lỗi kỹ thuật từ nhà sản xuất.",
-            "Cần giữ nguyên trạng sản phẩm, phụ kiện kèm theo và cung cấp hình ảnh/video minh chứng khi gửi yêu cầu.",
+            "Khách hàng có thể liên hệ trực tiếp gian hàng qua mục Tin nhắn (/account/messages) để yêu cầu đổi trả khi sản phẩm sai mẫu, thiếu hàng, hư hỏng trong quá trình vận chuyển hoặc lỗi kỹ thuật.",
+            "Cần giữ nguyên trạng sản phẩm, phụ kiện kèm theo và cung cấp hình ảnh/video minh chứng khi trao đổi với gian hàng.",
             "Thời hạn và điều kiện bảo hành cụ thể của từng mặt hàng phụ thuộc vào chính sách riêng của từng cửa hàng trên trang sản phẩm.",
         ],
     },
@@ -141,7 +141,7 @@ SELLER_POLICIES: dict[str, dict[str, object]] = {
         "rules": [
             "Sản phẩm đi qua vòng đời trạng thái: draft (nháp) → pending (chờ duyệt) → approved (đã duyệt, hiển thị công khai) hoặc rejected (bị từ chối).",
             "Bắt buộc phải có ít nhất một biến thể SKU trước khi gửi sản phẩm sang kiểm duyệt.",
-            "Chỉ có thể chỉnh sửa tên, mô tả, thêm biến thể hoặc ảnh khi sản phẩm đang ở trạng thái draft hoặc rejected; sản phẩm đang chờ duyệt (pending) hoặc đã duyệt (approved) bị khóa chỉnh sửa metadata, nhưng vẫn có thể điều chỉnh tồn kho biến thể.",
+            "Sản phẩm ở trạng thái draft, rejected hoặc approved đều có thể chỉnh sửa tên, mô tả, thêm/sửa giá và thuộc tính SKU hoặc thêm/xóa ảnh; riêng khi sửa sản phẩm đã duyệt (approved), hệ thống tự động chuyển về trạng thái pending để Admin kiểm duyệt lại. Chỉ sản phẩm đang chờ duyệt (pending) tạm khóa chỉnh sửa nội dung (vẫn điều chỉnh được tồn kho).",
             "Nếu sản phẩm bị từ chối, người bán xem lý do rejection_reason, chỉnh sửa lại trong Seller Center (/seller/products) và gửi duyệt lại.",
         ],
     },

@@ -35,14 +35,13 @@ export function Footer() {
             <Link to="/products">Tất cả sản phẩm</Link>
             <Link to="/products?sort=newest">Hàng mới về</Link>
             <Link to="/shops">Hệ thống cửa hàng</Link>
-            <Link to="/promotions">Voucher &amp; Khuyến mãi</Link>
           </div>
 
           <div>
             <h4>Hỗ trợ mua sắm</h4>
             <Link to="/cart">Giỏ hàng của tôi</Link>
             <Link to="/account/orders">Theo dõi đơn hàng</Link>
-            <Link to="/account/returns">Chính sách đổi trả</Link>
+            <Link to="/account/followed-shops">Cửa hàng theo dõi</Link>
             <Link to="/seller">Kênh người bán</Link>
           </div>
 

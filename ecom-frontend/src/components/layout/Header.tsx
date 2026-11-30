@@ -7,7 +7,6 @@ import {
   Menu,
   Search,
   ShoppingBag,
-  Sparkles,
   UserRound,
   X,
 } from "lucide-react";
@@ -304,11 +303,6 @@ export function Header({
                 </>
               )}
             </div>
-
-            <Link className="nav-right" to="/promotions">
-              <Sparkles size={14} aria-hidden="true" />
-              Ưu đãi &amp; Voucher <ArrowRight size={14} />
-            </Link>
           </div>
         </nav>
       </header>
@@ -349,7 +343,6 @@ export function Header({
               ["Trang chủ", "/"],
               ["Tất cả sản phẩm", "/products"],
               ["Cửa hàng", "/shops"],
-              ["Ưu đãi & Voucher", "/promotions"],
               ["Giỏ hàng", "/cart"],
               ...(isAdmin
                 ? [["Trang Quản trị", "/admin"]]

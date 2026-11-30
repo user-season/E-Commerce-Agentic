@@ -28,7 +28,8 @@ const emptyForm: RegisterFields = {
 export default function RegisterPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated, register, authError, clearAuthError } = useAuth();
+  const { isAuthenticated, register, loginWithGoogle, authError, clearAuthError } =
+    useAuth();
   const [fields, setFields] = useState<RegisterFields>(emptyForm);
   const [errors, setErrors] = useState<FieldErrors<RegisterFields>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -97,6 +98,25 @@ export default function RegisterPage() {
     }
   };
 
+  const handleGoogleCredential = async (credential: string) => {
+    setSubmitting(true);
+    try {
+      const loggedUser = await loginWithGoogle(credential);
+      toast.success("Đăng nhập bằng Google thành công!");
+      if (loggedUser.roles.includes("ADMIN")) {
+        navigate("/admin", { replace: true });
+      } else if (loggedUser.roles.includes("SELLER")) {
+        navigate("/seller", { replace: true });
+      } else {
+        navigate("/", { replace: true });
+      }
+    } catch {
+      // Lỗi đã được ghi vào authError bởi AuthProvider và hiển thị qua toast
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <AuthShell
       type="register"
@@ -120,9 +140,9 @@ export default function RegisterPage() {
       ) : (
         <>
           <GoogleAuthButton
-            onDemoClick={() =>
-              toast.info("Tính năng đăng nhập bằng Google sẽ sớm ra mắt.")
-            }
+            disabled={submitting}
+            text="signup_with"
+            onCredential={handleGoogleCredential}
           />
           <div className="auth-divider">
             <span>hoặc đăng ký bằng email</span>

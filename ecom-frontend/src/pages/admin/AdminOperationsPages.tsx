@@ -217,9 +217,9 @@ const SYSTEM_HEALTH_LABELS: Record<string, { label: string; description: string;
   postgres: { label: "PostgreSQL Database", description: "Kết nối lưu trữ chính (readiness check qua backend).", icon: Database },
   agent: { label: "AI Agent API", description: "Dịch vụ AI Agent xử lý hội thoại.", icon: Server },
   recommendation: { label: "Recommendation API", description: "API recommendation và trạng thái model đang triển khai.", icon: Activity },
-  recommendation_postgres: { label: "Recommendation PostgreSQL", description: "Cơ sở dữ liệu riêng của Recommendation (chưa có health probe độc lập).", icon: Database },
-  minio: { label: "MinIO Object Storage", description: "Liveness của object storage; chưa xác minh quyền truy cập bucket.", icon: Database },
-  recommendation_worker: { label: "Recommendation Worker", description: "Chưa có heartbeat tiến trình để xác nhận worker.", icon: Activity },
+  recommendation_postgres: { label: "Recommendation PostgreSQL", description: "Cơ sở dữ liệu metadata của Recommendation (SELECT 1 qua health probe).", icon: Database },
+  minio: { label: "MinIO Object Storage", description: "Liveness của object storage lưu trữ dataset và artifact mô hình.", icon: Database },
+  recommendation_worker: { label: "Recommendation Worker", description: "Trạng thái worker huấn luyện mô hình qua heartbeat định kỳ.", icon: Activity },
 };
 
 export function AdminSystemPage() {
@@ -311,7 +311,7 @@ export function AdminSystemPage() {
           <ShieldAlert size={17} />
           <span>
             API Base URL hiện tại: <code className="adm-mono">{API_BASE_URL}</code>. Endpoint này yêu cầu
-            xác thực quản trị viên; các dịch vụ chưa có health probe độc lập được đánh dấu “Chưa xác định”.
+            xác thực quản trị viên và kiểm tra trực tiếp tình trạng của toàn bộ dịch vụ lõi, database và worker.
           </span>
         </span>
       </div>

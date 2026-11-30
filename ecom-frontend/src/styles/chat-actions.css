@@ -1,0 +1,130 @@
+/* HITL Action Cards, Feedback Controls & Guest Banner */
+
+.chat-guest-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: rgba(217, 98, 66, 0.08);
+  border: 1px solid rgba(217, 98, 66, 0.22);
+  font-size: 12px;
+  color: var(--ink-muted, #5c574f);
+}
+
+.chat-guest-banner button {
+  flex: none;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--brand, #d96242);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat-action-card {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff9f6;
+  border: 1px solid rgba(217, 98, 66, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-action-card strong {
+  font-size: 13px;
+  color: var(--ink, #181c20);
+}
+
+.chat-action-card p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-muted, #5c574f);
+}
+
+.chat-action-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.chat-action-confirm {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 8px;
+  background: var(--brand, #d96242);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat-action-confirm:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.chat-action-cancel {
+  padding: 6px 12px;
+  border: 1px solid var(--border-color, #e0ddd6);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ink, #181c20);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.chat-action-status {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chat-action-status-done {
+  color: #16794c;
+}
+
+.chat-action-status-error {
+  color: #c2392b;
+}
+
+.chat-action-status-cancelled {
+  color: var(--ink-muted, #6f6a63);
+}
+
+.chat-feedback-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chat-feedback-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted, #6f6a63);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.chat-feedback-btn:hover {
+  background: rgba(24, 28, 32, 0.06);
+  color: var(--ink, #181c20);
+}
+
+.chat-feedback-btn.is-active {
+  background: rgba(217, 98, 66, 0.12);
+  border-color: rgba(217, 98, 66, 0.35);
+  color: var(--brand, #d96242);
+}

@@ -7,8 +7,13 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { authService, ApiError } from "../../lib/api";
+import { authService, usersService, ApiError } from "../../lib/api";
 import type { UserResponse } from "../../lib/api/services/authService";
+import type {
+  DeleteAccountPayload,
+  ProfileUpdate,
+} from "../../lib/api/services/usersService";
+import { tokenStore } from "../../lib/api/tokenStore";
 import { toast } from "../../lib/toast";
 
 // ─── Context types ───────────────────────────────────────────────────────────
@@ -17,6 +22,8 @@ export type AuthUser = {
   id: string;
   name: string;
   email: string;
+  phone: string | null;
+  avatarUrl: string | null;
   status: string;
   roles: string[];
 };
@@ -37,6 +44,8 @@ export type AuthContextValue = {
   hasRole: (role: string) => boolean;
   /** Đăng nhập thực qua API backend */
   login: (email: string, password: string) => Promise<AuthUser>;
+  /** Đăng nhập bằng Google ID token qua API backend */
+  loginWithGoogle: (credential: string) => Promise<AuthUser>;
   /** Đăng ký tài khoản mới qua API backend (trả về thông tin user đã tạo) */
   register: (
     full_name: string,
@@ -44,6 +53,10 @@ export type AuthContextValue = {
     password: string,
     confirm_password: string,
   ) => Promise<UserResponse>;
+  /** Cập nhật hồ sơ cá nhân lên máy chủ */
+  updateProfile: (payload: ProfileUpdate) => Promise<AuthUser>;
+  /** Xóa tài khoản hiện tại trên máy chủ */
+  deleteAccount: (payload: DeleteAccountPayload) => Promise<void>;
   /** Đăng xuất – thu hồi phiên trên server và xóa token trong bộ nhớ */
   logout: () => void;
   /** Lỗi xác thực gần nhất (null nếu không có lỗi) */
@@ -62,6 +75,8 @@ function mapUser(u: UserResponse): AuthUser {
     id: u.id,
     name: u.full_name,
     email: u.email,
+    phone: u.phone ?? null,
+    avatarUrl: u.avatar_url ?? null,
     status: u.status,
     roles,
   };
@@ -155,6 +170,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const loginWithGoogle = useCallback(async (credential: string): Promise<AuthUser> => {
+    const operation = ++authOperation.current;
+    setAuthError(null);
+    setStatus("loading");
+    try {
+      const data = await authService.loginWithGoogle(credential);
+      const mapped = mapUser(data);
+      if (operation !== authOperation.current) {
+        throw new Error("Authentication operation superseded");
+      }
+      setUser(mapped);
+      setStatus("authenticated");
+      return mapped;
+    } catch (err) {
+      if (operation === authOperation.current) {
+        setUser(null);
+        setStatus("unauthenticated");
+        const message =
+          err instanceof ApiError
+            ? err.message
+            : "Đăng nhập bằng Google thất bại";
+        setAuthError(message);
+      }
+      throw err;
+    }
+  }, []);
+
+  const updateProfile = useCallback(async (payload: ProfileUpdate): Promise<AuthUser> => {
+    const updated = await usersService.updateProfile(payload);
+    const mapped = mapUser(updated);
+    setUser(mapped);
+    return mapped;
+  }, []);
+
+  const deleteAccount = useCallback(async (payload: DeleteAccountPayload): Promise<void> => {
+    await usersService.deleteMyAccount(payload);
+    ++authOperation.current;
+    tokenStore.clear();
+    setUser(null);
+    setStatus("unauthenticated");
+  }, []);
+
   const logout = useCallback(() => {
     const operation = ++authOperation.current;
     setUser(null);
@@ -192,7 +249,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isCustomer,
         hasRole,
         login,
+        loginWithGoogle,
         register,
+        updateProfile,
+        deleteAccount,
         logout,
         authError,
         clearAuthError,

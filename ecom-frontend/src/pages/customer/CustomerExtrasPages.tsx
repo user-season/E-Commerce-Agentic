@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { useShop } from "../../app/providers/ShopProvider";
 import { useMarketplace } from "../../app/providers/MarketplaceProvider";
 import { useAuth } from "../../app/providers/AuthProvider";
-import { vnd, type Product } from "../../data/store";
+import { type Product } from "../../data/store";
 import { ProductCard } from "../../components/product/ProductCard";
 import {
   PageHeading,
@@ -11,7 +11,8 @@ import {
   Field,
 } from "../../features/marketplace/components/WorkspaceLayout";
 import { ApiError, sellerService } from "../../lib/api";
-import type { ConversationRead } from "../../lib/api/services/sellerService";
+import type { ConversationRead, ShopRead } from "../../lib/api/services/sellerService";
+import { getShop } from "../../lib/api/services/shopService";
 import { mergeMessages } from "../../features/marketplace/utils/messages";
 import { MessageHistoryButton } from "../../features/marketplace/components/MessageHistoryButton";
 import { CustomerNotificationsWorkspace } from "../../features/notifications/CustomerNotificationsWorkspace";
@@ -88,169 +89,79 @@ export function WishlistPage() {
 
 export function FollowingPage() {
   const m = useMarketplace();
+  const s = useShop();
+  const [resolvedShops, setResolvedShops] = useState<Record<string, ShopRead>>({});
+  const [loadingMissing, setLoadingMissing] = useState(false);
+
+  const missingIds = s.followedShops.filter(
+    (id) => !m.shops.some((shop) => shop.id === id) && !resolvedShops[id],
+  );
+  const missingKey = JSON.stringify(missingIds);
+
+  useEffect(() => {
+    if (!missingIds.length) return;
+    let active = true;
+    setLoadingMissing(true);
+    Promise.allSettled(missingIds.map((id) => getShop(id)))
+      .then((results) => {
+        if (!active) return;
+        const found: Record<string, ShopRead> = {};
+        results.forEach((res) => {
+          if (res.status === "fulfilled" && res.value) {
+            found[res.value.id] = res.value;
+          }
+        });
+        if (Object.keys(found).length > 0) {
+          setResolvedShops((prev) => ({ ...prev, ...found }));
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingMissing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [missingKey]);
+
+  const items = s.followedShops.map((id) => {
+    const cached = m.shops.find((shop) => shop.id === id);
+    const fetched = resolvedShops[id];
+    return {
+      id,
+      name: fetched?.name ?? cached?.name ?? `Gian hàng #${id.slice(0, 8)}`,
+    };
+  });
 
   return (
     <>
       <PageHeading
         title="Cửa hàng đang theo dõi"
-        description="Các gian hàng bạn đang quan tâm và theo dõi."
+        description="Các gian hàng bạn đang quan tâm và theo dõi (lưu đồng bộ trên máy chủ)."
       />
-      {!m.followedShops.length ? (
-        <Empty title="Bạn chưa theo dõi cửa hàng nào" />
+      {s.followedShopsLoading || loadingMissing ? (
+        <p role="status">Đang tải danh sách cửa hàng theo dõi...</p>
+      ) : !items.length ? (
+        <Empty
+          title="Bạn chưa theo dõi cửa hàng nào"
+          detail="Khám phá các gian hàng và nhấn Theo dõi để cập nhật nhanh sản phẩm mới."
+        />
       ) : (
-        m.shops
-          .filter((x) => m.followedShops.includes(x.id))
-          .map((shop) => (
+        <div className="workspace-stack">
+          {items.map((shop) => (
             <div className="workspace-card workspace-row" key={shop.id}>
               <Link to={`/shops/${shop.id}`}>
                 <b>{shop.name}</b>
               </Link>
               <button
                 type="button"
-                onClick={() => {
-                  m.setFollowedShops((v) => v.filter((id) => id !== shop.id));
-                  toast.info(`Đã bỏ theo dõi ${shop.name}.`);
-                }}
+                onClick={() => void s.toggleFollowShop(shop.id, shop.name)}
               >
                 Bỏ theo dõi
-              </button>
-            </div>
-          ))
-      )}
-    </>
-  );
-}
-
-export function SearchHistoryPage() {
-  const m = useMarketplace();
-
-  return (
-    <>
-      <PageHeading
-        title="Lịch sử tìm kiếm"
-        action={
-          m.searchHistory.length > 0 ? (
-            <button
-              type="button"
-              className="mini-link"
-              onClick={() => {
-                m.setSearchHistory([]);
-                toast.info("Đã xóa toàn bộ lịch sử tìm kiếm.");
-              }}
-            >
-              Xóa toàn bộ lịch sử
-            </button>
-          ) : undefined
-        }
-      />
-      <div className="workspace-card">
-        {m.searchHistory.length ? (
-          m.searchHistory.map((q) => (
-            <div key={q} className="workspace-row">
-              <Link to={`/products?q=${encodeURIComponent(q)}`}>{q} ↗</Link>
-              <button
-                type="button"
-                onClick={() =>
-                  m.setSearchHistory((a) => a.filter((x) => x !== q))
-                }
-              >
-                Xóa
-              </button>
-            </div>
-          ))
-        ) : (
-          <p>Không có lịch sử tìm kiếm nào.</p>
-        )}
-      </div>
-    </>
-  );
-}
-
-export function VoucherPage() {
-  const m = useMarketplace();
-  const [query, setQuery] = useState("");
-  const filtered = m.vouchers.filter(
-    (v) =>
-      v.active &&
-      (!query || v.code.toLowerCase().includes(query.toLowerCase())),
-  );
-
-  return (
-    <>
-      <PageHeading
-        title="Ví ưu đãi"
-        description="Các mã giảm giá khả dụng dành cho bạn."
-      />
-      <div className="workspace-card workspace-form">
-        <Field label="Tìm mã voucher">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Nhập mã voucher..."
-          />
-        </Field>
-      </div>
-      {filtered.length === 0 ? (
-        <div className="workspace-card">
-          <p>Hiện tại chưa có mã ưu đãi nào khả dụng.</p>
-        </div>
-      ) : (
-        <div className="address-grid">
-          {filtered.map((v) => (
-            <div className="workspace-card" key={v.id}>
-              <small className="eyebrow">
-                {v.shopId ? "ƯU ĐÃI GIAN HÀNG" : "VOUCHER TOÀN SÀN"}
-              </small>
-              <h3>{v.code}</h3>
-              <p>
-                Giảm {vnd(v.discount)} cho đơn từ {vnd(v.minSpend)}
-              </p>
-              <p>Đến ngày {v.expires}</p>
-              <button
-                type="button"
-                className="btn btn-dark"
-                onClick={() => {
-                  const saved = m.savedVouchers.includes(v.code);
-                  m.setSavedVouchers((s) =>
-                    saved ? s.filter((x) => x !== v.code) : [...s, v.code],
-                  );
-                  if (saved) {
-                    toast.info(`Đã bỏ lưu voucher ${v.code}.`);
-                  } else {
-                    toast.success(`Đã lưu voucher ${v.code}.`);
-                  }
-                }}
-              >
-                {m.savedVouchers.includes(v.code) ? "Bỏ lưu" : "Lưu voucher"}
               </button>
             </div>
           ))}
         </div>
       )}
-    </>
-  );
-}
-
-export function LoyaltyPage() {
-  const s = useShop();
-  const a = useAuth();
-  const orders = s
-    .getDemoOrders()
-    .filter((o) => !o.customerEmail || o.customerEmail === a.user?.email);
-  const points = orders.reduce((n, o) => n + Math.floor(o.total / 100000), 0);
-
-  return (
-    <>
-      <PageHeading
-        title="Điểm thưởng NAOH"
-        description="Điểm tích lũy từ các đơn hàng thành công của bạn."
-      />
-      <div className="workspace-card">
-        <span className="eyebrow">SỐ DƯ TÍCH LŨY</span>
-        <h2 style={{ fontSize: 42, margin: "8px 0" }}>{points} điểm</h2>
-        <p>Mỗi 100.000₫ giá trị đơn hàng tích lũy 1 điểm thưởng.</p>
-        <p>Đơn hàng ghi nhận: {orders.length}</p>
-      </div>
     </>
   );
 }

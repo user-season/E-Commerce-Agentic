@@ -109,8 +109,18 @@ describe('seller durable API writes', () => {
     expect(() => seller.parseVariantInput('SKU', '25', '1.5', '{}')).toThrow();
     expect(() => seller.parseVariantInput('SKU', '25', '1', '{"size":2}')).toThrow();
     await expect(seller.addSellerImage(product, 'javascript:alert(1)')).rejects.toThrow();
-    await expect(seller.saveSellerMetadata({ ...product, status: 'approved' }, 'Name', '')).rejects.toThrow();
+    await expect(seller.saveSellerMetadata({ ...product, status: 'pending' }, 'Name', '')).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
+  });
+  it('allows editing approved products and returns refreshed pending state', async () => {
+    const approved = { ...product, status: 'approved' };
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(response({ ...approved, status: 'pending' }))
+      .mockResolvedValueOnce(response({ ...approved, status: 'pending' }));
+    vi.stubGlobal('fetch', fetch);
+    const updated = await seller.saveSellerMetadata(approved, 'Updated Approved', 'New desc');
+    expect(updated.status).toBe('pending');
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
   it('persists image with server product ID and submits only after a SKU exists', async () => {
     const fetch = vi.fn().mockImplementation(() => Promise.resolve(response(product))); vi.stubGlobal('fetch', fetch);

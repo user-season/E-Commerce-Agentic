@@ -6,15 +6,39 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.application.prompts import SELLER_SYSTEM_PROMPT, SYSTEM_PROMPT
+from app.application.prompts import (
+    SELLER_SYSTEM_PROMPT,
+    SYSTEM_PROMPT,
+    build_customer_system_prompt,
+    build_seller_system_prompt,
+)
+from app.application.prompts_modes import ADMIN_SYSTEM_PROMPT, GUEST_SYSTEM_PROMPT
 from app.application.response_builder import FINAL_RESPONSE_FORMAT
 from app.application.tool_registry import ToolRegistry
-from app.application.tools import DEFAULT_TOOL_REGISTRY, SELLER_TOOL_REGISTRY
+from app.application.tools import (
+    ADMIN_TOOL_REGISTRY,
+    CUSTOMER_ACTION_TOOL_REGISTRY,
+    DEFAULT_TOOL_REGISTRY,
+    GUEST_TOOL_REGISTRY,
+    SELLER_ACTION_TOOL_REGISTRY,
+    SELLER_TOOL_REGISTRY,
+)
+
+_CUSTOMER_HITL_ADDENDUM = (
+    "When a customer explicitly asks to add an item to cart, save to wishlist, follow a shop, "
+    "or cancel an eligible order, call the matching propose_* tool (using verified IDs first) "
+    "so the UI renders a confirmation card. Never claim the mutation is already executed before confirmation."
+)
+_SELLER_HITL_ADDENDUM = (
+    "When a seller explicitly asks to advance an order, reply to a review, send a drafted reply "
+    "to a customer, or adjust SKU stock, call the matching propose_* tool (using verified IDs first) "
+    "so Seller Center renders a confirmation card. Never claim the action is already executed before confirmation."
+)
 
 
 @dataclass(frozen=True)
 class AgentProfile:
-    """Declarative configuration for a single assistant mode (customer, seller, guest, admin...)."""
+    """Declarative configuration for a single assistant mode (customer, seller, admin, guest)."""
 
     mode: str
     system_prompt: str
@@ -54,17 +78,52 @@ def build_default_profile_registry(
     *,
     customer_tools: ToolRegistry | None = None,
     seller_tools: ToolRegistry | None = None,
+    include_action_proposals: bool = False,
 ) -> AgentProfileRegistry:
-    """Build the default registry containing `customer` and `seller` profiles."""
+    """Build the registry containing `customer`, `seller`, `admin`, and `guest` profiles."""
+    resolved_customer_tools = customer_tools or (
+        CUSTOMER_ACTION_TOOL_REGISTRY if include_action_proposals else DEFAULT_TOOL_REGISTRY
+    )
+    resolved_seller_tools = seller_tools or (
+        SELLER_ACTION_TOOL_REGISTRY if include_action_proposals else SELLER_TOOL_REGISTRY
+    )
+    customer_prompt = (
+        build_customer_system_prompt(
+            allowed_tools=resolved_customer_tools.names(),
+            extra_sections=(_CUSTOMER_HITL_ADDENDUM,),
+        )
+        if include_action_proposals and customer_tools is None
+        else SYSTEM_PROMPT
+    )
+    seller_prompt = (
+        build_seller_system_prompt(
+            allowed_tools=resolved_seller_tools.names(),
+            extra_sections=(_SELLER_HITL_ADDENDUM,),
+        )
+        if include_action_proposals and seller_tools is None
+        else SELLER_SYSTEM_PROMPT
+    )
+
     return AgentProfileRegistry([
         AgentProfile(
             mode="customer",
-            system_prompt=SYSTEM_PROMPT,
-            tool_registry=customer_tools or DEFAULT_TOOL_REGISTRY,
+            system_prompt=customer_prompt,
+            tool_registry=resolved_customer_tools,
         ),
         AgentProfile(
             mode="seller",
-            system_prompt=SELLER_SYSTEM_PROMPT,
-            tool_registry=seller_tools or SELLER_TOOL_REGISTRY,
+            system_prompt=seller_prompt,
+            tool_registry=resolved_seller_tools,
+        ),
+        AgentProfile(
+            mode="admin",
+            system_prompt=ADMIN_SYSTEM_PROMPT,
+            tool_registry=ADMIN_TOOL_REGISTRY,
+        ),
+        AgentProfile(
+            mode="guest",
+            system_prompt=GUEST_SYSTEM_PROMPT,
+            tool_registry=GUEST_TOOL_REGISTRY,
+            requires_auth=False,
         ),
     ])

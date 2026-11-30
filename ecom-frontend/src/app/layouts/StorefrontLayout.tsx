@@ -38,7 +38,6 @@ export function StorefrontLayout() {
         wishlistCount={shop.wishlist.length}
         onOpenCart={() => setOpen(true)}
         onSearch={q => {
-          if (q.trim()) market.setSearchHistory(h => [q.trim(), ...h.filter(x => x !== q.trim())].slice(0, 12));
           navigate(`/products${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
         }}
         onWishlist={() => navigate('/account/wishlist')}
