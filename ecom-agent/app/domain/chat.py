@@ -56,6 +56,10 @@ class ConversationState(BaseModel):
     active_shop_id: UUID | None = None
     recent_seller_products: list[RecentItem] = Field(default_factory=list, max_length=20)
     recent_seller_orders: list[RecentItem] = Field(default_factory=list, max_length=20)
+    running_summary: str = Field(default="", max_length=2000)
+    pinned_facts: list[str] = Field(default_factory=list, max_length=12)
+    summarized_messages: int = Field(default=0, ge=0)
+    total_messages_count: int = Field(default=0, ge=0)
 
     def model_filters(self) -> dict[str, Any]:
         return self.filters.model_dump(mode="json", exclude_none=True)

@@ -34,8 +34,9 @@ class Settings(BaseSettings):
 
     MAX_TOOL_ROUNDS: int = Field(default=5, ge=1, le=8)
     MAX_HISTORY_MESSAGES: int = Field(default=12, ge=2, le=40)
+    SUMMARY_KEEP_RECENT: int = Field(default=8, ge=4, le=20)
+    SUMMARY_BATCH_SIZE: int = Field(default=4, ge=2, le=12)
     RATE_LIMIT_REQUESTS: int = Field(default=30, ge=1, le=1000)
-    GUEST_RATE_LIMIT_REQUESTS: int = Field(default=15, ge=1, le=200)
     RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
 
     def validate_runtime(self) -> None:

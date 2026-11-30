@@ -6,6 +6,7 @@ import type {
   ShopOrderRead,
 } from "../../lib/api/services/sellerService";
 import { mergeMessages } from "../../features/marketplace/utils/messages";
+import { InboxThreadList } from "../../features/marketplace/components/InboxThreadList";
 import { MessageHistoryButton } from "../../features/marketplace/components/MessageHistoryButton";
 import { SellerReviewsWorkspace } from "../../features/reviews/SellerReviewsWorkspace";
 import { vnd } from "../../data/store";
@@ -250,7 +251,10 @@ export function SellerMessagesPage() {
   const [message, setMessage] = useState<Record<string, string>>({});
   const activeShop = shops[0];
   const [offset, setOffset] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const sendLock = useRef(false);
+  const activeConversation =
+    conversations.find((item) => item.id === selectedId) ?? conversations[0] ?? null;
 
   useEffect(() => {
     if (!activeShop) return;
@@ -398,69 +402,80 @@ export function SellerMessagesPage() {
           <p>Chưa có cuộc trò chuyện nào từ khách hàng.</p>
         </div>
       ) : (
-        conversations.map((conversation) => (
-          <div className="workspace-card workspace-form" key={conversation.id}>
-            <h3>
-              {conversation.customer_name} · {conversation.customer_email}
-            </h3>
-            <MessageHistoryButton
-              conversationId={conversation.id}
-              oldestId={conversation.messages[0]?.id}
-              onError={(errMsg) => toast.error(errMsg)}
-              onMessages={(messages) =>
-                setConversations((current) =>
-                  current.map((item) =>
-                    item.id === conversation.id
-                      ? {
-                          ...item,
-                          messages: mergeMessages(item.messages, messages),
-                        }
-                      : item,
-                  ),
-                )
-              }
-            />
-            <div className="message-thread">
-              {conversation.messages.map((item) => (
-                <div
-                  className={`chat-bubble ${item.sender_id !== conversation.customer_id ? "mine" : ""}`}
-                  key={item.id}
-                >
-                  <small>
-                    {item.sender_id !== conversation.customer_id
-                      ? "Shop"
-                      : conversation.customer_name}
-                  </small>
-                  <p>{item.body}</p>
-                  <small>
-                    {new Date(item.created_at).toLocaleString("vi-VN")}
-                  </small>
-                </div>
-              ))}
-            </div>
-            <div className="actions">
-              <input
-                placeholder="Nhập câu trả lời..."
-                value={message[conversation.id] || ""}
-                onChange={(event) =>
-                  setMessage((current) => ({
-                    ...current,
-                    [conversation.id]: event.target.value,
-                  }))
+        <div className="inbox-shell">
+          <InboxThreadList
+            conversations={conversations}
+            activeId={activeConversation?.id ?? null}
+            mode="seller"
+            onSelect={(item) => setSelectedId(item.id)}
+          />
+          {activeConversation && (
+            <div className="workspace-card workspace-form" key={activeConversation.id}>
+              <div className="inbox-detail-header">
+                <h3>{activeConversation.customer_name}</h3>
+                {activeConversation.customer_email && (
+                  <small>{activeConversation.customer_email}</small>
+                )}
+              </div>
+              <MessageHistoryButton
+                conversationId={activeConversation.id}
+                oldestId={activeConversation.messages[0]?.id}
+                onError={(errMsg) => toast.error(errMsg)}
+                onMessages={(messages) =>
+                  setConversations((current) =>
+                    current.map((item) =>
+                      item.id === activeConversation.id
+                        ? {
+                            ...item,
+                            messages: mergeMessages(item.messages, messages),
+                          }
+                        : item,
+                    ),
+                  )
                 }
               />
-              <button
-                className="btn btn-dark"
-                disabled={
-                  !message[conversation.id]?.trim() || workingId !== null
-                }
-                onClick={() => void send(conversation.id)}
-              >
-                {workingId === conversation.id ? "Đang gửi…" : "Gửi"}
-              </button>
+              <div className="message-thread">
+                {activeConversation.messages.map((item) => (
+                  <div
+                    className={`chat-bubble ${item.sender_id !== activeConversation.customer_id ? "mine" : ""}`}
+                    key={item.id}
+                  >
+                    <small>
+                      {item.sender_id !== activeConversation.customer_id
+                        ? "Shop"
+                        : activeConversation.customer_name}
+                    </small>
+                    <p>{item.body}</p>
+                    <small>
+                      {new Date(item.created_at).toLocaleString("vi-VN")}
+                    </small>
+                  </div>
+                ))}
+              </div>
+              <div className="actions">
+                <input
+                  placeholder="Nhập câu trả lời..."
+                  value={message[activeConversation.id] || ""}
+                  onChange={(event) =>
+                    setMessage((current) => ({
+                      ...current,
+                      [activeConversation.id]: event.target.value,
+                    }))
+                  }
+                />
+                <button
+                  className="btn btn-dark"
+                  disabled={
+                    !message[activeConversation.id]?.trim() || workingId !== null
+                  }
+                  onClick={() => void send(activeConversation.id)}
+                >
+                  {workingId === activeConversation.id ? "Đang gửi…" : "Gửi"}
+                </button>
+              </div>
             </div>
-          </div>
-        ))
+          )}
+        </div>
       )}
     </>
   );

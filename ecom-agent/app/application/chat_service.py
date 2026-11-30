@@ -20,6 +20,7 @@ from app.application.ports import (
     InMemoryConversationLockManager,
     TurnMiddleware,
 )
+from app.application.summarizer import ConversationSummarizer
 from app.application.tool_registry import ToolRegistry
 from app.application.turn_runner import EventCallback, TurnRunner
 from app.core.config import Settings
@@ -65,6 +66,7 @@ class ChatService:
         middlewares: Sequence[TurnMiddleware] = (),
         trace_exporter: TraceExporter | None = None,
         enable_intent_routing: bool = False,
+        summarizer: ConversationSummarizer | None = None,
     ) -> None:
         if llm is None:
             if openai is None:
@@ -84,6 +86,7 @@ class ChatService:
         self.seller_tools: ToolRegistry = self.profiles.resolve("seller").tool_registry
         self.lock_manager: ConversationLockManager = lock_manager or InMemoryConversationLockManager()
         self.trace_exporter: TraceExporter = trace_exporter or LoggingTraceExporter()
+        self.summarizer = summarizer
         self.turn_runner = TurnRunner(
             settings=settings,
             llm=llm,
@@ -182,6 +185,13 @@ class ChatService:
                 page_context=page_context,
                 on_event=on_event,
             )
+            if self.summarizer is not None:
+                next_state = await self.summarizer.maybe_summarize(
+                    history=history,
+                    user_message=message,
+                    answer=response.answer,
+                    state=next_state,
+                )
             try:
                 await self._store.save_turn(
                     conversation_id, owner_id, message, response.answer, next_state,

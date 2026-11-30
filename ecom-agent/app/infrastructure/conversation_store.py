@@ -110,6 +110,11 @@ class BackendConversationStore:
             state = ConversationState.model_validate(raw_state if isinstance(raw_state, dict) else {})
         except (ValidationError, ValueError, TypeError):
             state = ConversationState()
+        total_raw = payload.get("total_messages")
+        if isinstance(total_raw, int) and total_raw >= len(messages):
+            state = state.model_copy(update={"total_messages_count": total_raw})
+        else:
+            state = state.model_copy(update={"total_messages_count": max(state.total_messages_count, len(messages))})
         return messages, state
 
     async def save_turn(

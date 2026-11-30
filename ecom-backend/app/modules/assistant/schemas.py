@@ -34,6 +34,8 @@ class AssistantConversationDetail(BaseModel):
     mode: AssistantMode
     messages: list[AssistantMessageRead] = Field(default_factory=list)
     applied_filters: dict[str, Any] = Field(default_factory=dict)
+    running_summary: str = ""
+    pinned_facts: list[str] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -42,6 +44,7 @@ class AssistantConversationContext(BaseModel):
     mode: AssistantMode
     messages: list[AssistantMessageRead] = Field(default_factory=list)
     state: dict[str, Any] = Field(default_factory=dict)
+    total_messages: int = 0
     created_at: datetime
 
 

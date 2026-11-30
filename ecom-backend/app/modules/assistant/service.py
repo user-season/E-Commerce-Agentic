@@ -136,11 +136,17 @@ def get_conversation_detail(
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
+    raw_state = conv.state if isinstance(conv.state, dict) else {}
+    raw_facts = raw_state.get("pinned_facts")
     return AssistantConversationDetail(
         id=conv.id,
         mode=conv.mode,  # type: ignore[arg-type]
         messages=_recent_messages(db, conv.id, bounded_limit),
         applied_filters=_extract_applied_filters(conv.state),
+        running_summary=str(raw_state.get("running_summary") or ""),
+        pinned_facts=[str(item) for item in raw_facts if isinstance(item, str)][:12]
+        if isinstance(raw_facts, list)
+        else [],
         created_at=conv.created_at,
     )
 
@@ -164,11 +170,20 @@ def get_conversation_context(
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
+    total_messages = int(
+        db.scalar(
+            select(func.count(AssistantMessage.id)).where(
+                AssistantMessage.conversation_id == conv.id
+            )
+        )
+        or 0
+    )
     return AssistantConversationContext(
         id=conv.id,
         mode=conv.mode,  # type: ignore[arg-type]
         messages=_recent_messages(db, conv.id, bounded_limit),
         state=conv.state if isinstance(conv.state, dict) else {},
+        total_messages=total_messages,
         created_at=conv.created_at,
     )
 

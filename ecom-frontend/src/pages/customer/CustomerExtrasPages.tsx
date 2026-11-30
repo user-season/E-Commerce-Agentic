@@ -14,6 +14,7 @@ import { ApiError, sellerService } from "../../lib/api";
 import type { ConversationRead, ShopRead } from "../../lib/api/services/sellerService";
 import { getShop } from "../../lib/api/services/shopService";
 import { mergeMessages } from "../../features/marketplace/utils/messages";
+import { InboxThreadList } from "../../features/marketplace/components/InboxThreadList";
 import { MessageHistoryButton } from "../../features/marketplace/components/MessageHistoryButton";
 import { CustomerNotificationsWorkspace } from "../../features/notifications/CustomerNotificationsWorkspace";
 import { toast } from "../../lib/toast";
@@ -294,6 +295,13 @@ export function CustomerMessagesPage() {
           ? { ...current, messages: mergeMessages(current.messages, [saved]) }
           : current,
       );
+      setConversations((current) =>
+        current.map((item) =>
+          item.id === saved.conversation_id
+            ? { ...item, messages: mergeMessages(item.messages, [saved]) }
+            : item,
+        ),
+      );
       // POST already returned the durable message; polling synchronizes later.
     } catch (cause) {
       toast.error(
@@ -319,81 +327,83 @@ export function CustomerMessagesPage() {
           <Link to="/shops">Khám phá cửa hàng để bắt đầu nhắn tin</Link>
         </div>
       ) : (
-        <div className="workspace-card workspace-form">
-          <Field label="Cuộc trò chuyện">
-            <select
-              value={shopId}
-              onChange={(event) => void selectShop(event.target.value)}
-            >
-              {conversations.map((item) => (
-                <option key={item.id} value={item.shop_id}>
-                  {item.shop_name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {selectedConversation && (
-            <MessageHistoryButton
-              key={selectedConversation.id}
-              conversationId={selectedConversation.id}
-              oldestId={selectedConversation.messages[0]?.id}
-              onError={(errMsg) => toast.error(errMsg)}
-              onMessages={(messages) =>
-                setConversation((current) =>
-                  current?.id === selectedConversation.id
-                    ? {
-                        ...current,
-                        messages: mergeMessages(current.messages, messages),
-                      }
-                    : current,
-                )
-              }
-            />
-          )}
-          <div className="message-thread">
-            {!selectedConversation?.messages.length ? (
-              <p
-                style={{
-                  color: "#9ca3af",
-                  textAlign: "center",
-                  margin: "auto",
-                }}
-              >
-                Chưa có tin nhắn nào với gian hàng này.
-              </p>
-            ) : (
-              selectedConversation.messages.map((item) => (
-                <div
-                  key={item.id}
-                  className={`chat-bubble ${item.sender_id === a.user?.id ? "mine" : ""}`}
-                >
-                  <small>
-                    {item.sender_id === a.user?.id ? "Bạn" : item.sender_name}
-                  </small>
-                  <p>{item.body}</p>
-                  <small>
-                    {new Date(item.created_at).toLocaleString("vi-VN")}
-                  </small>
-                </div>
-              ))
+        <div className="inbox-shell">
+          <InboxThreadList
+            conversations={conversations}
+            activeId={selectedConversation?.id ?? null}
+            currentUserId={a.user?.id}
+            mode="customer"
+            onSelect={(item) => selectShop(item.shop_id)}
+          />
+          <div className="workspace-card workspace-form">
+            {selectedConversation && (
+              <div className="inbox-detail-header">
+                <h3>{selectedConversation.shop_name}</h3>
+              </div>
             )}
+            {selectedConversation && (
+              <MessageHistoryButton
+                key={selectedConversation.id}
+                conversationId={selectedConversation.id}
+                oldestId={selectedConversation.messages[0]?.id}
+                onError={(errMsg) => toast.error(errMsg)}
+                onMessages={(messages) =>
+                  setConversation((current) =>
+                    current?.id === selectedConversation.id
+                      ? {
+                          ...current,
+                          messages: mergeMessages(current.messages, messages),
+                        }
+                      : current,
+                  )
+                }
+              />
+            )}
+            <div className="message-thread">
+              {!selectedConversation?.messages.length ? (
+                <p
+                  style={{
+                    color: "#9ca3af",
+                    textAlign: "center",
+                    margin: "auto",
+                  }}
+                >
+                  Chưa có tin nhắn nào với gian hàng này.
+                </p>
+              ) : (
+                selectedConversation.messages.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`chat-bubble ${item.sender_id === a.user?.id ? "mine" : ""}`}
+                  >
+                    <small>
+                      {item.sender_id === a.user?.id ? "Bạn" : item.sender_name}
+                    </small>
+                    <p>{item.body}</p>
+                    <small>
+                      {new Date(item.created_at).toLocaleString("vi-VN")}
+                    </small>
+                  </div>
+                ))
+              )}
+            </div>
+            <Field label="Nội dung tin nhắn">
+              <textarea
+                rows={3}
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                placeholder="Nhập nội dung tin nhắn..."
+              />
+            </Field>
+            <button
+              className="btn btn-dark"
+              type="button"
+              disabled={!message.trim() || !selectedConversation || sending}
+              onClick={() => void send()}
+            >
+              {sending ? "Đang gửi…" : "Gửi"}
+            </button>
           </div>
-          <Field label="Nội dung tin nhắn">
-            <textarea
-              rows={3}
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              placeholder="Nhập nội dung tin nhắn..."
-            />
-          </Field>
-          <button
-            className="btn btn-dark"
-            type="button"
-            disabled={!message.trim() || !selectedConversation || sending}
-            onClick={() => void send()}
-          >
-            {sending ? "Đang gửi…" : "Gửi"}
-          </button>
         </div>
       )}
     </>

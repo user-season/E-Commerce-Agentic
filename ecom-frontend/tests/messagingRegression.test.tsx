@@ -26,6 +26,8 @@ vi.mock('../src/lib/api', () => ({ ApiError: class extends Error {}, sellerServi
 } }));
 import { CustomerMessagesPage } from '../src/pages/customer/CustomerExtrasPages';
 import { SellerMessagesPage } from '../src/pages/seller/SellerOperationsPages';
+import { InboxThreadList } from '../src/features/marketplace/components/InboxThreadList';
+import { truncateMessagePreview } from '../src/features/marketplace/utils/messages';
 const thread = (id: string) => ({ id, shop_id: id, shop_name: id, customer_id: 'buyer', customer_name: 'Buyer', customer_email: '',
   messages: [{ id: `message-${id}`, conversation_id: id, sender_id: 'buyer', sender_name: 'Buyer', body: `History ${id}`, created_at: '2026-01-01T00:00:00Z' }] });
 function render(page: () => any) { seam.cursor = 0; const tree = page(); seam.effects.splice(0).forEach((effect) => effect()); return tree; }
@@ -54,14 +56,21 @@ describe('messaging async regressions', () => {
   it('lists only messaged contacts and switches without creating threads', async () => {
     seam.customer.mockResolvedValue([thread('a'), thread('b'), { ...thread('c'), messages: [] }]);
     render(CustomerMessagesPage); let tree = await settle(CustomerMessagesPage);
-    const select = find(tree, (node) => node.type === 'select');
-    expect(select.props.children.map((item: any) => item.props.value)).toEqual(['a', 'b']);
-    select.props.onChange({ target: { value: 'b' } });
+    const list = find(tree, (node) => node.type === InboxThreadList);
+    expect(list.props.conversations.map((item: any) => item.shop_id)).toEqual(['a', 'b']);
+    list.props.onSelect(list.props.conversations[1]);
     tree = render(CustomerMessagesPage);
-    expect(find(tree, (node) => node.type === 'select').props.value).toBe('b');
+    expect(find(tree, (node) => node.type === InboxThreadList).props.activeId).toBe('b');
     expect(JSON.stringify(tree)).toContain('History b');
     expect(seam.create).not.toHaveBeenCalled();
     expect(seam.customer).toHaveBeenCalledOnce();
+  });
+  it('truncates long last message preview cleanly with ellipsis', () => {
+    const longText = 'Xin chào shop, cho mình hỏi sản phẩm áo khoác gió chống nước size L màu đen hiện còn hàng không ạ?';
+    const preview = truncateMessagePreview(longText, 40);
+    expect(preview.length).toBeLessThanOrEqual(41);
+    expect(preview.endsWith('…')).toBe(true);
+    expect(truncateMessagePreview('Tin nhắn ngắn', 40)).toBe('Tin nhắn ngắn');
   });
   it('opens a new thread only for an explicit shop link', async () => {
     seam.query = 'shopId=c';
@@ -69,7 +78,7 @@ describe('messaging async regressions', () => {
     seam.create.mockResolvedValue({ ...thread('c'), messages: [] });
     render(CustomerMessagesPage); const tree = await settle(CustomerMessagesPage);
     expect(seam.create).toHaveBeenCalledExactlyOnceWith('c');
-    expect(find(tree, (node) => node.type === 'select').props.value).toBe('c');
+    expect(find(tree, (node) => node.type === InboxThreadList).props.activeId).toBe('c');
     expect(find(tree, (node) => node.type === 'textarea')).toBeDefined();
   });
   it('ignores an older explicit shop request after navigation', async () => {
@@ -82,7 +91,7 @@ describe('messaging async regressions', () => {
     render(CustomerMessagesPage); await settle(CustomerMessagesPage);
     resolveB(thread('b'));
     const tree = await settle(CustomerMessagesPage);
-    expect(find(tree, (node) => node.type === 'select').props.value).toBe('c');
+    expect(find(tree, (node) => node.type === InboxThreadList).props.activeId).toBe('c');
   });
   it.each([['customer', CustomerMessagesPage, 'textarea'], ['seller', SellerMessagesPage, 'input']] as const)(
     '%s clears a committed draft and displays the POST response without another GET', async (_name, page, inputType) => {
