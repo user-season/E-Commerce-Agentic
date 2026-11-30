@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -281,7 +281,7 @@ class TrainingMetadataStore:
         status: str = "idle",
         active_job_id: str | None = None,
     ) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         with self._database.session() as session:
             session.merge(
                 WorkerHeartbeatRecord(
@@ -304,7 +304,7 @@ class TrainingMetadataStore:
             return None
         last_seen = record.last_seen_at
         if last_seen.tzinfo is None:
-            last_seen = last_seen.replace(tzinfo=timezone.utc)
+            last_seen = last_seen.replace(tzinfo=UTC)
         return {
             "worker_id": record.worker_id,
             "status": record.status,

@@ -1,7 +1,11 @@
 """Composition root for configured use cases and concrete adapters."""
 
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
+
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.application.datasets import Datasets
 from app.application.models import ArtifactCache, Models
@@ -16,6 +20,8 @@ from app.infrastructure.metadata_stores import (
 )
 from app.infrastructure.object_store import MinioObjectStore
 from app.infrastructure.training_store import TrainingStore
+
+WORKER_HEARTBEAT_TTL_SECONDS = 30
 
 
 @lru_cache(maxsize=8)
@@ -79,3 +85,43 @@ def build_training_jobs() -> TrainingJobs:
 def build_models() -> Models:
     _, training, artifact_cache = _store_bundle()
     return Models(training, artifact_cache=artifact_cache)
+
+
+def get_dependency_health() -> dict[str, Any]:
+    settings = Settings()
+    db_status = "active"
+    db_latency_ms: float | None = 0.0
+    worker_status = "active" if settings.training_execution == "background" else "unavailable"
+    worker_last_seen: str | None = None
+
+    if settings.storage_backend == "minio":
+        try:
+            _, training_store = _stores()
+            ping = getattr(training_store, "ping_database", None)
+            if callable(ping):
+                db_latency_ms = float(ping())
+                db_status = "active"
+            else:
+                db_status = "unavailable"
+                db_latency_ms = None
+
+            if settings.training_execution == "worker":
+                get_hb = getattr(training_store, "get_latest_worker_heartbeat", None)
+                heartbeat = get_hb() if callable(get_hb) else None
+                if heartbeat and heartbeat.get("last_seen_at"):
+                    worker_last_seen = str(heartbeat["last_seen_at"])
+                    seen_at = datetime.fromisoformat(worker_last_seen)
+                    if seen_at.tzinfo is None:
+                        seen_at = seen_at.replace(tzinfo=UTC)
+                    if datetime.now(UTC) - seen_at <= timedelta(seconds=WORKER_HEARTBEAT_TTL_SECONDS):
+                        worker_status = "active"
+        except (SQLAlchemyError, ValueError, OSError):
+            db_status = "unavailable"
+            db_latency_ms = None
+            if settings.training_execution == "worker":
+                worker_status = "unavailable"
+
+    return {
+        "database": {"status": db_status, "latency_ms": db_latency_ms},
+        "worker": {"status": worker_status, "last_seen_at": worker_last_seen},
+    }
