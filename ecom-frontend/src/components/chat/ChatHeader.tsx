@@ -5,7 +5,7 @@ import { MODE_SHORT_LABELS } from "./chatHelpers";
 interface ChatHeaderProps {
   title: string;
   subtitle: string;
-  isGuest: boolean;
+  isAuthenticated: boolean;
   isExpanded: boolean;
   allowedModes: ChatMode[];
   activeMode: ChatMode;
@@ -19,7 +19,7 @@ interface ChatHeaderProps {
 export function ChatHeader({
   title,
   subtitle,
-  isGuest,
+  isAuthenticated,
   isExpanded,
   allowedModes,
   activeMode,
@@ -37,36 +37,38 @@ export function ChatHeader({
           <strong>{title}</strong>
           <span>{subtitle}</span>
         </div>
-        <button
-          className="chat-icon-button"
-          type="button"
-          aria-label={isExpanded ? "Thu nhỏ khung chat" : "Mở rộng khung chat"}
-          title={isExpanded ? "Thu nhỏ khung chat" : "Mở rộng khung chat"}
-          aria-pressed={isExpanded}
-          onClick={onToggleExpand}
-        >
-          {isExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-        </button>
-        {!isGuest && (
-          <button
-            className="chat-icon-button"
-            type="button"
-            aria-label="Lịch sử trò chuyện"
-            title="Lịch sử trò chuyện"
-            onClick={onToggleHistory}
-          >
-            <History size={18} />
-          </button>
+        {isAuthenticated && (
+          <>
+            <button
+              className="chat-icon-button"
+              type="button"
+              aria-label={isExpanded ? "Thu nhỏ khung chat" : "Mở rộng khung chat"}
+              title={isExpanded ? "Thu nhỏ khung chat" : "Mở rộng khung chat"}
+              aria-pressed={isExpanded}
+              onClick={onToggleExpand}
+            >
+              {isExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            </button>
+            <button
+              className="chat-icon-button"
+              type="button"
+              aria-label="Lịch sử trò chuyện"
+              title="Lịch sử trò chuyện"
+              onClick={onToggleHistory}
+            >
+              <History size={18} />
+            </button>
+            <button
+              className="chat-icon-button"
+              type="button"
+              aria-label="Cuộc trò chuyện mới"
+              title="Cuộc trò chuyện mới"
+              onClick={onNewConversation}
+            >
+              <Plus size={18} />
+            </button>
+          </>
         )}
-        <button
-          className="chat-icon-button"
-          type="button"
-          aria-label="Cuộc trò chuyện mới"
-          title="Cuộc trò chuyện mới"
-          onClick={onNewConversation}
-        >
-          <Plus size={18} />
-        </button>
         <button
           className="chat-icon-button"
           type="button"
@@ -76,7 +78,7 @@ export function ChatHeader({
           <ChevronDown size={20} />
         </button>
       </header>
-      {allowedModes.length > 1 && (
+      {isAuthenticated && allowedModes.length > 1 && (
         <div className="chat-mode-switcher" role="tablist" aria-label="Chế độ trợ lý">
           {allowedModes.map((mode) => (
             <button

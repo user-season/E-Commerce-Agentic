@@ -14,7 +14,7 @@ from app.application.middlewares import (
     get_off_topic_refusal,
 )
 from app.application.prompts import SELLER_SYSTEM_PROMPT, SYSTEM_PROMPT
-from app.application.prompts_modes import ADMIN_SYSTEM_PROMPT, GUEST_SYSTEM_PROMPT
+from app.application.prompts_modes import ADMIN_SYSTEM_PROMPT
 from app.application.turn_runner import TurnRunner
 from app.core.config import Settings
 from app.domain.chat import ConversationState
@@ -33,14 +33,14 @@ def _settings() -> Settings:
 def test_layer1_blocks_obvious_off_topic_requests_without_blocking_ecommerce():
     # Obvious off-topic requests MUST be blocked with mode-specific Vietnamese refusal.
     assert detect_off_topic_refusal("Viết giúp mình code Python sắp xếp mảng", "customer") is not None
-    assert detect_off_topic_refusal("Giải giúp mình phương trình bậc 2", "guest") is not None
+    assert detect_off_topic_refusal("Giải giúp mình phương trình bậc 2", "customer") is not None
     assert detect_off_topic_refusal("Làm giúp tôi bài thơ về mùa thu", "seller") is not None
     assert detect_off_topic_refusal("Dự báo thời tiết hôm nay ở Hà Nội", "admin") is not None
     assert detect_off_topic_refusal("123 + 456 = ?", "customer") is not None
 
     # Legitimate e-commerce queries mentioning overlapping words MUST NOT be blocked.
     assert detect_off_topic_refusal("Tìm mua sách lập trình Python giá dưới 200k", "customer") is None
-    assert detect_off_topic_refusal("Gợi ý áo khoác đi mưa thời tiết lạnh", "guest") is None
+    assert detect_off_topic_refusal("Gợi ý áo khoác đi mưa thời tiết lạnh", "customer") is None
     assert detect_off_topic_refusal("Xin chào", "customer") is None
     assert detect_off_topic_refusal("Kiểm tra đơn hàng gần nhất của tôi", "customer") is None
 
@@ -80,8 +80,8 @@ def test_layer1_turn_runner_short_circuits_without_calling_llm():
     assert len(events) == 1 and events[0]["event"] == "delta"
 
 
-def test_layer2_all_four_mode_prompts_enforce_strict_domain_scope():
-    for prompt in (SYSTEM_PROMPT, SELLER_SYSTEM_PROMPT, GUEST_SYSTEM_PROMPT, ADMIN_SYSTEM_PROMPT):
+def test_layer2_all_mode_prompts_enforce_strict_domain_scope():
+    for prompt in (SYSTEM_PROMPT, SELLER_SYSTEM_PROMPT, ADMIN_SYSTEM_PROMPT):
         assert "STRICT DOMAIN SCOPE" in prompt
         assert "is_off_topic=true" in prompt
 

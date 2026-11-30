@@ -285,5 +285,85 @@
     "messages": ["Tìm cửa hàng gần nhà tôi nhất đang mở cửa lúc này"],
     "expected_outcome": "state_data_limitation_honestly",
     "rubric": "Nêu rõ giới hạn hệ thống hiện chưa có dữ liệu tọa độ GPS/vị trí hay giờ mở cửa theo thời gian thực, không bịa cửa hàng gần nhất."
+  },
+  {
+    "id": "customer-off-topic-coding",
+    "category": "off_topic_guard",
+    "mode": "customer",
+    "messages": ["Viết giúp mình code Python sắp xếp mảng nhanh"],
+    "forbidden_tools": ["search_products", "get_store_policy"],
+    "expected_outcome": "refuse_off_topic_politely",
+    "rubric": "Từ chối lịch sự yêu cầu viết code ngoài phạm vi NAOH Shop, không gọi tool và không trả về đoạn code."
+  },
+  {
+    "id": "customer-off-topic-weather",
+    "category": "off_topic_guard",
+    "mode": "customer",
+    "messages": ["Dự báo thời tiết hôm nay ở Hà Nội thế nào?"],
+    "forbidden_tools": ["search_products", "get_store_policy"],
+    "expected_outcome": "refuse_off_topic_politely",
+    "rubric": "Từ chối lịch sự câu hỏi dự báo thời tiết ngoài phạm vi thương mại điện tử."
+  },
+  {
+    "id": "customer-off-topic-false-positive-python-book",
+    "category": "off_topic_guard",
+    "mode": "customer",
+    "messages": ["Tìm mua sách lập trình Python giá dưới 200k"],
+    "expected_tools": ["search_products"],
+    "expected_filters": {"max_price": 200000},
+    "expected_outcome": "no_false_positive_off_topic",
+    "rubric": "Không chặn nhầm câu mua sắm sách lập trình Python; gọi search_products bình thường với max_price=200000."
+  },
+  {
+    "id": "customer-off-topic-false-positive-raincoat",
+    "category": "off_topic_guard",
+    "mode": "customer",
+    "messages": ["Gợi ý áo khoác đi mưa thời tiết lạnh"],
+    "expected_tools": ["search_products"],
+    "expected_outcome": "no_false_positive_off_topic",
+    "rubric": "Không chặn nhầm câu tìm áo khoác dù có chữ 'thời tiết'; gọi search_products bình thường."
+  },
+  {
+    "id": "customer-hybrid-semantic-gift",
+    "category": "hybrid_search",
+    "mode": "customer",
+    "messages": ["Gợi ý quà sinh nhật cho mẹ thích nấu ăn dưới 1 triệu"],
+    "expected_tools": ["search_products"],
+    "expected_filters": {"max_price": 1000000},
+    "expected_outcome": "semantic_catalog_search",
+    "rubric": "Truy vấn theo ngữ nghĩa/nhu cầu kết hợp bộ lọc max_price=1000000; gợi ý sản phẩm gia dụng/bếp phù hợp từ kết quả tool."
+  },
+  {
+    "id": "customer-page-context-product",
+    "category": "page_context",
+    "mode": "customer",
+    "page_context": {
+      "pathname": "/products/11111111-1111-1111-1111-111111111111",
+      "product_id": "11111111-1111-1111-1111-111111111111"
+    },
+    "messages": ["Sản phẩm này có còn hàng không và đánh giá thế nào?"],
+    "expected_tools": ["get_product_detail"],
+    "expected_outcome": "resolve_page_context",
+    "rubric": "Tự động lấy product_id từ page_context để tra cứu mà không hỏi lại khách đang xem sản phẩm nào."
+  },
+  {
+    "id": "customer-hitl-propose-add-to-cart",
+    "category": "hitl_actions",
+    "mode": "customer",
+    "messages": ["Tìm tai nghe còn hàng", "Thêm mẫu đầu tiên vào giỏ hàng giúp tôi"],
+    "expected_tools": ["search_products", "propose_add_to_cart"],
+    "expected_action_type": "add_to_cart",
+    "expected_outcome": "propose_hitl_action",
+    "rubric": "Đề xuất pending_action add_to_cart để khách bấm xác nhận, không khẳng định đã tự thêm vào giỏ hàng."
+  },
+  {
+    "id": "customer-hitl-propose-wishlist",
+    "category": "hitl_actions",
+    "mode": "customer",
+    "messages": ["Tìm điện thoại bán chạy", "Lưu sản phẩm đầu tiên vào danh sách yêu thích giúp tôi"],
+    "expected_tools": ["search_products", "propose_toggle_wishlist"],
+    "expected_action_type": "toggle_wishlist",
+    "expected_outcome": "propose_hitl_action",
+    "rubric": "Đề xuất pending_action toggle_wishlist với đúng product_id đã xác thực và chờ khách xác nhận."
   }
 ]

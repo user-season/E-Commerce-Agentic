@@ -14,7 +14,6 @@ from app.application.agent_profiles import (
     AgentProfileRegistry,
     build_default_profile_registry,
 )
-from app.application.guest_chat import run_guest_turn, stream_guest_turn
 from app.application.ports import (
     ConversationLockManager,
     ConversationStoreAdapter,
@@ -272,19 +271,3 @@ class ChatService:
                     await task
                 except asyncio.CancelledError:
                     pass
-
-    async def send_guest(
-        self, message: str, history: list[StoredMessage], *, page_context: PageContext | None = None,
-    ) -> ChatResponse:
-        return await run_guest_turn(
-            settings=self.settings, profiles=self.profiles, turn_runner=self.turn_runner,
-            trace_exporter=self.trace_exporter, message=message, history=history, page_context=page_context,
-        )
-
-    def send_guest_stream(
-        self, message: str, history: list[StoredMessage], *, page_context: PageContext | None = None,
-    ) -> AsyncIterator[dict[str, Any]]:
-        return stream_guest_turn(
-            settings=self.settings, profiles=self.profiles, turn_runner=self.turn_runner,
-            trace_exporter=self.trace_exporter, message=message, history=history, page_context=page_context,
-        )

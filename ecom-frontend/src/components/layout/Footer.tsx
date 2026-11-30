@@ -48,7 +48,6 @@ export function Footer() {
           <div>
             <h4>Liên hệ NAOH</h4>
             <p>Email: hello@naoh.example</p>
-            <p>Hỗ trợ khách hàng: 8:00 – 22:00 hằng ngày</p>
             <div className="trust-line">
               <ShieldCheck size={16} /> Mua sắm an tâm · Minh bạch giá
             </div>

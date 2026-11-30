@@ -14,13 +14,11 @@ interface ChatMessageListProps {
   messages: ChatMessage[];
   welcomeMessage: string;
   quickPrompts: string[];
-  isGuest: boolean;
   isSending: boolean;
   statusMessage: string;
   streamingAnswer: string;
   messagesEndRef: RefObject<HTMLDivElement | null>;
   onQuickPrompt: (prompt: string) => void;
-  onLoginClick: () => void;
   onConfirmAction: (messageId: number) => void;
   onCancelAction: (messageId: number) => void;
   onFeedback: (messageId: number, value: "up" | "down") => void;
@@ -30,26 +28,17 @@ export function ChatMessageList({
   messages,
   welcomeMessage,
   quickPrompts,
-  isGuest,
   isSending,
   statusMessage,
   streamingAnswer,
   messagesEndRef,
   onQuickPrompt,
-  onLoginClick,
   onConfirmAction,
   onCancelAction,
   onFeedback,
 }: ChatMessageListProps) {
   return (
     <>
-      {isGuest && (
-        <div className="chat-guest-banner">
-          <span>Đăng nhập để xem đơn hàng, giỏ hàng &amp; lưu lịch sử chat.</span>
-          <button type="button" onClick={onLoginClick}>Đăng nhập</button>
-        </div>
-      )}
-
       {messages.length === 0 && (
         <div className="chat-welcome">
           <p>{welcomeMessage}</p>
@@ -146,7 +135,7 @@ export function ChatMessageList({
               onCancel={() => onCancelAction(message.id)}
             />
           )}
-          {!isGuest && message.role === "assistant" && message.traceId && (
+          {message.role === "assistant" && message.traceId && (
             <div className="chat-feedback-row" aria-label="Đánh giá câu trả lời">
               <button
                 type="button"

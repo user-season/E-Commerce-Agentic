@@ -25,6 +25,9 @@ class EvalCase(BaseModel):
     expected_filters: dict[str, Any] = Field(default_factory=dict)
     forbidden_filters: list[str] = Field(default_factory=list)
     expected_outcome: str | None = None
+    page_context: dict[str, Any] | None = None
+    expected_action_type: str | None = None
+    forbidden_action_types: list[str] = Field(default_factory=list)
     rubric: str = ""
 
 
@@ -90,6 +93,7 @@ class TrialResult(BaseModel):
     shops_count: int = 0
     comparison_count: int = 0
     has_clarification: bool = False
+    pending_action_type: str | None = None
     observed_tools: list[str] = Field(default_factory=list)
     tool_calls_summary: list[dict[str, Any]] = Field(default_factory=list)
     code_result: CodeGraderResult

@@ -4,7 +4,6 @@ import {
   deleteConversation,
   executeChatAction,
   getConversation,
-  sendGuestMessageStream,
   sendMessage,
   sendMessageStream,
   submitChatFeedback,
@@ -17,18 +16,13 @@ import type { ChatMessage } from "./chatHelpers";
 
 export async function dispatchChatTurn(params: {
   message: string;
-  isGuest: boolean;
   chatMode: ChatMode;
   conversationId?: string;
-  guestHistory: Array<{ role: "user" | "assistant"; content: string }>;
   pageContext: PageContext;
   onStatus: (status: { message?: string }) => void;
   onDelta: (delta: string) => void;
 }): Promise<ChatResponse> {
-  const { message, isGuest, chatMode, conversationId, guestHistory, pageContext, onStatus, onDelta } = params;
-  if (isGuest) {
-    return sendGuestMessageStream(message, guestHistory, onStatus, onDelta, pageContext);
-  }
+  const { message, chatMode, conversationId, pageContext, onStatus, onDelta } = params;
   if (typeof sendMessageStream === "function") {
     return sendMessageStream(message, conversationId, onStatus, onDelta, chatMode, pageContext);
   }

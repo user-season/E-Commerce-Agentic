@@ -1,4 +1,4 @@
-export type ChatMode = "customer" | "seller" | "admin" | "guest";
+export type ChatMode = "customer" | "seller" | "admin";
 
 export interface PageContext {
   pathname: string;

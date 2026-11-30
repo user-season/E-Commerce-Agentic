@@ -35,7 +35,7 @@ from app.infrastructure.telemetry import JsonlTraceExporter, TurnTrace
 def test_offline_audit_customer_seller_and_all_suites_reach_full_coverage():
     cust = run_offline_audit(suite="customer")
     assert cust["all_passed"] is True, cust
-    assert cust["total_cases"] == 32
+    assert cust["total_cases"] == 40
     assert cust["tool_coverage_rate"] == 1.0
     assert cust["uncovered_tools"] == []
     assert cust["schema_issues"] == []
@@ -43,7 +43,7 @@ def test_offline_audit_customer_seller_and_all_suites_reach_full_coverage():
 
     seller = run_offline_audit(suite="seller")
     assert seller["all_passed"] is True, seller
-    assert seller["total_cases"] == 16
+    assert seller["total_cases"] == 22
     assert len(seller["registered_tools"]) == 13
     assert seller["tool_coverage_rate"] == 1.0
     assert seller["uncovered_tools"] == []
@@ -52,8 +52,8 @@ def test_offline_audit_customer_seller_and_all_suites_reach_full_coverage():
 
     both = run_offline_audit(suite="all")
     assert both["all_passed"] is True, both
-    assert both["total_cases"] == 48
-    assert both["passed_cases"] == 48
+    assert both["total_cases"] == 62
+    assert both["passed_cases"] == 62
     assert both["unsupported_outcomes"] == []
 
 

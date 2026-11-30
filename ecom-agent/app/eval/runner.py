@@ -24,7 +24,12 @@ from typing import Any
 import httpx
 
 from app.application.prompts import SELLER_SYSTEM_PROMPT, SYSTEM_PROMPT
-from app.application.tools import CHAT_TOOLS, SELLER_CHAT_TOOLS
+from app.application.tools import (
+    CHAT_TOOLS,
+    CUSTOMER_PROPOSAL_REGISTRY,
+    SELLER_CHAT_TOOLS,
+    SELLER_PROPOSAL_REGISTRY,
+)
 from app.core.config import get_settings
 from app.domain.policies import SELLER_POLICIES, STORE_POLICIES
 from app.eval.calibration import export_blind_calibration_csv, score_calibration
@@ -107,6 +112,10 @@ def _audit_single_mode(
     policy_topics: list[str],
 ) -> dict[str, Any]:
     tool_names = {tool["name"] for tool in tools}
+    extra_proposal_names = set(
+        SELLER_PROPOSAL_REGISTRY.names() if mode == "seller" else CUSTOMER_PROPOSAL_REGISTRY.names()
+    )
+    valid_tool_names = tool_names | extra_proposal_names
     covered_tools: set[str] = set()
     results: list[CaseEvaluation] = []
     categories: dict[str, int] = {}
@@ -128,14 +137,14 @@ def _audit_single_mode(
 
         expected_tools = case.get("expected_tools", [])
         if expected_tools:
-            unknown = [name for name in expected_tools if name not in tool_names]
+            unknown = [name for name in expected_tools if name not in valid_tool_names]
             if unknown:
                 failures.append(f"references unregistered tools: {unknown}")
             covered_tools.update(name for name in expected_tools if name in tool_names)
 
         forbidden_tools = case.get("forbidden_tools", [])
         if forbidden_tools:
-            unknown_forb = [name for name in forbidden_tools if name not in tool_names]
+            unknown_forb = [name for name in forbidden_tools if name not in valid_tool_names]
             if unknown_forb:
                 failures.append(f"forbidden_tools references unregistered tools: {unknown_forb}")
 
@@ -418,6 +427,8 @@ async def _execute_trial(
             body["mode"] = "seller"
         if conversation_id:
             body["conversation_id"] = conversation_id
+        if case.page_context:
+            body["page_context"] = case.page_context
         try:
             response = await client.post(endpoint, headers=headers, json=body)
             if response.status_code != 200:

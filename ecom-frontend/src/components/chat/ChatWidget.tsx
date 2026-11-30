@@ -53,7 +53,6 @@ export function ChatWidget() {
   const [selectedMode, setSelectedMode] = useState<ChatMode | null>(null);
 
   const chatMode: ChatMode = resolveActiveChatMode(selectedMode, allowedModes);
-  const isGuest = chatMode === "guest";
   const meta = getModeMeta(chatMode);
 
   const requestVersion = useRef(0);
@@ -78,8 +77,8 @@ export function ChatWidget() {
   }, [closePanel, isOpen]);
 
   useEffect(() => {
-    if (isOpen && !showHistory) inputRef.current?.focus();
-  }, [isOpen, showHistory]);
+    if (isOpen && auth.isAuthenticated && !showHistory) inputRef.current?.focus();
+  }, [isOpen, auth.isAuthenticated, showHistory]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -106,7 +105,7 @@ export function ChatWidget() {
   }, [chatMode]);
 
   const refreshConversations = useCallback(async () => {
-    if (isGuest || typeof listConversations !== "function") return;
+    if (!auth.isAuthenticated || typeof listConversations !== "function") return;
     setIsLoadingHistory(true);
     try {
       setConversations(await listConversations(20, chatMode));
@@ -115,7 +114,7 @@ export function ChatWidget() {
     } finally {
       setIsLoadingHistory(false);
     }
-  }, [isGuest, chatMode]);
+  }, [auth.isAuthenticated, chatMode]);
 
   const startNewConversation = useCallback(() => {
     requestVersion.current += 1;
@@ -156,12 +155,11 @@ export function ChatWidget() {
 
   const submitMessageText = async (rawMessage: string) => {
     const message = rawMessage.trim();
-    if (isSending || !message || message.length > MAX_MESSAGE_LENGTH) return;
+    if (!auth.isAuthenticated || isSending || !message || message.length > MAX_MESSAGE_LENGTH) return;
 
     const version = requestVersion.current;
     const previousConversationId = conversationId;
     const pageContext = extractPageContext(location.pathname);
-    const guestHistory = messages.map((m) => ({ role: m.role, content: m.content }));
     setInput("");
     setShowHistory(false);
     setStatusMessage("Trợ lý đang trả lời…");
@@ -180,17 +178,15 @@ export function ChatWidget() {
     try {
       const response = await dispatchChatTurn({
         message,
-        isGuest,
         chatMode,
         conversationId: previousConversationId,
-        guestHistory,
         pageContext,
         onStatus,
         onDelta,
       });
       if (version !== requestVersion.current) return;
       setStreamingAnswer("");
-      if (!isGuest) setConversationId(response.conversation_id);
+      setConversationId(response.conversation_id);
       setMessages((current) => [
         ...current,
         buildAssistantMessage(++nextMessageId.current, response),
@@ -230,7 +226,7 @@ export function ChatWidget() {
           <ChatHeader
             title={meta.title}
             subtitle={meta.subtitle}
-            isGuest={isGuest}
+            isAuthenticated={auth.isAuthenticated}
             isExpanded={isExpanded}
             allowedModes={allowedModes}
             activeMode={chatMode}
@@ -242,7 +238,22 @@ export function ChatWidget() {
           />
 
           <div className="chat-messages" role="log" aria-live="polite" aria-relevant="additions">
-            {showHistory && !isGuest ? (
+            {!auth.isAuthenticated ? (
+              <div className="chat-welcome">
+                <p>Đăng nhập để trò chuyện với trợ lý mua sắm.</p>
+                <button
+                  className="chat-login-button"
+                  type="button"
+                  onClick={() =>
+                    navigate("/auth/login", {
+                      state: { from: location.pathname + location.search },
+                    })
+                  }
+                >
+                  Đăng nhập
+                </button>
+              </div>
+            ) : showHistory ? (
               <ChatHistoryPanel
                 conversations={conversations}
                 isLoading={isLoadingHistory}
@@ -255,17 +266,11 @@ export function ChatWidget() {
                 messages={messages}
                 welcomeMessage={meta.welcome}
                 quickPrompts={meta.quickPrompts}
-                isGuest={isGuest}
                 isSending={isSending}
                 statusMessage={statusMessage}
                 streamingAnswer={streamingAnswer}
                 messagesEndRef={messagesEndRef}
                 onQuickPrompt={(prompt) => void submitMessageText(prompt)}
-                onLoginClick={() =>
-                  navigate("/auth/login", {
-                    state: { from: location.pathname + location.search },
-                  })
-                }
                 onConfirmAction={(id) => void confirmChatAction(id, messages, setMessages)}
                 onCancelAction={(id) => cancelChatAction(id, setMessages)}
                 onFeedback={(id, val) => void sendTurnFeedback(id, val, messages, setMessages)}
@@ -273,13 +278,15 @@ export function ChatWidget() {
             )}
           </div>
 
-          <ChatComposer
-            input={input}
-            isSending={isSending}
-            inputRef={inputRef}
-            onChange={setInput}
-            onSubmit={handleSubmit}
-          />
+          {auth.isAuthenticated && (
+            <ChatComposer
+              input={input}
+              isSending={isSending}
+              inputRef={inputRef}
+              onChange={setInput}
+              onSubmit={handleSubmit}
+            />
+          )}
         </section>
       )}
 

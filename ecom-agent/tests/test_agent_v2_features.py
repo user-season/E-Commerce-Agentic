@@ -166,10 +166,9 @@ def test_hitl_proposal_records_pending_action_and_executor_runs_it():
     assert len(calls) == 1
 
 
-def test_profile_registry_includes_guest_and_admin_modes():
+def test_profile_registry_includes_authenticated_modes_only():
     registry = build_default_profile_registry(include_action_proposals=True)
-    assert registry.get("guest").mode == "guest"
-    assert "search_products" in registry.get("guest").tool_registry.names()
+    assert registry.get("guest") is None
     assert "get_admin_dashboard" in registry.get("admin").tool_registry.names()
     assert "propose_add_to_cart" in registry.get("customer").tool_registry.names()
     assert SELLER_PROPOSAL_REGISTRY.names()[0] in registry.get("seller").tool_registry.names()

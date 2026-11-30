@@ -106,6 +106,10 @@ def test_backend_gateway_enforces_roles_before_forwarding_to_agent(client, db, m
     _, cust_headers = register_and_login(client, "gw-cust@example.com")
     _, admin_headers = _make_admin(client, db, email="gw-admin@example.com")
 
+    # Unauthenticated users cannot access assistant chat or removed guest endpoints.
+    assert client.post("/api/v1/assistant/chat/messages", json={"message": "hello"}).status_code == 401
+    assert client.post("/api/v1/assistant/chat/guest/messages", json={"message": "hello"}).status_code == 404
+
     # Customer is blocked with 403 at backend BEFORE calling agent.
     assert client.post(
         "/api/v1/assistant/chat/messages",

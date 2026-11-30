@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Annotated
-from uuid import NAMESPACE_DNS, UUID, uuid5
+from uuid import UUID
 
 import jwt
 from fastapi import Depends, HTTPException, Request
@@ -63,29 +63,6 @@ def enforce_rate_limit(
     if not get_rate_limiter(request, settings).allow(user_id):
         raise HTTPException(status_code=429, detail="Too many requests, please try again later")
     return user_id
-
-
-def get_guest_rate_limiter(request: Request, settings: Settings) -> RateLimiter:
-    limiter: RateLimiter | None = getattr(request.app.state, "guest_rate_limiter", None)
-    if limiter is None:
-        limiter = UserRateLimiter(
-            settings.GUEST_RATE_LIMIT_REQUESTS,
-            settings.RATE_LIMIT_WINDOW_SECONDS,
-        )
-        request.app.state.guest_rate_limiter = limiter
-    return limiter
-
-
-def enforce_guest_rate_limit(
-    request: Request,
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    client_ip = forwarded or (request.client.host if request.client else "unknown")
-    guest_key = uuid5(NAMESPACE_DNS, f"guest:{client_ip}")
-    if not get_guest_rate_limiter(request, settings).allow(guest_key):
-        raise HTTPException(status_code=429, detail="Too many requests, please try again later")
-    return client_ip
 
 
 def get_chat_service(request: Request) -> ChatService:

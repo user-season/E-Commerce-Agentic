@@ -12,14 +12,13 @@ from app.application.prompts import (
     build_customer_system_prompt,
     build_seller_system_prompt,
 )
-from app.application.prompts_modes import ADMIN_SYSTEM_PROMPT, GUEST_SYSTEM_PROMPT
+from app.application.prompts_modes import ADMIN_SYSTEM_PROMPT
 from app.application.response_builder import FINAL_RESPONSE_FORMAT
 from app.application.tool_registry import ToolRegistry
 from app.application.tools import (
     ADMIN_TOOL_REGISTRY,
     CUSTOMER_ACTION_TOOL_REGISTRY,
     DEFAULT_TOOL_REGISTRY,
-    GUEST_TOOL_REGISTRY,
     SELLER_ACTION_TOOL_REGISTRY,
     SELLER_TOOL_REGISTRY,
 )
@@ -119,11 +118,5 @@ def build_default_profile_registry(
             mode="admin",
             system_prompt=ADMIN_SYSTEM_PROMPT,
             tool_registry=ADMIN_TOOL_REGISTRY,
-        ),
-        AgentProfile(
-            mode="guest",
-            system_prompt=GUEST_SYSTEM_PROMPT,
-            tool_registry=GUEST_TOOL_REGISTRY,
-            requires_auth=False,
         ),
     ])

@@ -192,15 +192,15 @@ const answer = true
     expect(markup).toContain('href="/shops/shop-1"');
   });
 
-  it("exposes guest chat composer with login banner and hides history for guests", () => {
+  it("renders a login action for unauthenticated users and does not expose the composer", () => {
     seam.location = { pathname: "/products", search: "?q=headphones" };
     seam.isOpen = true;
 
     const markup = renderWidget();
 
-    expect(markup).toContain("Đăng nhập để xem đơn hàng");
+    expect(markup).toContain("Đăng nhập để trò chuyện");
     expect(markup).toContain('aria-label="Đóng trợ lý mua sắm"');
-    expect(markup).toContain('id="chat-message-input"');
+    expect(markup).not.toContain('id="chat-message-input"');
     expect(markup).not.toContain('aria-label="Lịch sử trò chuyện"');
   });
 

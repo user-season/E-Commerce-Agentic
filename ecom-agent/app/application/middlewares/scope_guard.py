@@ -8,11 +8,6 @@ from uuid import UUID
 from app.domain.chat import ChatMode, ChatResponse, ConversationState
 
 OFF_TOPIC_REFUSALS: dict[str, str] = {
-    "guest": (
-        "Xin lỗi, tôi là trợ lý mua sắm của NAOH Shop nên chỉ hỗ trợ tìm kiếm sản phẩm, "
-        "so sánh, xem thông tin cửa hàng và giải đáp chính sách mua sắm. "
-        "Tôi không thể thực hiện các yêu cầu ngoài phạm vi này."
-    ),
     "customer": (
         "Xin lỗi, tôi là trợ lý mua sắm của NAOH Shop nên chỉ hỗ trợ tìm kiếm/so sánh sản phẩm, "
         "giỏ hàng, đơn hàng, cửa hàng và chính sách của hệ thống. "

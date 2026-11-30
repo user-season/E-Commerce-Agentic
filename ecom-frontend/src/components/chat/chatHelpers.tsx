@@ -29,13 +29,6 @@ export type ChatMessage = {
 
 export const MAX_MESSAGE_LENGTH = 4000;
 
-const GUEST_QUICK_PROMPTS = [
-  "Sản phẩm bán chạy nhất",
-  "Gợi ý tai nghe dưới 1 triệu",
-  "Chính sách đổi trả hàng",
-  "Phí vận chuyển được tính như thế nào?",
-];
-
 const CUSTOMER_QUICK_PROMPTS = [
   "Sản phẩm bán chạy nhất",
   "Kiểm tra giỏ hàng của tôi",
@@ -58,7 +51,6 @@ const ADMIN_QUICK_PROMPTS = [
 ];
 
 export const MODE_SHORT_LABELS: Record<ChatMode, string> = {
-  guest: "Khách",
   customer: "Mua sắm",
   seller: "Người bán",
   admin: "Quản trị",
@@ -68,7 +60,7 @@ export function getAllowedChatModes(
   isAuthenticated: boolean,
   roles?: string[] | null,
 ): ChatMode[] {
-  if (!isAuthenticated) return ["guest"];
+  if (!isAuthenticated) return [];
   const normalized = new Set((roles ?? []).map((r) => r.toUpperCase()));
   const modes: ChatMode[] = ["customer"];
   if (normalized.has("SELLER")) modes.push("seller");
@@ -83,7 +75,7 @@ export function resolveActiveChatMode(
   if (selectedMode && allowedModes.includes(selectedMode)) {
     return selectedMode;
   }
-  return allowedModes[0] ?? "guest";
+  return allowedModes[0] ?? "customer";
 }
 
 const UUID_PATTERN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
@@ -118,13 +110,6 @@ export function getModeMeta(mode: ChatMode) {
         subtitle: "Giám sát vận hành, kiểm duyệt & hiệu năng AI",
         welcome: "Xin chào quản trị viên! Bạn cần kiểm tra chỉ số nào?",
         quickPrompts: ADMIN_QUICK_PROMPTS,
-      };
-    case "guest":
-      return {
-        title: "Trợ lý mua sắm",
-        subtitle: "Tư vấn sản phẩm & chính sách (chế độ khách)",
-        welcome: "Xin chào! Tôi có thể giúp bạn tìm sản phẩm hoặc giải đáp chính sách ngay.",
-        quickPrompts: GUEST_QUICK_PROMPTS,
       };
     default:
       return {

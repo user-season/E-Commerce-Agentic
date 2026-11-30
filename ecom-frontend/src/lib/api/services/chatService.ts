@@ -166,29 +166,6 @@ export async function sendMessageStream(
   return readChatSseStream(response, onStatus, onDelta);
 }
 
-export async function sendGuestMessageStream(
-  message: string,
-  history: Array<{ role: "user" | "assistant"; content: string }>,
-  onStatus?: (status: ChatStatusEvent) => void,
-  onDelta?: (delta: string) => void,
-  pageContext?: PageContext,
-): Promise<ChatResponse> {
-  const response = await fetch(assistantUrl("/chat/guest/messages/stream"), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "text/event-stream",
-    },
-    body: JSON.stringify({
-      message,
-      history: history.slice(-8),
-      ...(pageContext ? { page_context: pageContext } : {}),
-    }),
-  });
-  await throwIfNotOk(response);
-  return readChatSseStream(response, onStatus, onDelta);
-}
-
 export async function executeChatAction(
   actionId: string,
   actionType: string,

@@ -144,18 +144,6 @@ async def gateway_send_message_stream(request: Request, db: DB, user: CurrentUse
     return await _proxy_sse("/chat/messages/stream", request, json_body=body)
 
 
-@router.post("/guest/messages")
-async def gateway_send_guest_message(request: Request):
-    body = await request.json()
-    return await _proxy_json("POST", "/chat/guest/messages", request, json_body=body, include_auth=False)
-
-
-@router.post("/guest/messages/stream")
-async def gateway_send_guest_message_stream(request: Request):
-    body = await request.json()
-    return await _proxy_sse("/chat/guest/messages/stream", request, json_body=body, include_auth=False)
-
-
 @router.get("/conversations")
 async def gateway_list_conversations(
     request: Request,

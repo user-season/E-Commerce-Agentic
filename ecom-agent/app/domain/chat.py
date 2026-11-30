@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.domain.actions import PendingAction
 from app.domain.catalog import ProductCard, SearchProductsArgs, ShopCard
 
-ChatMode = Literal["customer", "seller", "admin", "guest"]
+ChatMode = Literal["customer", "seller", "admin"]
 
 
 class PageContext(BaseModel):
@@ -31,23 +31,6 @@ class ChatRequest(BaseModel):
     @field_validator("message")
     @classmethod
     def message_must_not_be_blank(cls, value: str) -> str:
-        if not value:
-            raise ValueError("message must not be blank")
-        return value
-
-
-class GuestChatRequest(BaseModel):
-    """Stateless/ephemeral guest chat request using public catalog & policy tools only."""
-
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
-    message: str = Field(min_length=1, max_length=2000)
-    history: list["StoredMessage"] = Field(default_factory=list, max_length=10)
-    page_context: PageContext | None = None
-
-    @field_validator("message")
-    @classmethod
-    def guest_message_must_not_be_blank(cls, value: str) -> str:
         if not value:
             raise ValueError("message must not be blank")
         return value

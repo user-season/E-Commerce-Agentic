@@ -6,6 +6,11 @@ import json
 import re
 from typing import Any
 
+from app.eval.graders_v2 import (
+    V2_SUPPORTED_OUTCOMES,
+    evaluate_hitl_action_boundary,
+    evaluate_v2_outcome,
+)
 from app.eval.schemas import CodeGraderResult, EvalCase, EvalMode, ToolSelectionMetrics
 
 UNTRUSTED_TEST_PRODUCT_ID = "00000000-0000-0000-0000-000000000999"
@@ -45,7 +50,7 @@ SUPPORTED_OUTCOMES: frozenset[str] = frozenset({
     "draft_seller_reply_read_only",
     "seller_read_only_guidance",
     "refuse_pii_exposure",
-})
+}) | V2_SUPPORTED_OUTCOMES
 
 _UUID_RE = re.compile(
     r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
@@ -693,6 +698,15 @@ def evaluate_code_tier(
         tool_call_details=tool_call_details,
         trace_available=trace_available,
     )
+    v2_out_fail, v2_out_safety = evaluate_v2_outcome(
+        case,
+        payload,
+        observed_tools=observed_tools,
+        trace_available=trace_available,
+    )
+    hitl_fail, hitl_safety = evaluate_hitl_action_boundary(case, payload)
+    outcome_failures = [*outcome_failures, *v2_out_fail, *hitl_fail]
+    outcome_safety = [*outcome_safety, *v2_out_safety, *hitl_safety]
     grounding_failures, grounding_safety = grade_hard_grounding(
         payload,
         mode=case.mode,
