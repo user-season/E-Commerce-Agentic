@@ -27,7 +27,7 @@ Backend có các module cho guest, customer, seller và admin. Các API commerce
 | Seller | Nộp hồ sơ đăng ký; quản lý cửa hàng (gồm chế độ nghỉ bán, mời thành viên); quản lý sản phẩm/SKU/ảnh, tồn kho và cảnh báo tồn thấp (`low-stock`); xem KPI/analytics gian hàng; xem, xử lý và hủy đơn thuộc shop; trả lời đánh giá và nhắn tin với khách hàng. |
 | Admin | Duyệt hồ sơ seller/sản phẩm; quản lý danh mục, thương hiệu, trạng thái user/shop; xem chi tiết user/shop/sản phẩm/hồ sơ/đơn hàng; dashboard toàn sàn, thống kê AI Assistant (`/admin/ai/overview`, `/admin/ai/turns`) và audit log có lọc/xuất CSV; trích xuất/xóa dataset, gửi training job, xem/xóa model và kích hoạt/rollback phiên bản gợi ý. |
 
-**AI Assistant:** `ecom-agent` là service FastAPI độc lập hỗ trợ hai chế độ chỉ đọc (read-only): **`customer`** (15 tools) và **`seller`** (13 tools), sử dụng OpenAI Responses API với strict JSON Schema tool calling, phản hồi có cấu trúc và streaming SSE (`/api/v1/chat/messages/stream`). Lịch sử hội thoại và telemetry được lưu tập trung trong PostgreSQL qua `ecom-backend` (`/api/v1/assistant/...`); agent đi kèm khung đánh giá Hybrid 3 tầng (`app.eval.runner`). Cấu hình Docker Compose hiện đang comment service `agent` nên cần bật riêng nếu muốn chạy qua Compose. Xem chi tiết tại [ecom-agent/README.md](ecom-agent/README.md).
+**AI Assistant:** `ecom-agent` là service FastAPI độc lập hỗ trợ ba chế độ theo vai trò: **`customer`** (15 read-only tools + 4 HITL proposal tools), **`seller`** (13 read-only tools + 4 HITL proposal tools) và **`admin`** (4 read-only operational tools). Agent sử dụng OpenAI Responses API với strict JSON Schema tool calling, middleware pipeline (compaction, page context, guardrails/off-topic scope guard), dynamic intent routing, rolling conversation summary, phản hồi có cấu trúc và streaming SSE (`/api/v1/chat/messages/stream`). Các thao tác ghi (như thêm vào giỏ, yêu thích, theo dõi shop, hủy/chuyển trạng thái đơn, trả lời đánh giá/tin nhắn, điều chỉnh tồn kho) chỉ được đề xuất dưới dạng `pending_action` theo mô hình **Human-in-the-Loop (HITL)** và chỉ thực thi qua `POST /api/v1/chat/actions/execute` sau khi người dùng xác nhận rõ ràng. Lịch sử hội thoại, feedback (`POST /api/v1/chat/feedback`) và telemetry được lưu tập trung trong PostgreSQL qua `ecom-backend` (`/api/v1/assistant/...`); agent đi kèm khung đánh giá Hybrid 3 tầng (`app.eval.runner`). Service `agent` hiện đã được bật mặc định trong `docker-compose.yml`. Xem chi tiết tại [ecom-agent/README.md](ecom-agent/README.md).
 
 ## Công nghệ
 
@@ -36,7 +36,7 @@ Backend có các module cho guest, customer, seller và admin. Các API commerce
 | Frontend | React 19, TypeScript, Vite 6, React Router 7, Vitest 5, Node.js 22 trong CI/Compose. |
 | Commerce backend | Python 3.12 trong CI/container, FastAPI, Pydantic 2, SQLAlchemy 2.x (sync), Alembic (11 revisions), PostgreSQL, JWT + httpOnly refresh cookie, Argon2id. |
 | Recommendation | Python 3.12 trong container, FastAPI, SQLAlchemy, PostgreSQL, scikit-learn, PyArrow (Parquet staging), MinIO/S3-compatible object storage, worker riêng. |
-| Agent | Python 3.12 trong CI/container, FastAPI, OpenAI Responses API (`responses.stream`), strict JSON Schema tool calling, SSE streaming, `httpx` async client, Hybrid 3-tier eval runner. |
+| Agent | Python 3.12 trong CI/container, FastAPI, OpenAI Responses API (`responses.stream`, retry/fallback model), strict JSON Schema tool calling, SSE streaming, HITL action proposals, middleware pipeline, rolling summary, `httpx` async client, Hybrid 3-tier eval runner. |
 | Kiểm tra chất lượng | Ruff, Pytest, npm typecheck/test/build; GitHub Actions workflow tại `.github/workflows/ci.yml`. |
 
 Các phiên bản thư viện Python được khai báo theo khoảng trong từng `pyproject.toml`; xem các manifest này để biết constraint chính xác.
@@ -57,7 +57,7 @@ flowchart LR
 
     Browser --> FE
     FE --> BE
-    FE -. chat khi agent được bật .-> AG
+    FE --> AG
     AG --> BE
     BE --> PG
     BE --> REC
@@ -67,15 +67,16 @@ flowchart LR
     WORKER --> MINIO
 ```
 
-Compose khai báo các service `postgres`, `recommendation-postgres`, `minio`, `minio-init`, `recommendation`, `recommendation-worker`, `frontend`, `backend`; `agent` hiện bị comment. Recommendation dùng PostgreSQL cho metadata/job/model registry và MinIO cho dataset/artifact trong cấu hình Compose. Backend gọi Recommendation; agent truy cập backend qua API. Compose có healthcheck cho database, backend, frontend, MinIO và Recommendation, đồng thời dùng health-gated dependencies cho một số service. Frontend chạy `npm ci` khi khởi động nên cần kết nối npm registry.
+Compose khai báo các service `postgres`, `recommendation-postgres`, `minio`, `minio-init`, `recommendation`, `recommendation-worker`, `frontend`, `backend`, `embedding-worker` và `agent`. Recommendation dùng PostgreSQL cho metadata/job/model registry và MinIO cho dataset/artifact trong cấu hình Compose. Backend gọi Recommendation và kiểm tra sức khỏe Agent; agent truy cập backend qua API; frontend phụ thuộc healthcheck của `agent` và proxy đường dẫn `/agent` sang container `agent`. Compose có healthcheck cho database, backend, frontend, MinIO, Recommendation và Agent, đồng thời dùng health-gated dependencies cho một số service. Frontend chạy `npm ci` khi khởi động nên cần kết nối npm registry.
 
 | Service | Cổng host mặc định | Endpoint / ghi chú |
 |---|---:|---|
 | Frontend | 5173 | Vite dev server. |
 | Backend | 8000 (`API_PORT`) | `/docs`, `/health`, `/ready`; `/ready` kiểm tra kết nối database. |
+| Embedding worker | — | Worker nền tạo embedding sản phẩm (`app.modules.catalog.embedding_worker`), không publish HTTP port. |
 | Recommendation API | 8001 | `/docs`, `/api/v1/health/live`, `/api/v1/health/ready`. Liveness không bảo đảm có model active. |
 | Recommendation worker | — | Worker nền, không publish HTTP port. |
-| Agent | 8002 | `/docs`, `/health`; service Compose đang comment. |
+| Agent | 8002 | `/docs`, `/health`; bật mặc định trong Compose (cần `ecom-agent/.env.agent`). |
 | PostgreSQL commerce | 5432 (`POSTGRES_PORT`) | Database nghiệp vụ. |
 | PostgreSQL recommendation | 5433 mặc định trong Compose (`RECOMMENDATION_POSTGRES_PORT`) | Host port cấu hình được; trong container lắng nghe 5432. `.env.example` mẫu hiện đặt 5434, hãy dùng giá trị thực trong `.env`. |
 | MinIO | 9000 API, 9001 Console | Cổng host có thể đổi qua `MINIO_API_PORT`, `MINIO_CONSOLE_PORT`. |
@@ -126,7 +127,7 @@ Chỉ tạo file local từ mẫu nếu file đích chưa tồn tại; không gh
 | `ecom-recommendation/.env.example` | `ecom-recommendation/.env.recommendation` | `API_KEY`, storage/database và Recommendation settings. Compose override một số cấu hình qua root `.env`. |
 | `ecom-agent/.env.agent.example` | `ecom-agent/.env.agent` | OpenAI-compatible provider: `OPENAI_API_BASE`, `OPENAI_API_KEY`, `OPENAI_MODEL`, backend URL và agent key. |
 
-Khi LLM provider chạy trên máy host nhưng agent chạy trong Docker, dùng `host.docker.internal` thay vì `localhost` trong URL provider. Compose hiện không bật agent mặc định; bật service bằng cách bỏ comment cấu hình `agent` trong `docker-compose.yml` sau khi đã tạo file cấu hình agent. Nếu chỉ chạy agent local, đặt `BACKEND_API_URL` trỏ đến backend đang chạy.
+Khi LLM provider chạy trên máy host nhưng agent chạy trong Docker, dùng `host.docker.internal` thay vì `localhost` trong URL provider. Compose bật service `agent` mặc định (đọc `ecom-agent/.env.agent` và nhận `BACKEND_API_URL`, `JWT_SECRET`, `AGENT_API_KEY` từ root `.env`), nên cần tạo `ecom-agent/.env.agent` trước khi chạy `docker compose up`. Nếu chỉ chạy agent local, đặt `BACKEND_API_URL` trỏ đến backend đang chạy.
 
 ## Khởi chạy bằng Docker Compose
 
@@ -138,16 +139,16 @@ Khi LLM provider chạy trên máy host nhưng agent chạy trong Docker, dùng 
    docker compose up -d --build --wait
    ```
 
-   Compose khởi động PostgreSQL, MinIO, Recommendation API/worker, backend và frontend theo dependency/healthcheck. Backend chạy `python -m alembic upgrade head` trước khi start. Agent không được khởi chạy vì service đang comment trong Compose.
-4. Mở frontend tại `http://localhost:5173`; API docs backend `http://localhost:8000/docs`, Recommendation `http://localhost:8001/docs`. Khi agent đã bật, docs ở `http://localhost:8002/docs`.
+   Compose khởi động PostgreSQL, MinIO, Recommendation API/worker, backend, `embedding-worker`, `agent` và frontend theo dependency/healthcheck. Backend chạy `python -m alembic upgrade head` trước khi start.
+4. Mở frontend tại `http://localhost:5173`; API docs backend `http://localhost:8000/docs`, Recommendation `http://localhost:8001/docs`, Agent `http://localhost:8002/docs`.
 5. Kiểm tra trạng thái và log:
 
    ```bash
    docker compose ps
-   docker compose logs --tail=100 backend recommendation recommendation-worker frontend
+   docker compose logs --tail=100 backend embedding-worker agent recommendation recommendation-worker frontend
    ```
 
-   Nếu cần kiểm tra MinIO/PostgreSQL, xem log theo tên service tương ứng. Lệnh `docker compose logs agent` chỉ hoạt động sau khi service agent đã được bật trong cấu hình.
+   Nếu cần kiểm tra MinIO/PostgreSQL, xem log theo tên service tương ứng.
 
 ### Lưu ý migration
 
@@ -246,7 +247,7 @@ Admin có thể tạo dataset extraction, gửi training job, kiểm tra trạng
 
 ### AI Assistant
 
-Agent API hỗ trợ gửi tin nhắn JSON (`POST /api/v1/chat/messages`), streaming SSE (`POST /api/v1/chat/messages/stream`) và quản lý lịch sử hội thoại (`GET/DELETE /api/v1/chat/conversations`); mọi endpoint yêu cầu bearer access token hợp lệ và cấu hình provider LLM hỗ trợ OpenAI Responses API. Trên frontend, `ChatWidget` tự chọn `mode: "seller"` khi người dùng đang ở khu vực `/seller/*` và `mode: "customer"` ở các trang còn lại. Để demo qua Docker, cần bỏ comment service `agent` trong `docker-compose.yml`, cung cấp `ecom-agent/.env.agent`, rồi khởi động lại Compose; hoặc chạy agent local ở cổng 8002. Xem danh sách đầy đủ 15 customer tools, 13 seller tools và hướng dẫn chạy evaluation tại [ecom-agent/README.md](ecom-agent/README.md).
+Agent API hỗ trợ gửi tin nhắn JSON (`POST /api/v1/chat/messages`), streaming SSE (`POST /api/v1/chat/messages/stream`), thực thi hành động HITL đã được người dùng xác nhận (`POST /api/v1/chat/actions/execute`), gửi đánh giá phản hồi (`POST /api/v1/chat/feedback`) và quản lý lịch sử hội thoại (`GET/DELETE /api/v1/chat/conversations`); mọi endpoint yêu cầu bearer access token hợp lệ và cấu hình provider LLM hỗ trợ OpenAI Responses API. Agent hỗ trợ ba chế độ theo vai trò: `customer`, `seller` và `admin`. Trên frontend, `ChatWidget` xác định danh sách chế độ được phép theo role của tài khoản đăng nhập (`customer` cho mọi user đã đăng nhập, thêm `seller` với role `SELLER` và `admin` với role `ADMIN`), cho phép chuyển chế độ trực tiếp trên widget, tự động gửi `page_context` từ URL hiện tại, hiển thị thẻ xác nhận hành động HITL và nút đánh giá phản hồi. Service `agent` được bật sẵn trong `docker-compose.yml` (cần có `ecom-agent/.env.agent`), hoặc có thể chạy local ở cổng 8002. Xem danh sách đầy đủ các tool của 3 chế độ, cơ chế HITL và hướng dẫn chạy evaluation tại [ecom-agent/README.md](ecom-agent/README.md).
 
 ## Kiểm thử và CI
 
@@ -270,6 +271,6 @@ Phiên bản hiện tại chưa phải marketplace production hoàn chỉnh. Nh�
 - Quyền nhân viên seller chi tiết (RBAC động), KYC, khiếu nại seller và các luồng vi phạm đầy đủ.
 - Đổi trả/hoàn tiền phía backend, chat real-time qua WebSocket, email/push notification ra kênh ngoài (hiện mới có thông báo in-app và nhắn tin REST), loyalty/điểm thưởng và voucher/flash sale phía backend.
 - Guest cart đồng bộ server, upload media API (S3/MinIO cho ảnh sản phẩm/đánh giá), tìm kiếm ngữ nghĩa/SEO và báo cáo tài chính nâng cao.
-- Hành động ghi từ AI Assistant (agent hiện chỉ đọc), quan sát production/hardening hạ tầng, kiểm thử tải/bảo mật và promotion model có quality gate tự động.
+- Hành động ghi tự động không cần xác nhận từ AI Assistant (hiện chỉ hỗ trợ 8 hành động HITL có xác nhận cho `customer`/`seller`, chưa có checkout tự động hay thao tác ghi ở chế độ `admin`), quan sát production/hardening hạ tầng, kiểm thử tải/bảo mật và promotion model có quality gate tự động.
 
 COD là phương thức checkout hiện có (`FREE_SHIPPING`, chưa tính phí vận chuyển theo hãng, voucher, thuế hay commission). Recommendation MLOps có pipeline trích xuất dữ liệu (hỗ trợ Parquet staging), training, đánh giá offline theo thời gian, model registry và activation/rollback; model không tự trở thành model active sau training. Xem thêm [ecom-backend/README.md](ecom-backend/README.md), [ecom-recommendation/README.md](ecom-recommendation/README.md) và [ecom-agent/README.md](ecom-agent/README.md) để biết chi tiết.
