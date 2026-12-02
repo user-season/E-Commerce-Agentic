@@ -66,7 +66,12 @@ export async function request<T = unknown>(
   { data, params, headers, ...rest }: RequestOptions = {},
 ): Promise<T> {
   const url = buildUrl(path, params);
-  const isRefreshRequest = new URL(url).pathname.endsWith("/auth/refresh");
+  const pathname = new URL(url).pathname;
+  const skipAuthRefresh =
+    pathname.endsWith("/auth/refresh") ||
+    pathname.endsWith("/auth/login") ||
+    pathname.endsWith("/auth/google") ||
+    pathname.endsWith("/auth/register");
 
   const send = (token: string | null) => {
     const mergedHeaders: HeadersInit = {
@@ -86,7 +91,7 @@ export async function request<T = unknown>(
   const sentToken = tokenStore.get();
   const sentGeneration = tokenStore.generation();
   let response = await send(sentToken);
-  if (response.status === 401 && !isRefreshRequest) {
+  if (response.status === 401 && !skipAuthRefresh) {
     if (tokenStore.generation() !== sentGeneration) {
       throw new Error("Authentication operation superseded");
     }

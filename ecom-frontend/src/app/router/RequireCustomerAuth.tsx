@@ -8,14 +8,13 @@ interface Props {
 }
 
 /**
- * RequireCustomerAuth – Cổng bảo vệ chỉ dành cho khách hàng:
+ * RequireCustomerAuth – Cổng bảo vệ cho khu vực mua sắm cá nhân (/account/*, /checkout):
  * - Bắt buộc phải xác thực (nếu chưa đăng nhập -> chuyển sang /auth/login).
- * - Không cho Admin hoặc Seller truy cập vào trang cá nhân của khách hàng:
- *   + Admin truy cập -> tự động chuyển hướng về /admin.
- *   + Seller truy cập -> tự động chuyển hướng về /seller.
+ * - Cho phép cả Khách hàng (CUSTOMER) và Người bán (SELLER) mua sắm, thanh toán và quản lý đơn mua như người dùng bình thường.
+ * - Admin truy cập -> tự động chuyển hướng về /admin.
  */
 export function RequireCustomerAuth({ children }: Props) {
-  const { isAuthenticated, status, isAdmin, isSeller } = useAuth();
+  const { isAuthenticated, status, isAdmin } = useAuth();
   const location = useLocation();
 
   if (status === "loading") {
@@ -32,13 +31,8 @@ export function RequireCustomerAuth({ children }: Props) {
     );
   }
 
-  // Phân quyền chặt chẽ: không để admin hay seller vào trang khách hàng
   if (isAdmin) {
     return <Navigate to="/admin" replace />;
-  }
-
-  if (isSeller) {
-    return <Navigate to="/seller" replace />;
   }
 
   return <>{children}</>;

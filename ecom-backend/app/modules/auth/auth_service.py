@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import logging
 import secrets
 from uuid import UUID
 
@@ -27,6 +28,7 @@ from app.modules.users.user_models import User
 GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
 GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 _google_jwk_client = jwt.PyJWKClient(GOOGLE_JWKS_URL, cache_keys=True, lifespan=3600)
+logger = logging.getLogger(__name__)
 
 
 def register(db: Session, data: RegisterRequest) -> User:
@@ -95,15 +97,22 @@ def verify_google_id_token(credential: str, client_id: str) -> dict:
             signing_key.key,
             algorithms=["RS256"],
             audience=client_id,
+            leeway=60,
             options={"require": ["exp", "sub", "email"]},
         )
     except (jwt.PyJWTError, ValueError) as exc:
+        logger.warning("Google ID token verification failed (%s): %s", type(exc).__name__, exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid Google credential",
         ) from exc
 
     if claims.get("iss") not in GOOGLE_ISSUERS or not claims.get("email_verified"):
+        logger.warning(
+            "Google ID token rejected: iss=%r email_verified=%r",
+            claims.get("iss"),
+            claims.get("email_verified"),
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Unverified Google account",

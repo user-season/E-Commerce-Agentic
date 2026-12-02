@@ -49,6 +49,7 @@ export async function confirmChatAction(
   messageId: number,
   messages: ChatMessage[],
   setMessages: Dispatch<SetStateAction<ChatMessage[]>>,
+  onActionSuccess?: (actionType: string) => void,
 ): Promise<void> {
   const target = messages.find((m) => m.id === messageId);
   if (!target?.pendingAction || typeof executeChatAction !== "function") return;
@@ -68,8 +69,12 @@ export async function confirmChatAction(
           : m,
       ),
     );
-    if (result.success) toast.success(result.message);
-    else toast.error(result.message);
+    if (result.success) {
+      toast.success(result.message);
+      onActionSuccess?.(target.pendingAction.action_type);
+    } else {
+      toast.error(result.message);
+    }
   } catch {
     setMessages((prev) =>
       prev.map((m) =>

@@ -186,7 +186,7 @@ export function SellerProductFormPage() {
           () => saveSellerMetadata(product, form.name, form.description.trim()),
           isApproved
             ? "Đã lưu thay đổi và chuyển sản phẩm sang Chờ duyệt."
-            : "Đã lưu tên và mô tả trên máy chủ.",
+            : "Đã lưu tên và mô tả.",
         );
       }
       return;
@@ -196,7 +196,7 @@ export function SellerProductFormPage() {
       const saved = await createSellerDraft({ ...form, name: form.name.trim(), description: form.description.trim() || null, brand_id: form.brand_id || null });
       // The server UUID immediately lives in the URL. Later SKU/image failures cannot create another draft.
       navigate(`/seller/products/${saved.id}/edit`, { replace: true });
-      toast.success("Đã tạo bản nháp trên máy chủ. Tiếp tục thêm SKU và ảnh bên dưới; bản nháp vẫn tồn tại nếu thao tác sau thất bại.");
+      toast.success("Đã tạo bản nháp. Tiếp tục thêm SKU và ảnh bên dưới; bản nháp vẫn tồn tại nếu thao tác sau thất bại.");
     } catch (e) { toast.error(errorText(e)); }
     finally { lock.current = false; setBusy(false); }
   };
@@ -211,7 +211,7 @@ export function SellerProductFormPage() {
       () => addSellerVariant(product!, payload),
       isApproved
         ? "Đã thêm SKU mới và chuyển sản phẩm sang Chờ duyệt."
-        : "Đã lưu SKU và tồn ban đầu trên máy chủ.",
+        : "Đã lưu SKU và tồn ban đầu.",
       () => setVariant({ sku: "", price: "", stock: "0", attributes: "{}" }),
     );
   };
@@ -221,7 +221,7 @@ export function SellerProductFormPage() {
       () => updateSellerVariant(product, variantId, payload),
       isApproved
         ? "Đã cập nhật SKU và chuyển sản phẩm sang Chờ duyệt."
-        : "Đã cập nhật thông tin SKU trên máy chủ.",
+        : "Đã cập nhật thông tin SKU.",
     );
   };
   const saveImage = (event: FormEvent) => {
@@ -231,7 +231,7 @@ export function SellerProductFormPage() {
       () => addSellerImage(product!, imageUrl),
       isApproved
         ? "Đã thêm URL ảnh và chuyển sản phẩm sang Chờ duyệt."
-        : "Đã lưu URL ảnh trên máy chủ.",
+        : "Đã lưu URL ảnh.",
       () => setImageUrl(""),
     );
   };
@@ -270,7 +270,7 @@ export function SellerProductFormPage() {
             </div>
             <Field label="Mô tả"><textarea rows={5} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
             <p>{id ? (isApproved ? "Lưu thay đổi tên hoặc mô tả sẽ đưa sản phẩm về trạng thái Chờ duyệt để Admin duyệt lại." : "Có thể chỉnh sửa tên và mô tả khi sản phẩm ở trạng thái bản nháp, bị từ chối hoặc đã duyệt.") : "Sau khi tạo bản nháp, tiếp tục thêm SKU và ảnh tại URL có ID máy chủ. Chưa có SKU thì chưa gửi duyệt được."}</p>
-            <button className="btn btn-dark" type="submit">{busy ? "Đang lưu..." : id ? (isApproved ? "Lưu & gửi duyệt lại" : "Lưu tên và mô tả") : "Tạo bản nháp trên máy chủ"}</button>
+            <button className="btn btn-dark" type="submit">{busy ? "Đang lưu..." : id ? (isApproved ? "Lưu & gửi duyệt lại" : "Lưu tên và mô tả") : "Tạo bản nháp"}</button>
           </fieldset>
         </form>
         {product && <>

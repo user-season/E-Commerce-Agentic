@@ -32,7 +32,11 @@ import {
 } from "./chatHelpers";
 import "../../styles/chat-actions.css";
 
-export function ChatWidget() {
+export function ChatWidget({
+  onActionSuccess,
+}: {
+  onActionSuccess?: (actionType: string) => void;
+} = {}) {
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -271,7 +275,9 @@ export function ChatWidget() {
                 streamingAnswer={streamingAnswer}
                 messagesEndRef={messagesEndRef}
                 onQuickPrompt={(prompt) => void submitMessageText(prompt)}
-                onConfirmAction={(id) => void confirmChatAction(id, messages, setMessages)}
+                onConfirmAction={(id) =>
+                  void confirmChatAction(id, messages, setMessages, onActionSuccess)
+                }
                 onCancelAction={(id) => cancelChatAction(id, setMessages)}
                 onFeedback={(id, val) => void sendTurnFeedback(id, val, messages, setMessages)}
               />

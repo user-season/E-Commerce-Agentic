@@ -22,3 +22,17 @@ it("uses the local backend when no API URL is configured", async () => {
 
   expect(API_BASE_URL).toBe("http://localhost:8000/api/v1");
 });
+
+it("aligns loopback API hostname with browser hostname to keep refresh cookies same-site", async () => {
+  const { resolveApiBaseUrl } = await import("../src/lib/api/config");
+
+  expect(resolveApiBaseUrl("http://127.0.0.1:8000/api/v1", "localhost")).toBe(
+    "http://localhost:8000/api/v1",
+  );
+  expect(resolveApiBaseUrl("http://localhost:8000/api/v1", "127.0.0.1")).toBe(
+    "http://127.0.0.1:8000/api/v1",
+  );
+  expect(resolveApiBaseUrl("https://api.naoh.vn/api/v1", "localhost")).toBe(
+    "https://api.naoh.vn/api/v1",
+  );
+});

@@ -154,7 +154,7 @@ services:
     restart: unless-stopped
     environment:
       AGENT_PROXY_TARGET: http://agent:8002
-      VITE_API_BASE_URL: http://127.0.0.1:${API_PORT:-8000}/api/v1
+      VITE_API_BASE_URL: http://localhost:${API_PORT:-8000}/api/v1
       VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
       - "127.0.0.1:5173:5173"
@@ -183,7 +183,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173","http://localhost:3000"]}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173","http://localhost:3000","http://127.0.0.1:3000"]}
       AGENT_API_KEY: ${AGENT_API_KEY:?Set AGENT_API_KEY in .env}
       AGENT_BASE_URL: http://agent:8002
       RECOMMENDATION_BASE_URL: http://recommendation:8001

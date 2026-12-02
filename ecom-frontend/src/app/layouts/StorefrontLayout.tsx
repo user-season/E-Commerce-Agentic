@@ -55,7 +55,14 @@ export function StorefrontLayout() {
       <Outlet />
       <Footer />
       <CartDrawer open={open} onClose={() => setOpen(false)} />
-      <ChatWidget key={auth.user?.id ?? "guest"} />
+      <ChatWidget
+        key={auth.user?.id ?? "guest"}
+        onActionSuccess={(actionType) => {
+          if (actionType === "add_to_cart") {
+            void shop.refreshCart?.();
+          }
+        }}
+      />
       <ToastViewport legacyMessage={shop.toast} onDismissLegacy={shop.dismissToast} />
     </>
   );

@@ -189,7 +189,7 @@ export function Header({
                         Seller Center
                       </Link>
                     )}
-                    {isCustomer && (
+                    {(isCustomer || isSeller) && !isAdmin && (
                       <>
                         <Link to="/account" onClick={() => setAccountOpen(false)}>
                           Tài khoản của tôi
@@ -206,12 +206,14 @@ export function Header({
                         >
                           Sổ địa chỉ
                         </Link>
-                        <Link
-                          to="/seller/register"
-                          onClick={() => setAccountOpen(false)}
-                        >
-                          Đăng ký mở gian hàng
-                        </Link>
+                        {!isSeller && (
+                          <Link
+                            to="/seller/register"
+                            onClick={() => setAccountOpen(false)}
+                          >
+                            Đăng ký mở gian hàng
+                          </Link>
+                        )}
                       </>
                     )}
                   </div>
@@ -346,8 +348,12 @@ export function Header({
               ["Giỏ hàng", "/cart"],
               ...(isAdmin
                 ? [["Trang Quản trị", "/admin"]]
-                : isSeller
-                ? [["Kênh người bán", "/seller"]]
+                : isSeller && accountName
+                ? [
+                    ["Kênh người bán", "/seller"],
+                    ["Tài khoản", "/account"],
+                    ["Đơn hàng", "/account/orders"],
+                  ]
                 : isCustomer && accountName
                 ? [
                     ["Tài khoản", "/account"],
