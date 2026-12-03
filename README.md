@@ -282,3 +282,8 @@ COD là phương thức checkout hiện có (`FREE_SHIPPING`, chưa tính phí v
 - OpenAI — Structured Outputs (ép schema JSON nghiêm ngặt cho phản hồi và tool calling): [Structured Outputs Guide](https://platform.openai.com/docs/guides/structured-outputs)
 - Anthropic Engineering — Thiết kế kiến trúc Agent & tối ưu công cụ (Agent-Computer Interface): [Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents)
 - Anthropic Engineering — Khung đánh giá Agent đa tầng (`pass@k` / `pass^k`, hybrid graders, transcript review): [Demystifying Evals for AI Agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)
+
+https://sreference.com/latency-percentiles/
+https://arxiv.org/pdf/2411.15594
+https://huggingface.co/learn/cookbook/en/llm_judge
+https://deepeval.com/blog/llm-as-a-judge

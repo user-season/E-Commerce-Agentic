@@ -39,6 +39,7 @@ vi.mock("../src/app/providers/AuthProvider", () => ({ useAuth: () => seam.auth }
 vi.mock("../src/lib/api/services/chatService", () => ({ sendMessage: vi.fn() }));
 
 import { ChatWidget } from "../src/components/chat/ChatWidget";
+import { displayValue } from "../src/components/chat/chatHelpers";
 
 function renderWidget() {
   seam.stateIndex = 0;
@@ -172,6 +173,52 @@ const answer = true
 
     expect(markup).toContain('<small>2.900.000₫</small>');
     expect(markup).toContain('<dd>2.900.000₫</dd>');
+  });
+
+  it("formats comparison attributes as readable Vietnamese pairs instead of raw JSON", () => {
+    seam.auth = { user: { id: "customer-1" }, isAuthenticated: true };
+    seam.isOpen = true;
+    seam.messages = [{
+      id: 1,
+      role: "assistant",
+      content: "So sánh điện thoại.",
+      comparison: [
+        {
+          id: "iphone-1",
+          name: "iPhone 15",
+          price: 21990000,
+          attributes: { mau_sac: "Đen", phan_loai: "Điện thoại và phụ kiện" },
+        },
+        {
+          id: "iphone-2",
+          name: "iPhone 16",
+          price: 24990000,
+          attributes: { mau_sac: "Trắng", dung_luong: "256GB", empty: "   " },
+        },
+      ],
+    }];
+
+    const markup = renderWidget();
+
+    expect(markup).toContain("<dt>Thuộc tính</dt>");
+    expect(markup).toContain("<dd>Màu sắc: Đen · Phân loại: Điện thoại và phụ kiện</dd>");
+    expect(markup).toContain("<dd>Màu sắc: Trắng · Dung lượng: 256GB</dd>");
+    expect(markup).not.toContain("mau_sac");
+    expect(markup).not.toContain("phan_loai");
+  });
+
+  it("formats empty objects, arrays, and nested objects cleanly in displayValue", () => {
+    expect(displayValue("attributes", {})).toBe("—");
+    expect(displayValue("attributes", { mau_sac: "   ", phan_loai: null })).toBe("—");
+    expect(displayValue("attributes", ["Đen", "Trắng"])).toBe("Đen, Trắng");
+    expect(displayValue("attributes", [])).toBe("—");
+    expect(
+      displayValue("selected_variant", {
+        sku: "IP15-BLK",
+        price: 21990000,
+        attributes: { mau_sac: "Đen" },
+      }),
+    ).toBe("Mã SKU: IP15-BLK · Giá: 21.990.000₫ · Thuộc tính: Màu sắc: Đen");
   });
 
   it("renders backend-selected shop cards", () => {

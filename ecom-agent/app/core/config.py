@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     EVAL_JUDGE_API_KEY: SecretStr = Field(default=SecretStr(""))
     EVAL_JUDGE_MODEL: str = ""
     EVAL_JUDGE_TIMEOUT_SECONDS: float = Field(default=45, gt=0, le=180)
-    BACKEND_TIMEOUT_SECONDS: float = Field(default=10, gt=0, le=60)
+    BACKEND_TIMEOUT_SECONDS: float = Field(default=30, gt=0, le=60)
     BACKEND_MAX_RETRIES: int = Field(default=1, ge=0, le=5)
     METADATA_CACHE_TTL_SECONDS: float = Field(default=300, ge=0, le=3600)
     TURN_TIMEOUT_SECONDS: float = Field(default=90, gt=0, le=300)

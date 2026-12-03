@@ -8,6 +8,7 @@ import type {
   PageContext,
   PendingAction,
 } from "../../lib/api/services/chatService";
+import { formatAttributeKey } from "../../features/product-detail/utils/formatAttributes";
 
 export type ActionStatus = "pending" | "executing" | "done" | "cancelled" | "error";
 
@@ -144,6 +145,19 @@ const filterLabels: Record<string, string> = {
   sku: "Mã SKU",
 };
 
+function formatObjectValue(record: Record<string, unknown>): string {
+  const parts = Object.entries(record)
+    .map(([entryKey, entryValue]) => {
+      if (entryValue == null) return null;
+      const formatted = displayValue(entryKey, entryValue).trim();
+      if (!formatted || formatted === "—") return null;
+      const label = entryKey in filterLabels ? displayLabel(entryKey) : formatAttributeKey(entryKey);
+      return `${label}: ${formatted}`;
+    })
+    .filter((entry): entry is string => entry !== null);
+  return parts.length > 0 ? parts.join(" · ") : "—";
+}
+
 export function displayValue(key: string, value: unknown): string {
   if (value == null) return "—";
   if (typeof value === "boolean") {
@@ -155,7 +169,15 @@ export function displayValue(key: string, value: unknown): string {
       return `${price.toLocaleString("vi-VN", { maximumFractionDigits: 0 })}₫`;
     }
   }
-  if (value && typeof value === "object") return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    const items = value
+      .map((item) => displayValue(key, item).trim())
+      .filter((item) => item !== "" && item !== "—");
+    return items.length > 0 ? items.join(", ") : "—";
+  }
+  if (typeof value === "object") {
+    return formatObjectValue(value as Record<string, unknown>);
+  }
   return String(value);
 }
 

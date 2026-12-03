@@ -337,7 +337,7 @@ Tạo từ [`.env.agent.example`](.env.agent.example). `validate_runtime()` yêu
 | `SUMMARY_KEEP_RECENT` | Không | `8` | Số tin nhắn gần nhất giữ nguyên trước khi gộp vào `running_summary` (`4..20`). |
 | `SUMMARY_BATCH_SIZE` | Không | `4` | Số tin nhắn cũ tối thiểu mỗi đợt tóm tắt cuộn (`2..12`). |
 | `TURN_TIMEOUT_SECONDS` | Không | `90` | Timeout toàn lượt chat (`<=300`). |
-| `BACKEND_TIMEOUT_SECONDS` | Không | `10` | Timeout mỗi request gọi backend (`<=60`). |
+| `BACKEND_TIMEOUT_SECONDS` | Không | `30` | Timeout mỗi request gọi backend (`<=60`). |
 | `BACKEND_MAX_RETRIES` | Không | `1` | Số lần retry cho GET khi backend trả 502/503/504 (`0..5`). |
 | `METADATA_CACHE_TTL_SECONDS` | Không | `300` | Thời gian cache `/categories` và `/brands` (`0..3600`). |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | Không | `30` / `60` | Giới hạn số lượt chat/action mỗi user trong cửa sổ thời gian. |
