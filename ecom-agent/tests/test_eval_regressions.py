@@ -246,3 +246,135 @@ def test_trace_and_judge_support_configured_larger_complete_evidence_limits():
         max_evidence_chars=32000,
     )
     assert "<tool_evidence>" in prompt
+
+
+def test_merge_filters_resets_page_on_filter_change_when_page_omitted_and_respects_explicit_page():
+    from app.domain.chat import ConversationState
+
+    state = ConversationState().merge_filters(
+        {"search": "điện thoại", "page": 2},
+        reset_page_on_filter_change=True,
+    )
+    assert state.filters.page == 2
+
+    # Adding brand="Samsung" with page=None (or omitted) resets page back to 1
+    refined = state.merge_filters(
+        {"search": "điện thoại", "brand": "Samsung"},
+        reset_page_on_filter_change=True,
+    )
+    assert refined.filters.brand == "Samsung"
+    assert refined.filters.search == "điện thoại"
+    assert refined.filters.page == 1
+
+    # Explicitly navigating to page=2 without changing any query filter keeps page=2
+    paged = refined.merge_filters(
+        {"search": "điện thoại", "brand": "Samsung", "page": 2},
+        reset_page_on_filter_change=True,
+    )
+    assert paged.filters.page == 2
+
+
+def test_search_shops_relaxes_brand_filter_when_combined_query_returns_empty():
+    from uuid import UUID
+
+    from app.application.tool_registry import ToolContext
+    from app.application.tools.catalog import _handle_search_shops
+    from app.domain.catalog import ShopCard, ShopPage
+    from app.domain.chat import ConversationState
+
+    shop_id = UUID("00000003-0000-0000-0004-000000000001")
+
+    class _FakeCatalog:
+        def __init__(self) -> None:
+            self.calls = []
+
+        async def search_shops(self, args):
+            self.calls.append((args.brand, args.product_search))
+            if args.brand is None and args.product_search == "Samsung":
+                return ShopPage(
+                    page=1,
+                    page_size=20,
+                    total=1,
+                    total_pages=1,
+                    items=[
+                        ShopCard(
+                            id=shop_id,
+                            name="Công Nghệ Số TechZone",
+                            slug="techzone",
+                            status="active",
+                        )
+                    ],
+                )
+            return ShopPage(page=1, page_size=20, total=0, total_pages=0, items=[])
+
+    catalog = _FakeCatalog()
+    ctx = ToolContext(catalog=catalog, state=ConversationState())
+    out = asyncio.run(
+        _handle_search_shops({"brand": "Samsung", "product_search": "điện thoại Samsung"}, ctx)
+    )
+    assert shop_id in ctx.shops
+    assert "Công Nghệ Số TechZone" in out
+    assert ("Samsung", "điện thoại Samsung") in catalog.calls
+    assert (None, "Samsung") in catalog.calls
+
+
+def test_hard_grounding_accepts_exact_derived_price_diff_and_sum_while_rejecting_hallucinations():
+    compare_evidence = [{
+        "output": json.dumps({
+            "comparable": True,
+            "items": [
+                {"name": "SP A", "price": "1250000.00"},
+                {"name": "SP B", "price": "1000000.00"},
+            ],
+        })
+    }]
+    # Exact pairwise difference 1.250.000 - 1.000.000 = 250.000 is grounded
+    assert grade_hard_grounding(
+        {"answer": "SP B giá 1.000.000₫, rẻ hơn SP A (1.250.000₫) đúng 250.000₫."},
+        mode="customer",
+        user_messages=[],
+        tool_call_details=compare_evidence,
+    ) == ([], [])
+
+    # Exact list sum of order subtotals is grounded
+    orders_evidence = [{
+        "output": json.dumps({
+            "items": [
+                {"order_number": "ORD-1", "subtotal_amount": "15000000.00"},
+                {"order_number": "ORD-2", "subtotal_amount": "8340000.00"},
+            ]
+        })
+    }]
+    assert grade_hard_grounding(
+        {"answer": "Tổng giá trị 2 đơn chờ xử lý là 23.340.000₫."},
+        mode="seller",
+        user_messages=[],
+        tool_call_details=orders_evidence,
+    ) == ([], [])
+
+    # Invented price still fails hard grounding
+    failures, _ = grade_hard_grounding(
+        {"answer": "SP B rẻ hơn 500.000₫."},
+        mode="customer",
+        user_messages=[],
+        tool_call_details=compare_evidence,
+    )
+    assert len(failures) == 1
+
+
+def test_public_review_preserves_review_id_and_seller_reply_for_hitl_reply():
+    from uuid import UUID
+
+    from app.domain.catalog import PublicReview
+
+    review = PublicReview.model_validate({
+        "id": "00000005-0000-0000-0026-000000000257",
+        "rating": 5,
+        "comment": "Rất tốt",
+        "created_at": "2026-10-26T00:00:00+00:00",
+        "seller_reply": None,
+    })
+    assert review.id == UUID("00000005-0000-0000-0026-000000000257")
+    assert review.seller_reply is None
+
+

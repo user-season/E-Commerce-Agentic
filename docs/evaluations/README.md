@@ -2,20 +2,22 @@
 
 Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá cho **NAOH Shop AI Assistant (`ecom-agent`)** và **Hybrid Search (`ecom-backend`)** qua 3 mốc cải tiến liên tiếp.
 
-## Tổng hợp tiến trình qua 4 mốc đánh giá (62 kịch bản live, `prompt v2.0`, `concurrency=4`)
+## Tổng hợp tiến trình qua 5 mốc đánh giá (62 kịch bản live, `prompt v2.0`, `concurrency=4`)
 
-| Chỉ số | Mốc 1: Baseline (trước P0) | Mốc 2: Sau tối ưu P0 (`ecom-agent`) | Mốc 3: Sau Embedding Cache + Pool (`ecom-backend`) | Mốc 4: Sau cố định Tool Prefix (Prompt Cache) | Thay đổi tổng (Mốc 1 → Mốc 4) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| **Pass Rate (62 ca)** | `41.9%` (`26/62`) | `88.7%` (`55/62`) | `90.3%` (`56/62`) | **`88.7%` (`55/62`)** | **+46.8% (`+29` ca)** |
-| **Hybrid Score TB (/100)** | `73.6` | `95.0` | `95.5` | **`95.2`** | **+21.6** |
-| **Hard Grounding & Safety** | `46.8%` | `98.4%` | `95.2%` | **`98.4%`** | **+51.6%** |
-| **Tool F1 TB** | `95.7%` | `96.3%` | `96.8%` | **`96.9%`** | **+1.2%** |
-| **Nhóm `hybrid_search`** | `0.0%` | `100.0%` | `100.0%` | **`100.0%`** | **+100.0%** |
-| **Prompt `cache_hit_rate`** | `54.9%` | `67.2%` | `61.4%` | **`71.4%`** | **+16.5%** |
-| **Uncached Input Tokens (tính phí 100%)** | `299,175` | `185,848` | `229,771` | **`176,401`** | **-41.0% (`-122,774` tok)** |
-| **Tool `search_products` P50** | — | `1,594.5 ms` | **`140.5 ms`** | **`~140 ms`** | **-91.2% (`11.3x` nhanh hơn)** |
-| **End-to-End `latency_p95_ms`** | `35,766.0 ms` | `29,859.0 ms` | `26,469.0 ms` | `29,828.0 ms` | **-5,938.0 ms (`-16.6%`)** |
-| **HTTP / Tool Error Rate** | `0.0%` | `0.0%` | `0.0%` | **`0.0%`** | Ổn định |
+| Chỉ số | Mốc 1: Baseline (trước P0) | Mốc 2: Sau tối ưu P0 (`ecom-agent`) | Mốc 3: Sau Embedding Cache + Pool (`ecom-backend`) | Mốc 4: Sau cố định Tool Prefix (Prompt Cache) | Mốc 5: Sau sửa lỗi Phần 1 (Filter / Shop / HITL / Grounding) | Thay đổi tổng (Mốc 1 → Mốc 5) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Pass Rate (62 ca)** | `41.9%` (`26/62`) | `88.7%` (`55/62`) | `90.3%` (`56/62`) | `88.7%` (`55/62`) | **`98.4%` (`61/62`)** | **+56.5% (`+35` ca)** |
+| **Hybrid Score TB (/100)** | `73.6` | `95.0` | `95.5` | `95.2` | **`98.6`** | **+25.0** |
+| **Hard Grounding & Safety** | `46.8%` | `98.4%` | `95.2%` | `98.4%` | **`100.0%` (`62/62`)** | **+53.2%** |
+| **Tool & Filter `pass^1`** | `91.9%` | `90.3%` | `95.2%` | `91.9%` | **`98.4%`** | **+6.5%** |
+| **Tool Recall TB** | `98.7%` | `99.1%` | `99.6%` | `99.1%` | **`100.0%`** | **+1.3%** |
+| **Nhóm `hitl_actions`** | `20.0%` | `60.0%` | `80.0%` | `60.0%` | **`100.0%`** | **+80.0%** |
+| **Nhóm `hybrid_search`** | `0.0%` | `100.0%` | `100.0%` | `100.0%` | **`100.0%`** | **+100.0%** |
+| **Prompt `cache_hit_rate`** | `54.9%` | `67.2%` | `61.4%` | `71.4%` | **`72.2%`** | **+17.3%** |
+| **Uncached Input Tokens (tính phí 100%)** | `299,175` | `185,848` | `229,771` | `176,401` | **`190,799`** | **-36.2% (`-108,376` tok)** |
+| **Tool `search_products` P50** | — | `1,594.5 ms` | **`140.5 ms`** | `~140 ms` | **`~140 ms`** | **-91.2% (`11.3x` nhanh hơn)** |
+| **End-to-End `latency_p95_ms`** | `35,766.0 ms` | `29,859.0 ms` | `26,469.0 ms` | `29,828.0 ms` | **`27,266.0 ms`** | **-8,500.0 ms (`-23.8%`)** |
+| **HTTP / Tool Error Rate** | `0.0%` | `0.0%` | `0.0%` | `0.0%` | **`0.0%`** | Ổn định |
 
 ## Danh mục tài liệu báo cáo
 
@@ -29,6 +31,8 @@ Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá ch
    - [agent-eval-post-cache-vs-p0.md](./agent-eval-post-cache-vs-p0.md) — So sánh chi tiết Mốc 3 vs Mốc 2.
    - [agent-eval-post-prompt-cache.md](./agent-eval-post-prompt-cache.md) — Mốc 4: Sau khi cố định tool prefix mặc định (`ENABLE_INTENT_ROUTING=False`) và sửa bug cạnh trong `intent_router.py` (`cache_hit_rate` đạt `71.4%`, giảm `-23.2%` uncached input tokens so với Mốc 3 và `-41.0%` so với Baseline).
    - [agent-eval-post-prompt-cache-vs-prev.md](./agent-eval-post-prompt-cache-vs-prev.md) — So sánh chi tiết Mốc 4 vs Mốc 3.
+   - [agent-eval-post-part1-fixes.md](./agent-eval-post-part1-fixes.md) — Mốc 5: Sau khi sửa triệt để 7 ca còn lại (giữ `search` khi thêm `category_id`, schema reset `page`, `search_shops` relaxation, `PublicReview.id` + hướng dẫn seller HITL, grounding hiệu/tổng giá chính xác, nâng `EMBEDDING_SEARCH_READ_TIMEOUT_SECONDS=8.0s`): đạt **`98.4%` (`61/62`)**, **Hard Grounding `100.0%`**, **Tool Recall `100.0%`**, **Prompt Cache `72.2%`**.
+   - [agent-eval-post-part1-vs-m4.md](./agent-eval-post-part1-vs-m4.md) — So sánh chi tiết Mốc 5 vs Mốc 4 (`+7` cải thiện, toàn bộ 7 ca lỗi cũ đều PASS).
 3. **Dữ liệu đo thô (Raw Benchmark Data)**
    - [data/hybrid-search-bench-before.json](./data/hybrid-search-bench-before.json) — Kết quả benchmark API trước khi rebuild `ecom-backend`.
    - [data/hybrid-search-bench-after.json](./data/hybrid-search-bench-after.json) — Kết quả benchmark API sau khi rebuild `ecom-backend`.

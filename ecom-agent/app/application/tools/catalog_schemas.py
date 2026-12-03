@@ -67,7 +67,15 @@ class SearchProductsToolSchema(_StrictFilterToolArgs):
         ),
     )
     sort: Literal["newest", "price_asc", "price_desc", "best_selling", "top_rated"] | None = None
-    page: int | None = Field(default=None, ge=1)
+    page: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "1-indexed page number. Always set page=1 or leave null whenever adding, changing, or "
+            "clearing any search filter or sort (never copy a previous page > 1 unless the customer "
+            "explicitly asks for that page)."
+        ),
+    )
     page_size: int | None = Field(default=None, ge=1, le=20)
 
 

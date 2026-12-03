@@ -549,8 +549,24 @@ def _try_parse_float(value: Any) -> float | None:
 
 def _collect_typed_numbers(obj: Any, prices: set[float], ratings: set[float]) -> None:
     if isinstance(obj, list):
+        field_series: dict[str, list[float]] = {}
         for item in obj:
             _collect_typed_numbers(item, prices, ratings)
+            if isinstance(item, dict):
+                for key in _MONETARY_FIELD_KEYS:
+                    parsed = _try_parse_float(item.get(key))
+                    if parsed is not None:
+                        field_series.setdefault(key, []).append(parsed)
+        for vals in field_series.values():
+            if len(vals) < 2:
+                continue
+            prices.add(sum(vals))
+            if len(vals) <= 10:
+                for i, first in enumerate(vals):
+                    for second in vals[i + 1 :]:
+                        diff = abs(first - second)
+                        if diff >= 1000.0:
+                            prices.add(diff)
     elif isinstance(obj, dict):
         for key, value in obj.items():
             target = None
@@ -656,7 +672,15 @@ def grade_hard_grounding(
 
     # Validate numeric claims even when the source contains no price/rating fields.
     if details or grounded_prices or grounded_ratings or prompt_numbers:
-        allowed_prices = grounded_prices | prompt_numbers
+        derived_diffs: set[float] = set()
+        if 2 <= len(grounded_prices) <= 25:
+            ordered_prices = sorted(grounded_prices)
+            for idx, first in enumerate(ordered_prices):
+                for second in ordered_prices[idx + 1 :]:
+                    diff = second - first
+                    if diff >= 1000.0:
+                        derived_diffs.add(diff)
+        allowed_prices = grounded_prices | derived_diffs | prompt_numbers
         for raw_price in _VND_PRICE_RE.findall(answer):
             price_val = _parse_int_price(raw_price)
             if price_val is None:

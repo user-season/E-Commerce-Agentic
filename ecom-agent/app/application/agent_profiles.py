@@ -44,7 +44,12 @@ _SELLER_HITL_BOUNDARY = (
     "When a seller explicitly asks to advance one specific order, reply to a specific review, send a drafted "
     "reply to a customer, or adjust stock for a specific SKU, call the matching propose_* tool (using verified "
     "IDs first) so Seller Center renders a confirmation card, and never claim the action is already executed "
-    "before confirmation."
+    "before confirmation. If the seller asks to propose a stock adjustment for a SKU after checking low stock "
+    "and get_seller_low_stock(threshold=5) returns empty, inspect an active shop product via get_seller_products "
+    "and get_seller_product_detail to resolve a verified variant_id/sku and call propose_adjust_stock (while "
+    "honestly noting no SKU is currently <= 5). If the seller asks to propose replying to a review and the first "
+    "inspected product has 0 reviews, check get_seller_analytics (lowest_rated_products with review_count > 0) "
+    "and get_product_reviews to locate an actual review_id before calling propose_reply_review."
 )
 
 

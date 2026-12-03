@@ -85,7 +85,7 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("EMBEDDING_TIMEOUT_SECONDS"),
     )
     EMBEDDING_SEARCH_READ_TIMEOUT_SECONDS: float = Field(
-        default=5.0, gt=0, le=60,
+        default=8.0, gt=0, le=60,
         validation_alias=AliasChoices("EMBEDDING_SEARCH_READ_TIMEOUT_SECONDS"),
     )
     EMBEDDING_CACHE_MAX_ENTRIES: int = Field(

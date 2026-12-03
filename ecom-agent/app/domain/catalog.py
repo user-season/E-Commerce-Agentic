@@ -146,9 +146,11 @@ class ProductDetail(ProductCard):
 
 
 class PublicReview(BaseModel):
+    id: UUID | None = None
     rating: int
     comment: str | None
     created_at: str
+    seller_reply: str | None = None
 
 
 class ReviewPage(PageMeta):

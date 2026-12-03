@@ -163,7 +163,10 @@ CUSTOMER_PROMPT_TEMPLATE = PromptTemplate(
         (
             "Keep filter conditions unless the customer changes them, removes them with clear_filters, or "
             "switches to a new product topic (set reset_filters=true when switching topics). "
-            "null means keep current value for filters, sort, page, and page_size."
+            "When narrowing a product search by adding category_id, keep the customer's search keyword alongside "
+            "category_id (do not drop search unless keeping it returns 0 results). "
+            "null keeps current filters, sort, and page_size, and automatically resets page to 1 whenever any "
+            "filter or sort changes — never echo page > 1 when refining filters unless explicitly requested."
         ),
         (
             "To replace an active filter with a new value, set the new value directly without putting that field "

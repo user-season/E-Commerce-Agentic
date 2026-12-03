@@ -110,14 +110,16 @@ class ConversationState(BaseModel):
         if {key for key, value in updates.items() if value is not None} & clear_fields:
             raise ValueError("A filter cannot be set and cleared in the same update")
         base_filters = SearchProductsArgs() if reset_all else self.filters
+        prev_data = self.filters.model_dump(exclude_unset=False)
         data = base_filters.model_dump(exclude_unset=False)
         non_null_updates = {key: value for key, value in updates.items() if value is not None}
-        changed_query_field = reset_all or bool(clear_fields) or any(
-            key in filter_fields or key == "sort" for key in non_null_updates
-        )
         data.update(non_null_updates)
         data.update({key: None for key in clear_fields})
-        if reset_page_on_filter_change and changed_query_field and "page" not in non_null_updates:
+        query_keys = filter_fields | {"sort"}
+        actually_changed_query_field = reset_all or any(
+            data.get(key) != prev_data.get(key) for key in query_keys
+        )
+        if reset_page_on_filter_change and actually_changed_query_field and "page" not in non_null_updates:
             data["page"] = 1
         return self.model_copy(update={"filters": SearchProductsArgs.model_validate(data)})
 

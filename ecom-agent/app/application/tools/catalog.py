@@ -225,6 +225,29 @@ async def _handle_search_shops(arguments: dict[str, Any], ctx: ToolContext) -> s
     args = ShopSearchArgs.model_validate(arguments)
     result = await ctx.catalog.search_shops(args)
     shop_items = _page_items(result)
+    if not shop_items and (args.product_search or args.brand):
+        fallback_candidates: list[ShopSearchArgs] = []
+        if args.brand and args.product_search:
+            fallback_candidates.append(args.model_copy(update={"brand": None, "page": 1}))
+            fallback_candidates.append(
+                args.model_copy(update={"brand": None, "product_search": args.brand, "page": 1})
+            )
+        elif args.brand and not args.product_search:
+            fallback_candidates.append(
+                args.model_copy(update={"brand": None, "product_search": args.brand, "page": 1})
+            )
+        if args.product_search:
+            for relaxed_query in build_relaxed_queries(args.product_search):
+                fallback_candidates.append(
+                    args.model_copy(update={"brand": None, "product_search": relaxed_query, "page": 1})
+                )
+        for candidate in fallback_candidates:
+            fallback_result = await ctx.catalog.search_shops(candidate)
+            fallback_items = _page_items(fallback_result)
+            if fallback_items:
+                result = fallback_result
+                shop_items = fallback_items
+                break
     ctx.shops.update({shop.id: shop for shop in shop_items})
     ctx.state = ctx.state.model_copy(update={
         "recent_shops": [RecentItem(id=shop.id, name=shop.name) for shop in shop_items[:20]],
