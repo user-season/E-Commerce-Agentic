@@ -1,0 +1,3436 @@
+{
+  "date": "2026-12-03",
+  "tables": [
+    {
+      "name": "brands",
+      "database": "commerce",
+      "class": "Brand",
+      "source": "ecom-backend/app/modules/catalog/models.py",
+      "line": 17,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR(150)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "slug",
+          "type": "VARCHAR(180)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "slug"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "categories",
+      "database": "commerce",
+      "class": "Category",
+      "source": "ecom-backend/app/modules/catalog/models.py",
+      "line": 9,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "parent_id",
+          "type": "UUID",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "categories",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR(150)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "slug",
+          "type": "VARCHAR(180)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "is_active",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "slug"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "permissions",
+      "database": "commerce",
+      "class": "Permission",
+      "source": "ecom-backend/app/modules/access/models.py",
+      "line": 13,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "code",
+          "type": "VARCHAR(100)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "description",
+          "type": "TEXT",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "code"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "roles",
+      "database": "commerce",
+      "class": "Role",
+      "source": "ecom-backend/app/modules/access/models.py",
+      "line": 7,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "code",
+          "type": "VARCHAR(50)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR(100)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "code"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "users",
+      "database": "commerce",
+      "class": "User",
+      "source": "ecom-backend/app/modules/users/user_models.py",
+      "line": 8,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "email",
+          "type": "VARCHAR(255)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "password_hash",
+          "type": "TEXT",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "full_name",
+          "type": "VARCHAR(150)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "phone",
+          "type": "VARCHAR(20)",
+          "nullable": true,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "avatar_url",
+          "type": "TEXT",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "email_verified_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "phone"
+        ],
+        [
+          "email"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "assistant_conversations",
+      "database": "commerce",
+      "class": "AssistantConversation",
+      "source": "ecom-backend/app/modules/assistant/models.py",
+      "line": 29,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "owner_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": "CASCADE"
+            }
+          ]
+        },
+        {
+          "name": "mode",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "state",
+          "type": "JSONB",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        "mode IN ('customer', 'seller', 'admin')"
+      ]
+    },
+    {
+      "name": "audit_logs",
+      "database": "commerce",
+      "class": "AuditLog",
+      "source": "ecom-backend/app/modules/admin/models.py",
+      "line": 9,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "actor_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "action",
+          "type": "VARCHAR(100)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "entity_type",
+          "type": "VARCHAR(50)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "entity_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "detail",
+          "type": "JSON",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "auth_accounts",
+      "database": "commerce",
+      "class": "AuthAccount",
+      "source": "ecom-backend/app/modules/auth/auth_models.py",
+      "line": 23,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "provider",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "provider_user_id",
+          "type": "VARCHAR(255)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "provider",
+          "provider_user_id"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "carts",
+      "database": "commerce",
+      "class": "Cart",
+      "source": "ecom-backend/app/modules/carts/models.py",
+      "line": 7,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "user_id"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "dataset_extraction_jobs",
+      "database": "commerce",
+      "class": "DatasetExtractionJob",
+      "source": "ecom-backend/app/modules/recommendation/models.py",
+      "line": 12,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "requested_by",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "dataset_id",
+          "type": "VARCHAR(80)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "lookback_days",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "stage",
+          "type": "VARCHAR(40)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "result",
+          "type": "JSON",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "error",
+          "type": "VARCHAR(2000)",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "events",
+          "type": "JSON",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "started_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "heartbeat_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "finished_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "dataset_id"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "orders",
+      "database": "commerce",
+      "class": "Order",
+      "source": "ecom-backend/app/modules/orders/models.py",
+      "line": 9,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "idempotency_key",
+          "type": "UUID",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "checkout_request_hash",
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "shipping_amount",
+          "type": "NUMERIC(18, 2)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "shipping_policy",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "order_number",
+          "type": "VARCHAR(40)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "total_amount",
+          "type": "NUMERIC(18, 2)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "shipping_address_snapshot",
+          "type": "JSON",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "order_number"
+        ],
+        [
+          "user_id",
+          "idempotency_key"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "refresh_sessions",
+      "database": "commerce",
+      "class": "RefreshSession",
+      "source": "ecom-backend/app/modules/auth/auth_models.py",
+      "line": 11,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": "CASCADE"
+            }
+          ]
+        },
+        {
+          "name": "token_hash",
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "revoked_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "token_hash"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "role_permissions",
+      "database": "commerce",
+      "class": "RolePermission",
+      "source": "ecom-backend/app/modules/access/models.py",
+      "line": 25,
+      "columns": [
+        {
+          "name": "role_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": [
+            {
+              "table": "roles",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "permission_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": [
+            {
+              "table": "permissions",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "seller_applications",
+      "database": "commerce",
+      "class": "SellerApplication",
+      "source": "ecom-backend/app/modules/sellers/seller_models.py",
+      "line": 44,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "applicant_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "shop_name",
+          "type": "VARCHAR(200)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "slug",
+          "type": "VARCHAR(220)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "business_type",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "reviewed_by",
+          "type": "UUID",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "rejection_reason",
+          "type": "TEXT",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "reviewed_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        "business_type IN ('individual', 'company')",
+        "status IN ('pending', 'approved', 'rejected')"
+      ]
+    },
+    {
+      "name": "shops",
+      "database": "commerce",
+      "class": "Shop",
+      "source": "ecom-backend/app/modules/sellers/seller_models.py",
+      "line": 8,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "owner_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR(200)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "slug",
+          "type": "VARCHAR(220)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "description",
+          "type": "TEXT",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "logo_url",
+          "type": "TEXT",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "banner_url",
+          "type": "TEXT",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "is_on_vacation",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "slug"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "training_jobs",
+      "database": "commerce",
+      "class": "TrainingJob",
+      "source": "ecom-backend/app/modules/recommendation/models.py",
+      "line": 32,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "requested_by",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "dataset_id",
+          "type": "VARCHAR(80)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "max_features",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "k",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "stage",
+          "type": "VARCHAR(40)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "worker_id",
+          "type": "VARCHAR(120)",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "result",
+          "type": "JSON",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "error",
+          "type": "VARCHAR(2000)",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "events",
+          "type": "JSON",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "started_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "heartbeat_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "finished_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "user_addresses",
+      "database": "commerce",
+      "class": "Address",
+      "source": "ecom-backend/app/modules/users/user_models.py",
+      "line": 19,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "recipient_name",
+          "type": "VARCHAR(150)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "recipient_phone",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "province",
+          "type": "VARCHAR(100)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "district",
+          "type": "VARCHAR(100)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "ward",
+          "type": "VARCHAR(100)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "address_line",
+          "type": "TEXT",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "is_default",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "user_notifications",
+      "database": "commerce",
+      "class": "UserNotification",
+      "source": "ecom-backend/app/modules/notifications/models.py",
+      "line": 10,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": "CASCADE"
+            }
+          ]
+        },
+        {
+          "name": "category",
+          "type": "VARCHAR(40)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "title",
+          "type": "VARCHAR(200)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "link_url",
+          "type": "VARCHAR(500)",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "is_read",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "read_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "user_roles",
+      "database": "commerce",
+      "class": "UserRole",
+      "source": "ecom-backend/app/modules/access/models.py",
+      "line": 19,
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "role_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": [
+            {
+              "table": "roles",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "assistant_messages",
+      "database": "commerce",
+      "class": "AssistantMessage",
+      "source": "ecom-backend/app/modules/assistant/models.py",
+      "line": 60,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "conversation_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "assistant_conversations",
+              "column": "id",
+              "ondelete": "CASCADE"
+            }
+          ]
+        },
+        {
+          "name": "role",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "content",
+          "type": "TEXT",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        "role IN ('user', 'assistant')"
+      ]
+    },
+    {
+      "name": "assistant_turn_metrics",
+      "database": "commerce",
+      "class": "AssistantTurnMetric",
+      "source": "ecom-backend/app/modules/assistant/models.py",
+      "line": 81,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "trace_id",
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "conversation_id",
+          "type": "UUID",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "assistant_conversations",
+              "column": "id",
+              "ondelete": "SET NULL"
+            }
+          ]
+        },
+        {
+          "name": "owner_id",
+          "type": "UUID",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": "SET NULL"
+            }
+          ]
+        },
+        {
+          "name": "mode",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "error_type",
+          "type": "VARCHAR(80)",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "model",
+          "type": "VARCHAR(100)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "prompt_version",
+          "type": "VARCHAR(40)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "duration_ms",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "tool_rounds",
+          "type": "SMALLINT",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "tools_used",
+          "type": "JSONB",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "tool_errors",
+          "type": "SMALLINT",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "input_tokens",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "output_tokens",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "cached_tokens",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "products_returned",
+          "type": "SMALLINT",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "shops_returned",
+          "type": "SMALLINT",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "user_feedback",
+          "type": "VARCHAR(10)",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "feedback_note",
+          "type": "VARCHAR(500)",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "trace_id"
+        ]
+      ],
+      "checks": [
+        "mode IN ('customer', 'seller', 'admin')",
+        "status IN ('ok', 'error')"
+      ]
+    },
+    {
+      "name": "followed_shops",
+      "database": "commerce",
+      "class": "FollowedShop",
+      "source": "ecom-backend/app/modules/users/user_models.py",
+      "line": 43,
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "shop_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": [
+            {
+              "table": "shops",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "payments",
+      "database": "commerce",
+      "class": "Payment",
+      "source": "ecom-backend/app/modules/payments/models.py",
+      "line": 8,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "order_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "orders",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "method",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "amount",
+          "type": "NUMERIC(18, 2)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "products",
+      "database": "commerce",
+      "class": "Product",
+      "source": "ecom-backend/app/modules/catalog/models.py",
+      "line": 23,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "shop_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "shops",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "category_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "categories",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "brand_id",
+          "type": "UUID",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "brands",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR(255)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "slug",
+          "type": "VARCHAR(300)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "description",
+          "type": "TEXT",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "published_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "shop_id",
+          "slug"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "shop_conversations",
+      "database": "commerce",
+      "class": "ShopConversation",
+      "source": "ecom-backend/app/modules/sellers/seller_models.py",
+      "line": 29,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "shop_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "shops",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "customer_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "shop_id",
+          "customer_id"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "shop_members",
+      "database": "commerce",
+      "class": "ShopMember",
+      "source": "ecom-backend/app/modules/sellers/seller_models.py",
+      "line": 20,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "shop_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "shops",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "role",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "shop_id",
+          "user_id"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "shop_orders",
+      "database": "commerce",
+      "class": "ShopOrder",
+      "source": "ecom-backend/app/modules/orders/models.py",
+      "line": 24,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "order_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "orders",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "shop_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "shops",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "subtotal_amount",
+          "type": "NUMERIC(18, 2)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "order_id",
+          "shop_id"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "order_status_histories",
+      "database": "commerce",
+      "class": "OrderStatusHistory",
+      "source": "ecom-backend/app/modules/orders/models.py",
+      "line": 46,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "shop_order_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "shop_orders",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "changed_by",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "old_status",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "new_status",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "changed_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "product_embeddings",
+      "database": "commerce",
+      "class": "ProductEmbedding",
+      "source": "ecom-backend/app/modules/catalog/embedding_models.py",
+      "line": 58,
+      "columns": [
+        {
+          "name": "product_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": [
+            {
+              "table": "products",
+              "column": "id",
+              "ondelete": "CASCADE"
+            }
+          ]
+        },
+        {
+          "name": "model",
+          "type": "VARCHAR(120)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "content_hash",
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "embedding",
+          "type": "vector(1536)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "product_moderations",
+      "database": "commerce",
+      "class": "ProductModeration",
+      "source": "ecom-backend/app/modules/catalog/models.py",
+      "line": 56,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "product_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "products",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "moderator_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "decision",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "reason",
+          "type": "TEXT",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "product_variants",
+      "database": "commerce",
+      "class": "ProductVariant",
+      "source": "ecom-backend/app/modules/catalog/models.py",
+      "line": 38,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "product_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "products",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "sku",
+          "type": "VARCHAR(100)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "price",
+          "type": "NUMERIC(18, 2)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "attributes",
+          "type": "JSON",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "is_active",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "product_id",
+          "sku"
+        ]
+      ],
+      "checks": [
+        "price >= 0"
+      ]
+    },
+    {
+      "name": "shipments",
+      "database": "commerce",
+      "class": "Shipment",
+      "source": "ecom-backend/app/modules/shipping/models.py",
+      "line": 7,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "shop_order_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "shop_orders",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "tracking_number",
+          "type": "VARCHAR(100)",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "carrier",
+          "type": "VARCHAR(100)",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "shop_messages",
+      "database": "commerce",
+      "class": "ShopMessage",
+      "source": "ecom-backend/app/modules/sellers/seller_models.py",
+      "line": 36,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "conversation_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "shop_conversations",
+              "column": "id",
+              "ondelete": "CASCADE"
+            }
+          ]
+        },
+        {
+          "name": "sender_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "wishlists",
+      "database": "commerce",
+      "class": "Wishlist",
+      "source": "ecom-backend/app/modules/users/user_models.py",
+      "line": 36,
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "product_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": [
+            {
+              "table": "products",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "cart_items",
+      "database": "commerce",
+      "class": "CartItem",
+      "source": "ecom-backend/app/modules/carts/models.py",
+      "line": 12,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "cart_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "carts",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "variant_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "product_variants",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "quantity",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "cart_id",
+          "variant_id"
+        ]
+      ],
+      "checks": [
+        "quantity > 0"
+      ]
+    },
+    {
+      "name": "inventories",
+      "database": "commerce",
+      "class": "Inventory",
+      "source": "ecom-backend/app/modules/inventory/models.py",
+      "line": 8,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "variant_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": [
+            {
+              "table": "product_variants",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "quantity_on_hand",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "quantity_reserved",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "variant_id"
+        ]
+      ],
+      "checks": [
+        "quantity_reserved >= 0",
+        "quantity_on_hand >= 0",
+        "quantity_reserved <= quantity_on_hand"
+      ]
+    },
+    {
+      "name": "inventory_movements",
+      "database": "commerce",
+      "class": "InventoryMovement",
+      "source": "ecom-backend/app/modules/inventory/models.py",
+      "line": 20,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "variant_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "product_variants",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "quantity_delta",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "movement_type",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "reference_id",
+          "type": "UUID",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "order_items",
+      "database": "commerce",
+      "class": "OrderItem",
+      "source": "ecom-backend/app/modules/orders/models.py",
+      "line": 33,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "shop_order_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "shop_orders",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "product_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "products",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "variant_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "product_variants",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "product_name",
+          "type": "VARCHAR(255)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "sku_snapshot",
+          "type": "VARCHAR(100)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "attributes_snapshot",
+          "type": "JSON",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "unit_price",
+          "type": "NUMERIC(18, 2)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "quantity",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "total_amount",
+          "type": "NUMERIC(18, 2)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "product_images",
+      "database": "commerce",
+      "class": "ProductImage",
+      "source": "ecom-backend/app/modules/catalog/models.py",
+      "line": 48,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "product_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "products",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "variant_id",
+          "type": "UUID",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "product_variants",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "url",
+          "type": "TEXT",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "sort_order",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "product_reviews",
+      "database": "commerce",
+      "class": "ProductReview",
+      "source": "ecom-backend/app/modules/reviews/models.py",
+      "line": 8,
+      "columns": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "product_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "products",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "order_item_id",
+          "type": "UUID",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": [
+            {
+              "table": "order_items",
+              "column": "id",
+              "ondelete": null
+            }
+          ]
+        },
+        {
+          "name": "rating",
+          "type": "INTEGER",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "comment",
+          "type": "TEXT",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "seller_reply",
+          "type": "TEXT",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "seller_replied_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "seller_replied_by",
+          "type": "UUID",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": [
+            {
+              "table": "users",
+              "column": "id",
+              "ondelete": "SET NULL"
+            }
+          ]
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "order_item_id"
+        ]
+      ],
+      "checks": [
+        "rating BETWEEN 1 AND 5"
+      ]
+    },
+    {
+      "name": "recommendation_datasets",
+      "database": "recommendation",
+      "class": "DatasetRecord",
+      "source": "ecom-recommendation/app/infrastructure/metadata_db.py",
+      "line": 19,
+      "columns": [
+        {
+          "name": "dataset_id",
+          "type": "VARCHAR(36)",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "object_key",
+          "type": "VARCHAR(512)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "metadata_json",
+          "type": "JSON",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "object_key"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "recommendation_deployments",
+      "database": "recommendation",
+      "class": "DeploymentRecord",
+      "source": "ecom-recommendation/app/infrastructure/metadata_db.py",
+      "line": 49,
+      "columns": [
+        {
+          "name": "environment",
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "document",
+          "type": "JSON",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "recommendation_models",
+      "database": "recommendation",
+      "class": "ModelRecord",
+      "source": "ecom-recommendation/app/infrastructure/metadata_db.py",
+      "line": 39,
+      "columns": [
+        {
+          "name": "model_version",
+          "type": "VARCHAR(100)",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "dataset_id",
+          "type": "VARCHAR(36)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "object_key",
+          "type": "VARCHAR(512)",
+          "nullable": false,
+          "pk": false,
+          "unique": true,
+          "fk": []
+        },
+        {
+          "name": "metadata_json",
+          "type": "JSON",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [
+        [
+          "object_key"
+        ]
+      ],
+      "checks": []
+    },
+    {
+      "name": "recommendation_training_jobs",
+      "database": "recommendation",
+      "class": "TrainingJobRecord",
+      "source": "ecom-recommendation/app/infrastructure/metadata_db.py",
+      "line": 29,
+      "columns": [
+        {
+          "name": "job_id",
+          "type": "VARCHAR(36)",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "dataset_id",
+          "type": "VARCHAR(36)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "document",
+          "type": "JSON",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    },
+    {
+      "name": "recommendation_worker_heartbeats",
+      "database": "recommendation",
+      "class": "WorkerHeartbeatRecord",
+      "source": "ecom-recommendation/app/infrastructure/metadata_db.py",
+      "line": 56,
+      "columns": [
+        {
+          "name": "worker_id",
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "pk": true,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "active_job_id",
+          "type": "VARCHAR(36)",
+          "nullable": true,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        },
+        {
+          "name": "last_seen_at",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "pk": false,
+          "unique": false,
+          "fk": []
+        }
+      ],
+      "unique_constraints": [],
+      "checks": []
+    }
+  ]
+}

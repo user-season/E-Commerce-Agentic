@@ -1,0 +1,782 @@
+{
+  "key": "4.27",
+  "title": "Tuần tự trích xuất và hoàn tất dataset",
+  "width": 1100,
+  "height": 1463,
+  "items": [
+    {
+      "kind": "frame",
+      "id": "frag-4-7",
+      "label": "loop [mỗi trang giao dịch / catalog]",
+      "x": 15,
+      "y": 460,
+      "w": 1070,
+      "h": 397,
+      "fill": "#FFFFFF",
+      "size": 20,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "frame",
+      "id": "frag-11-11",
+      "label": "opt [snapshot đầy đủ và hợp lệ]",
+      "x": 15,
+      "y": 1085,
+      "w": 1070,
+      "h": 140,
+      "fill": "#FFFFFF",
+      "size": 20,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p0",
+      "label": "Quản trị",
+      "x": 3.0,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p1",
+      "label": "Tác vụ xuất",
+      "x": 240.5,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p2",
+      "label": "CSDL TM",
+      "x": 478.0,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p3",
+      "label": "API gợi ý",
+      "x": 715.5,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p4",
+      "label": "MinIO",
+      "x": 953.0,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "rect",
+      "id": "act0",
+      "label": "",
+      "x": 307.5,
+      "y": 213,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 87.0,
+      "y": 145.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "1. Yêu cầu xuất theo thời gian",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act1",
+      "label": "",
+      "x": 545.0,
+      "y": 322,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 225.0,
+      "w": 213.5,
+      "h": 87,
+      "label": "2. Ghi tác vụ; đếm đơn đã giao / catalog",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act2",
+      "label": "",
+      "x": 782.5,
+      "y": 373,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 334.0,
+      "w": 451.0,
+      "h": 29,
+      "label": "3. Tạo metadata dataset uploading",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act3",
+      "label": "",
+      "x": 1020.0,
+      "y": 453,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 385.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "4. Lưu metadata tiếp nhận",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act4",
+      "label": "",
+      "x": 545.0,
+      "y": 604,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 507.0,
+      "w": 213.5,
+      "h": 87,
+      "label": "5. Đọc trang giao dịch / catalog ổn định",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 382.5,
+      "y": 616.0,
+      "w": 350,
+      "h": 58,
+      "label": "6. Chuyển trang thành lô Parquet",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act6",
+      "label": "",
+      "x": 782.5,
+      "y": 752,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 713.0,
+      "w": 451.0,
+      "h": 29,
+      "label": "7. Gửi lô theo loại, số thứ tự",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act7",
+      "label": "",
+      "x": 1020.0,
+      "y": 832,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 764.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "8. Lưu đối tượng Parquet",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act8",
+      "label": "",
+      "x": 782.5,
+      "y": 901,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 862.0,
+      "w": 451.0,
+      "h": 29,
+      "label": "9. Yêu cầu hoàn tất dataset",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act9",
+      "label": "",
+      "x": 1020.0,
+      "y": 981,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 913.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "10. Đọc metadata, các lô để kiểm tra",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 407.5,
+      "y": 993.0,
+      "w": 310.0,
+      "h": 58,
+      "label": "11. Kiểm tra snapshot, liên kết",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act11",
+      "label": "",
+      "x": 1020.0,
+      "y": 1200,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 1132.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "12. Hợp lệ: lưu manifest, ready",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 1230.0,
+      "w": 451.0,
+      "h": 29,
+      "label": "13. Dataset ready hoặc lỗi dữ liệu",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act13",
+      "label": "",
+      "x": 545.0,
+      "y": 1349,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 1281.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "14. Ghi kết quả tác vụ xuất",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 30,
+      "y": 1418.0,
+      "w": 1040,
+      "h": 27,
+      "label": "Thiếu lô hoặc dữ liệu không hợp lệ: dataset chưa sẵn sàng cho huấn luyện; tác vụ lưu lỗi và nguyên nhân.",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    }
+  ],
+  "links": [
+    {
+      "points": [
+        [
+          75.0,
+          100
+        ],
+        [
+          75.0,
+          1391
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          100
+        ],
+        [
+          312.5,
+          1391
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          550.0,
+          100
+        ],
+        [
+          550.0,
+          1391
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          100
+        ],
+        [
+          787.5,
+          1391
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          1025.0,
+          100
+        ],
+        [
+          1025.0,
+          1391
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          75.0,
+          213
+        ],
+        [
+          312.5,
+          213
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          322
+        ],
+        [
+          550.0,
+          322
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          373
+        ],
+        [
+          787.5,
+          373
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          453
+        ],
+        [
+          1025.0,
+          453
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          604
+        ],
+        [
+          550.0,
+          604
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          684
+        ],
+        [
+          362.5,
+          684
+        ],
+        [
+          362.5,
+          709
+        ],
+        [
+          312.5,
+          709
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          752
+        ],
+        [
+          787.5,
+          752
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          832
+        ],
+        [
+          1025.0,
+          832
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          901
+        ],
+        [
+          787.5,
+          901
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          981
+        ],
+        [
+          1025.0,
+          981
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          1061
+        ],
+        [
+          737.5,
+          1061
+        ],
+        [
+          737.5,
+          1086
+        ],
+        [
+          787.5,
+          1086
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          1200
+        ],
+        [
+          1025.0,
+          1200
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          1269
+        ],
+        [
+          312.5,
+          1269
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          1349
+        ],
+        [
+          550.0,
+          1349
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "source": "D:\\1_IUH\\KLTN\\KLTN_Code\\rp\\Bao_cao_KLTN_Hoa_Xuan_Hoan_ERD_tong_the.docx",
+  "output": "D:\\1_IUH\\KLTN\\KLTN_Code\\rp\\Bao_cao_KLTN_Hoa_Xuan_Hoan_gop_so_do_tuan_tu.docx",
+  "source_sha256": "4674853174dce830503c4977b10ae4d401caecd12f7e61edfa776aa9d42eb299",
+  "groups": [
+    {
+      "figure": "4.13",
+      "old_parts": 2,
+      "new_parts": 1,
+      "message_count": 13,
+      "fragment_count": 2,
+      "width_cm": 15.5,
+      "height_cm": 19.389,
+      "effective_font_pt": 9.59
+    },
+    {
+      "figure": "4.20",
+      "old_parts": 2,
+      "new_parts": 1,
+      "message_count": 13,
+      "fragment_count": 2,
+      "width_cm": 15.5,
+      "height_cm": 21.263,
+      "effective_font_pt": 9.59
+    },
+    {
+      "figure": "4.23",
+      "old_parts": 2,
+      "new_parts": 1,
+      "message_count": 14,
+      "fragment_count": 0,
+      "width_cm": 15.5,
+      "height_cm": 18.854,
+      "effective_font_pt": 9.59
+    },
+    {
+      "figure": "4.24",
+      "old_parts": 2,
+      "new_parts": 1,
+      "message_count": 16,
+      "fragment_count": 2,
+      "width_cm": 15.249,
+      "height_cm": 22.0,
+      "effective_font_pt": 9.43
+    },
+    {
+      "figure": "4.25",
+      "old_parts": 2,
+      "new_parts": 1,
+      "message_count": 13,
+      "fragment_count": 1,
+      "width_cm": 15.5,
+      "height_cm": 15.528,
+      "effective_font_pt": 8.79
+    },
+    {
+      "figure": "4.27",
+      "old_parts": 2,
+      "new_parts": 1,
+      "message_count": 14,
+      "fragment_count": 2,
+      "width_cm": 15.5,
+      "height_cm": 20.615,
+      "effective_font_pt": 9.59
+    },
+    {
+      "figure": "4.28",
+      "old_parts": 2,
+      "new_parts": 1,
+      "message_count": 15,
+      "fragment_count": 1,
+      "width_cm": 15.5,
+      "height_cm": 20.42,
+      "effective_font_pt": 8.65
+    }
+  ],
+  "removed_images": 7,
+  "new_image_count": 87,
+  "merged_groups": 7
+}

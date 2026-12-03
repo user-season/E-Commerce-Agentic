@@ -1,0 +1,15 @@
+{
+  "source": "D:\\1_IUH\\KLTN\\KLTN_Code\\rp\\Bao_cao_KLTN_Hoa_Xuan_Hoan_ERD_moi.docx",
+  "output": "D:\\1_IUH\\KLTN\\KLTN_Code\\rp\\Bao_cao_KLTN_Hoa_Xuan_Hoan_ERD_tong_the.docx",
+  "source_sha256": "ce1ac3ad2c5c4c589d85a145117b7d1c72072da662f79146af1b2539852a6207",
+  "removed_erd_figures": 14,
+  "inserted_erd_figures": 1,
+  "tables": 45,
+  "columns": 309,
+  "sql_foreign_keys": 57,
+  "foldout_cm": [
+    55,
+    47
+  ],
+  "renumbered_sequence_figures": "4.21-4.38 -> 4.12-4.29"
+}

@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1376" viewBox="0 0 1100 1376">
+<rect width="100%" height="100%" fill="white"/>
+<rect x="15" y="380" width="1070" height="511" fill="white" stroke="#57738D" stroke-width="1.5"/>
+<text x="29" y="405.5" text-anchor="start" font-family="Arial" font-size="20" font-weight="bold" fill="#172D43">opt [phiên refresh còn hợp lệ]</text>
+<rect x="15" y="891" width="1070" height="351" fill="white" stroke="#57738D" stroke-width="1.5"/>
+<text x="29" y="916.5" text-anchor="start" font-family="Arial" font-size="20" font-weight="bold" fill="#172D43">opt [người dùng đăng xuất]</text>
+<polyline points="75.0,100 75.0,1277" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="312.5,100 312.5,1277" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="550.0,100 550.0,1277" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="787.5,100 787.5,1277" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="1025.0,100 1025.0,1277" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="312.5,213 301.44726807196537,217.6730201077038 301.44726807196537,208.3269798922962" fill="#57738D"/>
+<polyline points="75.0,213 312.5,213" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="550.0,293 538.9472680719654,297.6730201077038 538.9472680719654,288.3269798922962" fill="#57738D"/>
+<polyline points="312.5,293 550.0,293" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="312.5,373 323.55273192803463,368.3269798922962 323.55273192803463,377.6730201077038" fill="#57738D"/>
+<polyline points="550.0,373 312.5,373" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="787.5,466 776.4472680719654,470.6730201077038 776.4472680719654,461.3269798922962" fill="#57738D"/>
+<polyline points="312.5,466 787.5,466" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="1025.0,575 1013.9472680719654,579.6730201077038 1013.9472680719654,570.3269798922962" fill="#57738D"/>
+<polyline points="787.5,575 1025.0,575" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="787.5,655 798.5527319280346,650.3269798922962 798.5527319280346,659.6730201077038" fill="#57738D"/>
+<polyline points="1025.0,655 787.5,655" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="312.5,706 323.55273192803463,701.3269798922962 323.55273192803463,710.6730201077038" fill="#57738D"/>
+<polyline points="787.5,706 312.5,706" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="550.0,786 538.9472680719654,790.6730201077038 538.9472680719654,781.3269798922962" fill="#57738D"/>
+<polyline points="312.5,786 550.0,786" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="312.5,866 323.55273192803463,861.3269798922962 323.55273192803463,870.6730201077038" fill="#57738D"/>
+<polyline points="550.0,866 312.5,866" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="312.5,1006 301.44726807196537,1010.6730201077038 301.44726807196537,1001.3269798922962" fill="#57738D"/>
+<polyline points="75.0,1006 312.5,1006" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="787.5,1057 776.4472680719654,1061.673020107704 776.4472680719654,1052.326979892296" fill="#57738D"/>
+<polyline points="312.5,1057 787.5,1057" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="1025.0,1166 1013.9472680719654,1170.673020107704 1013.9472680719654,1161.326979892296" fill="#57738D"/>
+<polyline points="787.5,1166 1025.0,1166" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="312.5,1217 323.55273192803463,1212.326979892296 323.55273192803463,1221.673020107704" fill="#57738D"/>
+<polyline points="787.5,1217 312.5,1217" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<rect x="3.0" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="75.0" y="55.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">Người</text>
+<text x="75.0" y="84.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">dùng</text>
+<rect x="240.5" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="312.5" y="55.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">HTTP</text>
+<text x="312.5" y="84.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">client</text>
+<rect x="478.0" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="550.0" y="55.0" text-anchor="middle" font-family="Arial" font-size="23" font-weight="bold" fill="#172D43">API</text>
+<text x="550.0" y="83.0" text-anchor="middle" font-family="Arial" font-size="23" font-weight="bold" fill="#172D43">nghiệp vụ</text>
+<rect x="715.5" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="787.5" y="55.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">API xác</text>
+<text x="787.5" y="84.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">thực</text>
+<rect x="953.0" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="1025.0" y="69.5" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">PostgreSQL</text>
+<rect x="307.5" y="213" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="193.75" y="169.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">1. Thao tác cần</text>
+<text x="193.75" y="198.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">đăng nhập</text>
+<rect x="545.0" y="293" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="431.25" y="249.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">2. Yêu cầu với</text>
+<text x="431.25" y="278.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">access token</text>
+<text x="431.25" y="329.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">3. 401 khi token</text>
+<text x="431.25" y="358.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">hết hạn</text>
+<rect x="782.5" y="466" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="550.0" y="451.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">4. Refresh: cookie + Origin hợp lệ</text>
+<rect x="1020.0" y="575" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="906.25" y="502.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">5. Khóa phiên;</text>
+<text x="906.25" y="531.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">kiểm tra và xoay</text>
+<text x="906.25" y="560.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">token</text>
+<text x="906.25" y="611.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">6. Phiên mới đã</text>
+<text x="906.25" y="640.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">lưu</text>
+<text x="550.0" y="691.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">7. Access token và cookie mới</text>
+<rect x="545.0" y="786" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="431.25" y="742.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">8. Gửi lại với</text>
+<text x="431.25" y="771.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">token mới</text>
+<text x="431.25" y="822.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">9. Kết quả nghiệp</text>
+<text x="431.25" y="851.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">vụ</text>
+<rect x="307.5" y="1006" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="193.75" y="962.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">10. Chọn đăng</text>
+<text x="193.75" y="991.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">xuất</text>
+<rect x="782.5" y="1057" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="550.0" y="1042.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">11. Yêu cầu thu hồi phiên</text>
+<rect x="1020.0" y="1166" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="906.25" y="1093.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">12. Đánh dấu</text>
+<text x="906.25" y="1122.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">revoked_at nếu có</text>
+<text x="906.25" y="1151.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">phiên</text>
+<text x="550.0" y="1202.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">13. 204 và xóa cookie</text>
+<text x="550.0" y="1326.0" text-anchor="middle" font-family="Arial" font-size="22" font-weight="normal" fill="#172D43">Refresh hết hạn hoặc đã thu hồi: từ chối làm mới và xóa cookie. Các yêu cầu đồng thời dùng chung một</text>
+<text x="550.0" y="1353.0" text-anchor="middle" font-family="Arial" font-size="22" font-weight="normal" fill="#172D43">lần refresh.</text>
+</svg>

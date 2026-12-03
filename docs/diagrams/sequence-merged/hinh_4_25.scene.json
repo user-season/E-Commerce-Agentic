@@ -1,0 +1,640 @@
+{
+  "key": "4.25",
+  "title": "Tuần tự Agent xử lý lỗi và bảo toàn hội thoại",
+  "width": 1100,
+  "height": 1102,
+  "items": [
+    {
+      "kind": "frame",
+      "id": "frag-5-6",
+      "label": "opt [tham số chưa hợp lệ và còn số vòng]",
+      "x": 15,
+      "y": 439,
+      "w": 1070,
+      "h": 158,
+      "fill": "#FFFFFF",
+      "size": 20,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p0",
+      "label": "Giao diện",
+      "x": 3.0,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p1",
+      "label": "Agent",
+      "x": 319.6666666666667,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p2",
+      "label": "Backend",
+      "x": 636.3333333333334,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p3",
+      "label": "LLM",
+      "x": 953.0,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "rect",
+      "id": "act0",
+      "label": "",
+      "x": 386.6666666666667,
+      "y": 209,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 87.0,
+      "y": 145.0,
+      "w": 292.6666666666667,
+      "h": 54,
+      "label": "1. Gửi yêu cầu trong phạm vi hồ sơ",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act1",
+      "label": "",
+      "x": 703.3333333333334,
+      "y": 285,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 403.6666666666667,
+      "y": 221.0,
+      "w": 292.6666666666667,
+      "h": 54,
+      "label": "2. Kiểm tra quyền; đọc lịch sử",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 403.6666666666667,
+      "y": 297.0,
+      "w": 292.6666666666667,
+      "h": 27,
+      "label": "3. Lịch sử đã lưu",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act3",
+      "label": "",
+      "x": 1020.0,
+      "y": 383,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 403.6666666666667,
+      "y": 346.0,
+      "w": 609.3333333333333,
+      "h": 27,
+      "label": "4. Gửi ngữ cảnh và tập công cụ",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 403.6666666666667,
+      "y": 395.0,
+      "w": 609.3333333333333,
+      "h": 27,
+      "label": "5. Lời gọi công cụ và tham số",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act5",
+      "label": "",
+      "x": 1020.0,
+      "y": 523,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 403.6666666666667,
+      "y": 486.0,
+      "w": 609.3333333333333,
+      "h": 27,
+      "label": "6. Sai schema: trả lỗi tool có cấu trúc",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 403.6666666666667,
+      "y": 535.0,
+      "w": 609.3333333333333,
+      "h": 27,
+      "label": "7. Lời gọi điều chỉnh trong giới hạn",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act7",
+      "label": "",
+      "x": 703.3333333333334,
+      "y": 666,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 403.6666666666667,
+      "y": 602.0,
+      "w": 292.6666666666667,
+      "h": 54,
+      "label": "8. Truy xuất dữ liệu nghiệp vụ",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 403.6666666666667,
+      "y": 678.0,
+      "w": 292.6666666666667,
+      "h": 54,
+      "label": "9. Kết quả rỗng hoặc lỗi phụ thuộc",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act9",
+      "label": "",
+      "x": 1020.0,
+      "y": 791,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 403.6666666666667,
+      "y": 754.0,
+      "w": 609.3333333333333,
+      "h": 27,
+      "label": "10. Gửi dữ kiện / lỗi có thể xử lý",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 403.6666666666667,
+      "y": 803.0,
+      "w": 609.3333333333333,
+      "h": 27,
+      "label": "11. Phản hồi cuối hoặc lỗi mô hình",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 87.0,
+      "y": 852.0,
+      "w": 292.6666666666667,
+      "h": 27,
+      "label": "12. Sự kiện hoàn tất hoặc lỗi",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act12",
+      "label": "",
+      "x": 703.3333333333334,
+      "y": 965,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 403.6666666666667,
+      "y": 901.0,
+      "w": 292.6666666666667,
+      "h": 54,
+      "label": "13. Ghi số đo; chỉ lưu lượt hoàn tất",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 30,
+      "y": 1034.0,
+      "w": 1040,
+      "h": 50,
+      "label": "Phân biệt kết quả rỗng với lỗi nguồn. Lượt gián đoạn không ghi thành công; lịch sử cũ được bảo toàn. Thao tác xác nhận có kết quả riêng.",
+      "size": 20,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    }
+  ],
+  "links": [
+    {
+      "points": [
+        [
+          75.0,
+          100
+        ],
+        [
+          75.0,
+          1007
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          391.6666666666667,
+          100
+        ],
+        [
+          391.6666666666667,
+          1007
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          708.3333333333334,
+          100
+        ],
+        [
+          708.3333333333334,
+          1007
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          1025.0,
+          100
+        ],
+        [
+          1025.0,
+          1007
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          75.0,
+          209
+        ],
+        [
+          391.6666666666667,
+          209
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          391.6666666666667,
+          285
+        ],
+        [
+          708.3333333333334,
+          285
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          708.3333333333334,
+          334
+        ],
+        [
+          391.6666666666667,
+          334
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          391.6666666666667,
+          383
+        ],
+        [
+          1025.0,
+          383
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          1025.0,
+          432
+        ],
+        [
+          391.6666666666667,
+          432
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          391.6666666666667,
+          523
+        ],
+        [
+          1025.0,
+          523
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          1025.0,
+          572
+        ],
+        [
+          391.6666666666667,
+          572
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          391.6666666666667,
+          666
+        ],
+        [
+          708.3333333333334,
+          666
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          708.3333333333334,
+          742
+        ],
+        [
+          391.6666666666667,
+          742
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          391.6666666666667,
+          791
+        ],
+        [
+          1025.0,
+          791
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          1025.0,
+          840
+        ],
+        [
+          391.6666666666667,
+          840
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          391.6666666666667,
+          889
+        ],
+        [
+          75.0,
+          889
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          391.6666666666667,
+          965
+        ],
+        [
+          708.3333333333334,
+          965
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    }
+  ]
+}

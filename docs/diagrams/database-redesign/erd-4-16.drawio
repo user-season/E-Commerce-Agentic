@@ -1,0 +1,252 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" version="26.0.0">
+  <diagram id="erd-4-16" name="4.16 Giỏ hàng, tồn kho và biến động">
+    <mxGraphModel dx="1505" dy="806" page="1" pageWidth="1505" pageHeight="806" grid="1" gridSize="10" background="#FFFFFF">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell data-fk-column="cart_id" data-parent-column="id" data-relation-kind="foreign-key" id="rel-0" value="" style="edgeStyle=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeWidth=1.4;strokeColor=#344151;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=20;endSize=20;startFill=0;endFill=0;exitX=1.0;exitY=0.30666666666666664;entryX=1.0;entryY=0.5333333333333333;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" source="carts" target="cart_items">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="446" y="342.0" />
+              <mxPoint x="446" y="626.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell data-fk-column="user_id" data-parent-column="id" data-relation-kind="foreign-key" id="rel-1" value="" style="edgeStyle=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeWidth=1.4;strokeColor=#344151;startArrow=ERmandOne;endArrow=ERzeroToOne;startSize=20;endSize=20;startFill=0;endFill=0;exitX=1.0;exitY=0.696969696969697;entryX=1.0;entryY=0.5333333333333333;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" source="users" target="carts">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="446" y="176.0" />
+              <mxPoint x="446" y="376.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell data-fk-column="variant_id" data-parent-column="id" data-relation-kind="foreign-key" id="rel-2" value="" style="edgeStyle=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeWidth=1.4;strokeColor=#344151;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=20;endSize=20;startFill=0;endFill=0;exitX=0.0;exitY=0.696969696969697;entryX=1.0;entryY=0.72;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" source="product_variants" target="cart_items">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="544" y="176.0" />
+              <mxPoint x="544" y="654.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell data-fk-column="variant_id" data-parent-column="id" data-relation-kind="foreign-key" id="rel-3" value="" style="edgeStyle=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeWidth=1.4;strokeColor=#344151;startArrow=ERmandOne;endArrow=ERzeroToOne;startSize=20;endSize=20;startFill=0;endFill=0;exitX=1.0;exitY=0.696969696969697;entryX=0.0;entryY=0.3883495145631068;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" source="product_variants" target="inventories">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="1044" y="176.0" />
+              <mxPoint x="1044" y="210.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell data-fk-column="variant_id" data-parent-column="id" data-relation-kind="foreign-key" id="rel-4" value="" style="edgeStyle=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeWidth=1.4;strokeColor=#344151;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=20;endSize=20;startFill=0;endFill=0;exitX=1.0;exitY=0.7424242424242424;entryX=0.0;entryY=0.3883495145631068;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" source="product_variants" target="inventory_movements">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="946" y="179.0" />
+              <mxPoint x="946" y="516.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell data-source="ecom-backend/app/modules/users/user_models.py" data-line="8" data-reference="true" id="users" value="" vertex="1" parent="1" style="rounded=0;html=1;container=1;collapsible=0;fillColor=#FFFFFF;strokeColor=#344151;strokeWidth=1.4;">
+          <mxGeometry as="geometry" x="70" y="130" width="350" height="66" />
+        </mxCell>
+        <mxCell id="users-row-0" value="" vertex="1" parent="users" style="rounded=0;html=1;fillColor=#F4BBAF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="0" width="350" height="38" />
+        </mxCell>
+        <mxCell id="users-label-0" value="users" vertex="1" parent="users-row-0" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=19;fontColor=#344151;fontStyle=1;">
+          <mxGeometry as="geometry" x="12" y="8.5" width="57" height="24" />
+        </mxCell>
+        <mxCell id="users-row-1" value="" vertex="1" parent="users" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="38" width="350" height="28" />
+        </mxCell>
+        <mxCell id="users-label-1" value="PK id" vertex="1" parent="users-row-1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="48" height="23" />
+        </mxCell>
+        <mxCell id="users-ref-tag" value="tham chiếu" vertex="1" parent="1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=14;fontColor=#6B7280;fontStyle=0;">
+          <mxGeometry as="geometry" x="336" y="108" width="75" height="19" />
+        </mxCell>
+        <mxCell data-source="ecom-backend/app/modules/carts/models.py" data-line="7" data-reference="false" id="carts" value="" vertex="1" parent="1" style="rounded=0;html=1;container=1;collapsible=0;fillColor=#FFFFFF;strokeColor=#344151;strokeWidth=1.4;">
+          <mxGeometry as="geometry" x="70" y="296" width="350" height="150" />
+        </mxCell>
+        <mxCell id="carts-row-0" value="" vertex="1" parent="carts" style="rounded=0;html=1;fillColor=#F4BBAF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="0" width="350" height="38" />
+        </mxCell>
+        <mxCell id="carts-label-0" value="carts" vertex="1" parent="carts-row-0" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=19;fontColor=#344151;fontStyle=1;">
+          <mxGeometry as="geometry" x="12" y="8.5" width="51" height="24" />
+        </mxCell>
+        <mxCell id="carts-row-1" value="" vertex="1" parent="carts" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="38" width="350" height="28" />
+        </mxCell>
+        <mxCell id="carts-label-1" value="PK id" vertex="1" parent="carts-row-1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="48" height="23" />
+        </mxCell>
+        <mxCell id="carts-row-2" value="" vertex="1" parent="carts" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="66" width="350" height="28" />
+        </mxCell>
+        <mxCell id="carts-label-2" value="FK user_id  UQ" vertex="1" parent="carts-row-2" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="129" height="23" />
+        </mxCell>
+        <mxCell id="carts-row-3" value="" vertex="1" parent="carts" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="94" width="350" height="28" />
+        </mxCell>
+        <mxCell id="carts-label-3" value="created_at" vertex="1" parent="carts-row-3" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="90" height="23" />
+        </mxCell>
+        <mxCell id="carts-row-4" value="" vertex="1" parent="carts" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="122" width="350" height="28" />
+        </mxCell>
+        <mxCell id="carts-label-4" value="updated_at" vertex="1" parent="carts-row-4" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="95" height="23" />
+        </mxCell>
+        <mxCell data-source="ecom-backend/app/modules/carts/models.py" data-line="12" data-reference="false" id="cart_items" value="" vertex="1" parent="1" style="rounded=0;html=1;container=1;collapsible=0;fillColor=#FFFFFF;strokeColor=#344151;strokeWidth=1.4;">
+          <mxGeometry as="geometry" x="70" y="546" width="350" height="150" />
+        </mxCell>
+        <mxCell id="cart_items-row-0" value="" vertex="1" parent="cart_items" style="rounded=0;html=1;fillColor=#F4BBAF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="0" width="350" height="38" />
+        </mxCell>
+        <mxCell id="cart_items-label-0" value="cart_items" vertex="1" parent="cart_items-row-0" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=19;fontColor=#344151;fontStyle=1;">
+          <mxGeometry as="geometry" x="12" y="8.5" width="101" height="24" />
+        </mxCell>
+        <mxCell id="cart_items-row-1" value="" vertex="1" parent="cart_items" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="38" width="350" height="28" />
+        </mxCell>
+        <mxCell id="cart_items-label-1" value="PK id" vertex="1" parent="cart_items-row-1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="48" height="23" />
+        </mxCell>
+        <mxCell id="cart_items-row-2" value="" vertex="1" parent="cart_items" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="66" width="350" height="28" />
+        </mxCell>
+        <mxCell id="cart_items-label-2" value="FK cart_id" vertex="1" parent="cart_items-row-2" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="87" height="23" />
+        </mxCell>
+        <mxCell id="cart_items-row-3" value="" vertex="1" parent="cart_items" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="94" width="350" height="28" />
+        </mxCell>
+        <mxCell id="cart_items-label-3" value="FK variant_id" vertex="1" parent="cart_items-row-3" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="111" height="23" />
+        </mxCell>
+        <mxCell id="cart_items-row-4" value="" vertex="1" parent="cart_items" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="122" width="350" height="28" />
+        </mxCell>
+        <mxCell id="cart_items-label-4" value="quantity" vertex="1" parent="cart_items-row-4" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="68" height="23" />
+        </mxCell>
+        <mxCell data-source="ecom-backend/app/modules/catalog/models.py" data-line="38" data-reference="true" id="product_variants" value="" vertex="1" parent="1" style="rounded=0;html=1;container=1;collapsible=0;fillColor=#FFFFFF;strokeColor=#344151;strokeWidth=1.4;">
+          <mxGeometry as="geometry" x="570" y="130" width="350" height="66" />
+        </mxCell>
+        <mxCell id="product_variants-row-0" value="" vertex="1" parent="product_variants" style="rounded=0;html=1;fillColor=#F4BBAF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="0" width="350" height="38" />
+        </mxCell>
+        <mxCell id="product_variants-label-0" value="product_variants" vertex="1" parent="product_variants-row-0" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=19;fontColor=#344151;fontStyle=1;">
+          <mxGeometry as="geometry" x="12" y="8.5" width="162" height="24" />
+        </mxCell>
+        <mxCell id="product_variants-row-1" value="" vertex="1" parent="product_variants" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="38" width="350" height="28" />
+        </mxCell>
+        <mxCell id="product_variants-label-1" value="PK id" vertex="1" parent="product_variants-row-1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="48" height="23" />
+        </mxCell>
+        <mxCell id="product_variants-ref-tag" value="tham chiếu" vertex="1" parent="1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=14;fontColor=#6B7280;fontStyle=0;">
+          <mxGeometry as="geometry" x="836" y="108" width="75" height="19" />
+        </mxCell>
+        <mxCell data-source="ecom-backend/app/modules/inventory/models.py" data-line="8" data-reference="false" id="inventories" value="" vertex="1" parent="1" style="rounded=0;html=1;container=1;collapsible=0;fillColor=#FFFFFF;strokeColor=#344151;strokeWidth=1.4;">
+          <mxGeometry as="geometry" x="1070" y="130" width="350" height="206" />
+        </mxCell>
+        <mxCell id="inventories-row-0" value="" vertex="1" parent="inventories" style="rounded=0;html=1;fillColor=#F4BBAF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="0" width="350" height="38" />
+        </mxCell>
+        <mxCell id="inventories-label-0" value="inventories" vertex="1" parent="inventories-row-0" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=19;fontColor=#344151;fontStyle=1;">
+          <mxGeometry as="geometry" x="12" y="8.5" width="108" height="24" />
+        </mxCell>
+        <mxCell id="inventories-row-1" value="" vertex="1" parent="inventories" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="38" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventories-label-1" value="PK id" vertex="1" parent="inventories-row-1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="48" height="23" />
+        </mxCell>
+        <mxCell id="inventories-row-2" value="" vertex="1" parent="inventories" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="66" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventories-label-2" value="FK variant_id  UQ" vertex="1" parent="inventories-row-2" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="148" height="23" />
+        </mxCell>
+        <mxCell id="inventories-row-3" value="" vertex="1" parent="inventories" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="94" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventories-label-3" value="quantity_on_hand" vertex="1" parent="inventories-row-3" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="148" height="23" />
+        </mxCell>
+        <mxCell id="inventories-row-4" value="" vertex="1" parent="inventories" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="122" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventories-label-4" value="quantity_reserved" vertex="1" parent="inventories-row-4" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="148" height="23" />
+        </mxCell>
+        <mxCell id="inventories-row-5" value="" vertex="1" parent="inventories" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="150" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventories-label-5" value="created_at" vertex="1" parent="inventories-row-5" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="90" height="23" />
+        </mxCell>
+        <mxCell id="inventories-row-6" value="" vertex="1" parent="inventories" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="178" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventories-label-6" value="updated_at" vertex="1" parent="inventories-row-6" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="95" height="23" />
+        </mxCell>
+        <mxCell data-source="ecom-backend/app/modules/inventory/models.py" data-line="20" data-reference="false" id="inventory_movements" value="" vertex="1" parent="1" style="rounded=0;html=1;container=1;collapsible=0;fillColor=#FFFFFF;strokeColor=#344151;strokeWidth=1.4;">
+          <mxGeometry as="geometry" x="1070" y="436" width="350" height="206" />
+        </mxCell>
+        <mxCell id="inventory_movements-row-0" value="" vertex="1" parent="inventory_movements" style="rounded=0;html=1;fillColor=#F4BBAF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="0" width="350" height="38" />
+        </mxCell>
+        <mxCell id="inventory_movements-label-0" value="inventory_movements" vertex="1" parent="inventory_movements-row-0" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=19;fontColor=#344151;fontStyle=1;">
+          <mxGeometry as="geometry" x="12" y="8.5" width="211" height="24" />
+        </mxCell>
+        <mxCell id="inventory_movements-row-1" value="" vertex="1" parent="inventory_movements" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="38" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventory_movements-label-1" value="PK id" vertex="1" parent="inventory_movements-row-1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="48" height="23" />
+        </mxCell>
+        <mxCell id="inventory_movements-row-2" value="" vertex="1" parent="inventory_movements" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="66" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventory_movements-label-2" value="FK variant_id" vertex="1" parent="inventory_movements-row-2" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="111" height="23" />
+        </mxCell>
+        <mxCell id="inventory_movements-row-3" value="" vertex="1" parent="inventory_movements" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="94" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventory_movements-label-3" value="quantity_delta" vertex="1" parent="inventory_movements-row-3" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="117" height="23" />
+        </mxCell>
+        <mxCell id="inventory_movements-row-4" value="" vertex="1" parent="inventory_movements" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="122" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventory_movements-label-4" value="movement_type" vertex="1" parent="inventory_movements-row-4" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="133" height="23" />
+        </mxCell>
+        <mxCell id="inventory_movements-row-5" value="" vertex="1" parent="inventory_movements" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="150" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventory_movements-label-5" value="reference_id ?" vertex="1" parent="inventory_movements-row-5" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="120" height="23" />
+        </mxCell>
+        <mxCell id="inventory_movements-row-6" value="" vertex="1" parent="inventory_movements" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="178" width="350" height="28" />
+        </mxCell>
+        <mxCell id="inventory_movements-label-6" value="created_at" vertex="1" parent="inventory_movements-row-6" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="90" height="23" />
+        </mxCell>
+        <mxCell id="page-text-0" value="4.16  Giỏ hàng, tồn kho và biến động" vertex="1" parent="1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=25;fontColor=#344151;fontStyle=1;">
+          <mxGeometry as="geometry" x="40" y="22" width="438" height="30" />
+        </mxCell>
+        <mxCell id="page-text-1" value="PK: khóa chính   FK: khóa ngoại   UQ: duy nhất một cột   ?: cho phép NULL" vertex="1" parent="1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=17;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="40" y="65" width="570" height="22" />
+        </mxCell>
+        <mxCell id="page-text-2" value="Nét liền: FK trong SQL.  Nét đứt: liên kết logic, không có FK SQL." vertex="1" parent="1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=16;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="40" y="754" width="465" height="21" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

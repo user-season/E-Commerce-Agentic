@@ -1,0 +1,62 @@
+{
+  "source_unchanged": true,
+  "docx_zip_valid": true,
+  "inline_images": 87,
+  "merged_groups": 7,
+  "captions": {
+    "4.13": "Hình 4.13 Tuần tự làm mới phiên và đăng xuất",
+    "4.20": "Hình 4.20 Tuần tự người bán giao hàng và khách nhận",
+    "4.23": "Hình 4.23 Tuần tự trao đổi tin nhắn giữa khách và shop",
+    "4.24": "Hình 4.24 Tuần tự hội thoại và xác nhận thao tác Agent",
+    "4.25": "Hình 4.25 Tuần tự Agent xử lý lỗi và bảo toàn hội thoại",
+    "4.27": "Hình 4.27 Tuần tự trích xuất và hoàn tất dataset",
+    "4.28": "Hình 4.28 Tuần tự huấn luyện và theo dõi tác vụ"
+  },
+  "remaining_split_sequence_captions": 0,
+  "broken_references": 0,
+  "unrelated_inline_images_preserved": true,
+  "native_word_pages_visually_inspected": [
+    "4.13",
+    "4.20",
+    "4.23",
+    "4.24",
+    "4.25",
+    "4.27",
+    "4.28"
+  ],
+  "visual_result": "All seven images and captions fit one A4 portrait page each; no clipping or overlapping labels observed.",
+  "self_evaluation": {
+    "summary": "Ready for delivery; all changed pages visually inspected.",
+    "scorecard": {
+      "accuracy": {
+        "score": 4,
+        "evidence": "98 original message directions and return flags preserved; seven Word pages inspected.",
+        "improvement": "Some labels were shortened for A4 readability; consult manifest for full original wording."
+      },
+      "completeness": {
+        "score": 5,
+        "evidence": "All seven split groups merged; captions and figure list updated; no split sequence caption remains."
+      },
+      "clarity": {
+        "score": 4,
+        "evidence": "One participant header set and continuous numbering per diagram.",
+        "improvement": "The densest diagrams use approximately 8.65 pt message text at printed size."
+      },
+      "actionability": {
+        "score": 5,
+        "evidence": "Final DOCX and editable seven-page draw.io file are available."
+      },
+      "conciseness": {
+        "score": 5,
+        "evidence": "Each merged diagram and caption fits a single A4 portrait page."
+      }
+    },
+    "overall": 4.6,
+    "critical_issues": [],
+    "top_improvements": [
+      "Use the editable SVG/draw.io versions when a larger print format is needed."
+    ],
+    "self_check": "The requested merges are complete; unchanged report pages were not visually reviewed.",
+    "verdict": "Deliver as-is"
+  }
+}

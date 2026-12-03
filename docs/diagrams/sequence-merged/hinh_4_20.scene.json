@@ -1,0 +1,731 @@
+{
+  "key": "4.20",
+  "title": "Tuần tự người bán giao hàng và khách nhận",
+  "width": 1100,
+  "height": 1509,
+  "items": [
+    {
+      "kind": "frame",
+      "id": "frag-4-4",
+      "label": "opt [chuyển PROCESSING sang SHIPPED]",
+      "x": 15,
+      "y": 477,
+      "w": 1070,
+      "h": 140,
+      "fill": "#FFFFFF",
+      "size": 20,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "frame",
+      "id": "frag-7-12",
+      "label": "opt [khách xác nhận nhận hàng]",
+      "x": 15,
+      "y": 777,
+      "w": 1070,
+      "h": 598,
+      "fill": "#FFFFFF",
+      "size": 20,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p0",
+      "label": "Người bán",
+      "x": 3.0,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p1",
+      "label": "Khách hàng",
+      "x": 240.5,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p2",
+      "label": "Giao diện",
+      "x": 478.0,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p3",
+      "label": "Đơn hàng API",
+      "x": 715.5,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p4",
+      "label": "PostgreSQL",
+      "x": 953.0,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "rect",
+      "id": "act0",
+      "label": "",
+      "x": 545.0,
+      "y": 184,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 87.0,
+      "y": 145.0,
+      "w": 451.0,
+      "h": 29,
+      "label": "1. Tiến một bước trạng thái",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act1",
+      "label": "",
+      "x": 782.5,
+      "y": 264,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 562.0,
+      "y": 196.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "2. Gửi theo quyền gian hàng",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act2",
+      "label": "",
+      "x": 1020.0,
+      "y": 373,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 276.0,
+      "w": 213.5,
+      "h": 87,
+      "label": "3. Khóa đơn; kiểm tra quyền, trạng thái",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 407.5,
+      "y": 385.0,
+      "w": 310.0,
+      "h": 58,
+      "label": "4. Xác định trạng thái kế tiếp",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act4",
+      "label": "",
+      "x": 1020.0,
+      "y": 592,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 524.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "5. Xuất giao: giảm tồn, tạo shipment",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act5",
+      "label": "",
+      "x": 1020.0,
+      "y": 719,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 622.0,
+      "w": 213.5,
+      "h": 87,
+      "label": "6. Lưu trạng thái, lịch sử, tổng hợp; commit",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 562.0,
+      "y": 731.0,
+      "w": 213.5,
+      "h": 29,
+      "label": "7. Trạng thái mới",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act7",
+      "label": "",
+      "x": 545.0,
+      "y": 892,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 824.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "8. Xác nhận nhận sau SHIPPED",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act8",
+      "label": "",
+      "x": 782.5,
+      "y": 972,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 562.0,
+      "y": 904.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "9. Gửi theo danh tính chủ đơn",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act9",
+      "label": "",
+      "x": 1020.0,
+      "y": 1081,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 984.0,
+      "w": 213.5,
+      "h": 87,
+      "label": "10. Khóa đơn; kiểm tra chủ và SHIPPED",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act10",
+      "label": "",
+      "x": 1020.0,
+      "y": 1190,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 1093.0,
+      "w": 213.5,
+      "h": 87,
+      "label": "11. Shipment và đơn sang DELIVERED",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act11",
+      "label": "",
+      "x": 1020.0,
+      "y": 1270,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 1202.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "12. Ghi lịch sử, tổng hợp; commit",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 562.0,
+      "y": 1282.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "13. Đã xác nhận nhận hàng",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 30,
+      "y": 1437.0,
+      "w": 1040,
+      "h": 54,
+      "label": "Người bán không xác nhận nhận thay khách. Bước nhận hàng không trừ tồn lần nữa; trạng thái giao không thay thế đối soát COD.",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    }
+  ],
+  "links": [
+    {
+      "points": [
+        [
+          75.0,
+          100
+        ],
+        [
+          75.0,
+          1410
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          100
+        ],
+        [
+          312.5,
+          1410
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          550.0,
+          100
+        ],
+        [
+          550.0,
+          1410
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          100
+        ],
+        [
+          787.5,
+          1410
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          1025.0,
+          100
+        ],
+        [
+          1025.0,
+          1410
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          75.0,
+          184
+        ],
+        [
+          550.0,
+          184
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          550.0,
+          264
+        ],
+        [
+          787.5,
+          264
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          373
+        ],
+        [
+          1025.0,
+          373
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          453
+        ],
+        [
+          737.5,
+          453
+        ],
+        [
+          737.5,
+          478
+        ],
+        [
+          787.5,
+          478
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          592
+        ],
+        [
+          1025.0,
+          592
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          719
+        ],
+        [
+          1025.0,
+          719
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          770
+        ],
+        [
+          550.0,
+          770
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          892
+        ],
+        [
+          550.0,
+          892
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          550.0,
+          972
+        ],
+        [
+          787.5,
+          972
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          1081
+        ],
+        [
+          1025.0,
+          1081
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          1190
+        ],
+        [
+          1025.0,
+          1190
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          1270
+        ],
+        [
+          1025.0,
+          1270
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          1350
+        ],
+        [
+          550.0,
+          1350
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    }
+  ]
+}

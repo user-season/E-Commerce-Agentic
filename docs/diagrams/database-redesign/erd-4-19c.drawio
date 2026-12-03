@@ -1,0 +1,207 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" version="26.0.0">
+  <diagram id="erd-4-19c" name="4.19c Phép đo, token và phản hồi theo lượt Agent">
+    <mxGraphModel dx="1505" dy="866" page="1" pageWidth="1505" pageHeight="866" grid="1" gridSize="10" background="#FFFFFF">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell data-fk-column="conversation_id" data-parent-column="id" data-relation-kind="foreign-key" id="rel-0" value="" style="edgeStyle=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeWidth=1.4;strokeColor=#344151;startArrow=ERzeroToOne;endArrow=ERzeroToMany;startSize=20;endSize=20;startFill=0;endFill=0;exitX=1.0;exitY=0.696969696969697;entryX=0.0;entryY=0.17252396166134185;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" source="assistant_conversations" target="assistant_turn_metrics">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="946" y="176.0" />
+              <mxPoint x="946" y="238.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell data-fk-column="owner_id" data-parent-column="id" data-relation-kind="foreign-key" id="rel-1" value="" style="edgeStyle=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeWidth=1.4;strokeColor=#344151;startArrow=ERzeroToOne;endArrow=ERzeroToMany;startSize=20;endSize=20;startFill=0;endFill=0;exitX=1.0;exitY=0.696969696969697;entryX=0.0;entryY=0.21725239616613418;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" source="users" target="assistant_turn_metrics">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="446" y="176.0" />
+              <mxPoint x="446" y="266.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell data-source="ecom-backend/app/modules/users/user_models.py" data-line="8" data-reference="true" id="users" value="" vertex="1" parent="1" style="rounded=0;html=1;container=1;collapsible=0;fillColor=#FFFFFF;strokeColor=#344151;strokeWidth=1.4;">
+          <mxGeometry as="geometry" x="70" y="130" width="350" height="66" />
+        </mxCell>
+        <mxCell id="users-row-0" value="" vertex="1" parent="users" style="rounded=0;html=1;fillColor=#F4BBAF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="0" width="350" height="38" />
+        </mxCell>
+        <mxCell id="users-label-0" value="users" vertex="1" parent="users-row-0" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=19;fontColor=#344151;fontStyle=1;">
+          <mxGeometry as="geometry" x="12" y="8.5" width="57" height="24" />
+        </mxCell>
+        <mxCell id="users-row-1" value="" vertex="1" parent="users" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="38" width="350" height="28" />
+        </mxCell>
+        <mxCell id="users-label-1" value="PK id" vertex="1" parent="users-row-1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="48" height="23" />
+        </mxCell>
+        <mxCell id="users-ref-tag" value="tham chiếu" vertex="1" parent="1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=14;fontColor=#6B7280;fontStyle=0;">
+          <mxGeometry as="geometry" x="336" y="108" width="75" height="19" />
+        </mxCell>
+        <mxCell data-source="ecom-backend/app/modules/assistant/models.py" data-line="29" data-reference="true" id="assistant_conversations" value="" vertex="1" parent="1" style="rounded=0;html=1;container=1;collapsible=0;fillColor=#FFFFFF;strokeColor=#344151;strokeWidth=1.4;">
+          <mxGeometry as="geometry" x="570" y="130" width="350" height="66" />
+        </mxCell>
+        <mxCell id="assistant_conversations-row-0" value="" vertex="1" parent="assistant_conversations" style="rounded=0;html=1;fillColor=#F4BBAF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="0" width="350" height="38" />
+        </mxCell>
+        <mxCell id="assistant_conversations-label-0" value="assistant_conversations" vertex="1" parent="assistant_conversations-row-0" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=19;fontColor=#344151;fontStyle=1;">
+          <mxGeometry as="geometry" x="12" y="8.5" width="232" height="24" />
+        </mxCell>
+        <mxCell id="assistant_conversations-row-1" value="" vertex="1" parent="assistant_conversations" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="38" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_conversations-label-1" value="PK id" vertex="1" parent="assistant_conversations-row-1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="48" height="23" />
+        </mxCell>
+        <mxCell id="assistant_conversations-ref-tag" value="tham chiếu" vertex="1" parent="1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=14;fontColor=#6B7280;fontStyle=0;">
+          <mxGeometry as="geometry" x="836" y="108" width="75" height="19" />
+        </mxCell>
+        <mxCell data-source="ecom-backend/app/modules/assistant/models.py" data-line="81" data-reference="false" id="assistant_turn_metrics" value="" vertex="1" parent="1" style="rounded=0;html=1;container=1;collapsible=0;fillColor=#FFFFFF;strokeColor=#344151;strokeWidth=1.4;">
+          <mxGeometry as="geometry" x="1070" y="130" width="350" height="626" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-0" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#F4BBAF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="0" width="350" height="38" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-0" value="assistant_turn_metrics" vertex="1" parent="assistant_turn_metrics-row-0" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=19;fontColor=#344151;fontStyle=1;">
+          <mxGeometry as="geometry" x="12" y="8.5" width="216" height="24" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-1" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="38" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-1" value="PK id" vertex="1" parent="assistant_turn_metrics-row-1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="48" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-2" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="66" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-2" value="trace_id  UQ" vertex="1" parent="assistant_turn_metrics-row-2" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="106" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-3" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="94" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-3" value="FK conversation_id ?" vertex="1" parent="assistant_turn_metrics-row-3" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="174" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-4" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="122" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-4" value="FK owner_id ?" vertex="1" parent="assistant_turn_metrics-row-4" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="121" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-5" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="150" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-5" value="mode" vertex="1" parent="assistant_turn_metrics-row-5" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="50" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-6" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="178" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-6" value="status" vertex="1" parent="assistant_turn_metrics-row-6" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="53" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-7" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="206" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-7" value="error_type ?" vertex="1" parent="assistant_turn_metrics-row-7" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="102" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-8" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="234" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-8" value="model" vertex="1" parent="assistant_turn_metrics-row-8" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="54" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-9" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="262" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-9" value="prompt_version" vertex="1" parent="assistant_turn_metrics-row-9" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="129" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-10" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="290" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-10" value="duration_ms" vertex="1" parent="assistant_turn_metrics-row-10" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="104" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-11" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="318" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-11" value="tool_rounds" vertex="1" parent="assistant_turn_metrics-row-11" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="99" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-12" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="346" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-12" value="tools_used" vertex="1" parent="assistant_turn_metrics-row-12" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="92" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-13" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="374" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-13" value="tool_errors" vertex="1" parent="assistant_turn_metrics-row-13" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="91" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-14" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="402" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-14" value="input_tokens" vertex="1" parent="assistant_turn_metrics-row-14" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="107" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-15" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="430" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-15" value="output_tokens" vertex="1" parent="assistant_turn_metrics-row-15" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="118" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-16" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="458" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-16" value="cached_tokens" vertex="1" parent="assistant_turn_metrics-row-16" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="126" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-17" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="486" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-17" value="products_returned" vertex="1" parent="assistant_turn_metrics-row-17" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="151" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-18" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="514" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-18" value="shops_returned" vertex="1" parent="assistant_turn_metrics-row-18" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="130" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-19" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="542" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-19" value="user_feedback ?" vertex="1" parent="assistant_turn_metrics-row-19" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="138" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-20" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#FFFFFF;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="570" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-20" value="feedback_note ?" vertex="1" parent="assistant_turn_metrics-row-20" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="138" height="23" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-row-21" value="" vertex="1" parent="assistant_turn_metrics" style="rounded=0;html=1;fillColor=#E7E7E7;strokeColor=none;container=1;">
+          <mxGeometry as="geometry" x="0" y="598" width="350" height="28" />
+        </mxCell>
+        <mxCell id="assistant_turn_metrics-label-21" value="created_at" vertex="1" parent="assistant_turn_metrics-row-21" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=18;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="12" y="4.0" width="90" height="23" />
+        </mxCell>
+        <mxCell id="page-text-0" value="4.19c  Phép đo, token và phản hồi theo lượt Agent" vertex="1" parent="1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=25;fontColor=#344151;fontStyle=1;">
+          <mxGeometry as="geometry" x="40" y="22" width="599" height="30" />
+        </mxCell>
+        <mxCell id="page-text-1" value="PK: khóa chính   FK: khóa ngoại   UQ: duy nhất một cột   ?: cho phép NULL" vertex="1" parent="1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=17;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="40" y="65" width="570" height="22" />
+        </mxCell>
+        <mxCell id="page-text-2" value="Nét liền: FK trong SQL.  Nét đứt: liên kết logic, không có FK SQL." vertex="1" parent="1" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;fontFamily=Arial;fontSize=16;fontColor=#344151;fontStyle=0;">
+          <mxGeometry as="geometry" x="40" y="814" width="465" height="21" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

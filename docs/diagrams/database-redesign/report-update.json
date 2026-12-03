@@ -1,0 +1,26 @@
+{
+  "source": "Bao_cao_KLTN_Hoa_Xuan_Hoan_cap_nhat_so_do_Agent.docx",
+  "output": "Bao_cao_KLTN_Hoa_Xuan_Hoan_ERD_moi.docx",
+  "figures": [
+    "4.11",
+    "4.12",
+    "4.13",
+    "4.14a",
+    "4.14b",
+    "4.15",
+    "4.16",
+    "4.17",
+    "4.18",
+    "4.19a",
+    "4.19b",
+    "4.19c",
+    "4.20a",
+    "4.20b"
+  ],
+  "changed_paragraphs": [
+    1359,
+    1370,
+    1371
+  ],
+  "source_sha256": "3c5939c437ce8151a0695fccfcb8e32046bf8f6c8a08b0d5fa6848c785dd65d3"
+}

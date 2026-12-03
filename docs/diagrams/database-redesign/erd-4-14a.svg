@@ -1,0 +1,130 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1505" height="920" viewBox="0 0 1505 920" role="img">
+  <title>Gian hàng, thành viên và hồ sơ người bán</title>
+  <rect width="1505" height="920" fill="white" />
+  <line x1="1420" y1="176.0" x2="1446" y2="176.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1446" y1="176.0" x2="1446" y2="656.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1446" y1="656.0" x2="1420" y2="656.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1426.0" y1="169.0" x2="1426.0" y2="183.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1437.0" y1="169.0" x2="1437.0" y2="183.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1422.0" y1="649.0" x2="1434.0" y2="656.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1422.0" y1="656.0" x2="1434.0" y2="656.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1422.0" y1="663.0" x2="1434.0" y2="656.0" stroke="#344151" stroke-width="1.5" />
+  <circle stroke-width="1.3" cx="1441.0" cy="656.0" r="4" fill="white" stroke="#344151" />
+  <line x1="570" y1="176.0" x2="446" y2="176.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="446" y1="176.0" x2="446" y2="210.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="446" y1="210.0" x2="420" y2="210.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="564.0" y1="183.0" x2="564.0" y2="169.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="553.0" y1="183.0" x2="553.0" y2="169.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="422.0" y1="203.0" x2="434.0" y2="210.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="422.0" y1="210.0" x2="434.0" y2="210.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="422.0" y1="217.0" x2="434.0" y2="210.0" stroke="#344151" stroke-width="1.5" />
+  <circle stroke-width="1.3" cx="441.0" cy="210.0" r="4" fill="white" stroke="#344151" />
+  <line x1="570" y1="179.0" x2="544" y2="179.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="544" y1="179.0" x2="544" y2="350.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="544" y1="350.0" x2="420" y2="350.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="564.0" y1="186.0" x2="564.0" y2="172.0" stroke="#344151" stroke-width="1.5" />
+  <circle stroke-width="1.3" cx="549.0" cy="179.0" r="4" fill="white" stroke="#344151" />
+  <line x1="422.0" y1="343.0" x2="434.0" y2="350.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="422.0" y1="350.0" x2="434.0" y2="350.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="422.0" y1="357.0" x2="434.0" y2="350.0" stroke="#344151" stroke-width="1.5" />
+  <circle stroke-width="1.3" cx="441.0" cy="350.0" r="4" fill="white" stroke="#344151" />
+  <line x1="920" y1="176.0" x2="1044" y2="176.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1044" y1="176.0" x2="1044" y2="684.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1044" y1="684.0" x2="1070" y2="684.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="926.0" y1="169.0" x2="926.0" y2="183.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="937.0" y1="169.0" x2="937.0" y2="183.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1068.0" y1="691.0" x2="1056.0" y2="684.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1068.0" y1="684.0" x2="1056.0" y2="684.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1068.0" y1="677.0" x2="1056.0" y2="684.0" stroke="#344151" stroke-width="1.5" />
+  <circle stroke-width="1.3" cx="1049.0" cy="684.0" r="4" fill="white" stroke="#344151" />
+  <line x1="920" y1="179.0" x2="946" y2="179.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="946" y1="179.0" x2="946" y2="210.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="946" y1="210.0" x2="1070" y2="210.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="926.0" y1="172.0" x2="926.0" y2="186.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="937.0" y1="172.0" x2="937.0" y2="186.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1068.0" y1="217.0" x2="1056.0" y2="210.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1068.0" y1="210.0" x2="1056.0" y2="210.0" stroke="#344151" stroke-width="1.5" />
+  <line x1="1068.0" y1="203.0" x2="1056.0" y2="210.0" stroke="#344151" stroke-width="1.5" />
+  <circle stroke-width="1.3" cx="1049.0" cy="210.0" r="4" fill="white" stroke="#344151" />
+  <rect x="70" y="130" width="350" height="38" fill="#F4BBAF" />
+  <text font-family="Arial, sans-serif" font-size="19" font-weight="700" x="82" y="156.5" fill="#344151">seller_applications</text>
+  <rect x="70" y="168" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="82" y="189.0" fill="#344151">PK id</text>
+  <rect x="70" y="196" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="82" y="217.0" fill="#344151">FK applicant_id</text>
+  <rect x="70" y="224" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="82" y="245.0" fill="#344151">shop_name</text>
+  <rect x="70" y="252" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="82" y="273.0" fill="#344151">slug</text>
+  <rect x="70" y="280" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="82" y="301.0" fill="#344151">business_type</text>
+  <rect x="70" y="308" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="82" y="329.0" fill="#344151">status</text>
+  <rect x="70" y="336" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="82" y="357.0" fill="#344151">FK reviewed_by ?</text>
+  <rect x="70" y="364" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="82" y="385.0" fill="#344151">rejection_reason ?</text>
+  <rect x="70" y="392" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="82" y="413.0" fill="#344151">reviewed_at ?</text>
+  <rect x="70" y="420" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="82" y="441.0" fill="#344151">created_at</text>
+  <rect x="70" y="448" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="82" y="469.0" fill="#344151">updated_at</text>
+  <rect stroke-width="1.4" x="70" y="130" width="350" height="346" fill="none" stroke="#344151" />
+  <line x1="70" y1="168" x2="420" y2="168" stroke="#344151" stroke-width="1.2" />
+  <rect x="570" y="130" width="350" height="38" fill="#F4BBAF" />
+  <text font-family="Arial, sans-serif" font-size="19" font-weight="700" x="582" y="156.5" fill="#344151">users</text>
+  <rect x="570" y="168" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="582" y="189.0" fill="#344151">PK id</text>
+  <rect stroke-width="1.4" x="570" y="130" width="350" height="66" fill="none" stroke="#344151" />
+  <line x1="570" y1="168" x2="920" y2="168" stroke="#344151" stroke-width="1.2" />
+  <text font-family="Arial, sans-serif" font-size="14" font-weight="400" x="836" y="121" fill="#6B7280">tham chiếu</text>
+  <rect x="1070" y="130" width="350" height="38" fill="#F4BBAF" />
+  <text font-family="Arial, sans-serif" font-size="19" font-weight="700" x="1082" y="156.5" fill="#344151">shops</text>
+  <rect x="1070" y="168" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="189.0" fill="#344151">PK id</text>
+  <rect x="1070" y="196" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="217.0" fill="#344151">FK owner_id</text>
+  <rect x="1070" y="224" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="245.0" fill="#344151">name</text>
+  <rect x="1070" y="252" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="273.0" fill="#344151">slug  UQ</text>
+  <rect x="1070" y="280" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="301.0" fill="#344151">description ?</text>
+  <rect x="1070" y="308" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="329.0" fill="#344151">logo_url ?</text>
+  <rect x="1070" y="336" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="357.0" fill="#344151">banner_url ?</text>
+  <rect x="1070" y="364" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="385.0" fill="#344151">status</text>
+  <rect x="1070" y="392" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="413.0" fill="#344151">is_on_vacation</text>
+  <rect x="1070" y="420" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="441.0" fill="#344151">created_at</text>
+  <rect x="1070" y="448" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="469.0" fill="#344151">updated_at</text>
+  <rect stroke-width="1.4" x="1070" y="130" width="350" height="346" fill="none" stroke="#344151" />
+  <line x1="1070" y1="168" x2="1420" y2="168" stroke="#344151" stroke-width="1.2" />
+  <rect x="1070" y="576" width="350" height="38" fill="#F4BBAF" />
+  <text font-family="Arial, sans-serif" font-size="19" font-weight="700" x="1082" y="602.5" fill="#344151">shop_members</text>
+  <rect x="1070" y="614" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="635.0" fill="#344151">PK id</text>
+  <rect x="1070" y="642" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="663.0" fill="#344151">FK shop_id</text>
+  <rect x="1070" y="670" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="691.0" fill="#344151">FK user_id</text>
+  <rect x="1070" y="698" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="719.0" fill="#344151">role</text>
+  <rect x="1070" y="726" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="747.0" fill="#344151">status</text>
+  <rect x="1070" y="754" width="350" height="28" fill="#FFFFFF" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="775.0" fill="#344151">created_at</text>
+  <rect x="1070" y="782" width="350" height="28" fill="#E7E7E7" />
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1082" y="803.0" fill="#344151">updated_at</text>
+  <rect stroke-width="1.4" x="1070" y="576" width="350" height="234" fill="none" stroke="#344151" />
+  <line x1="1070" y1="614" x2="1420" y2="614" stroke="#344151" stroke-width="1.2" />
+  <text font-family="Arial, sans-serif" font-size="25" font-weight="700" x="40" y="45" fill="#344151">4.14a  Gian hàng, thành viên và hồ sơ người bán</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="40" y="81" fill="#344151">PK: khóa chính   FK: khóa ngoại   UQ: duy nhất một cột   ?: cho phép NULL</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="40" y="883" fill="#344151">Nét liền: FK trong SQL.  Nét đứt: liên kết logic, không có FK SQL.</text>
+</svg>

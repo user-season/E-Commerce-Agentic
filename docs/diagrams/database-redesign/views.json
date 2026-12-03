@@ -1,0 +1,297 @@
+[
+  {
+    "code": "4.11",
+    "title": "Tổng quan các thực thể chính",
+    "stem": "erd-4-11",
+    "width": 2005,
+    "height": 972,
+    "tables": [
+      "users",
+      "carts",
+      "cart_items",
+      "inventories",
+      "shops",
+      "products",
+      "product_variants",
+      "assistant_conversations",
+      "orders",
+      "shop_orders",
+      "order_items",
+      "recommendation_datasets",
+      "recommendation_models",
+      "product_reviews"
+    ],
+    "relations": 19,
+    "full_tables": []
+  },
+  {
+    "code": "4.12",
+    "title": "Tài khoản, xác thực, địa chỉ và thông báo",
+    "stem": "erd-4-12",
+    "width": 1505,
+    "height": 1004,
+    "tables": [
+      "auth_accounts",
+      "refresh_sessions",
+      "users",
+      "user_addresses",
+      "user_notifications"
+    ],
+    "relations": 4,
+    "full_tables": [
+      "auth_accounts",
+      "refresh_sessions",
+      "users",
+      "user_addresses",
+      "user_notifications"
+    ]
+  },
+  {
+    "code": "4.13",
+    "title": "Vai trò, quyền và nhật ký quản trị",
+    "stem": "erd-4-13",
+    "width": 1505,
+    "height": 696,
+    "tables": [
+      "users",
+      "permissions",
+      "user_roles",
+      "role_permissions",
+      "roles",
+      "audit_logs"
+    ],
+    "relations": 5,
+    "full_tables": [
+      "permissions",
+      "user_roles",
+      "role_permissions",
+      "roles",
+      "audit_logs"
+    ]
+  },
+  {
+    "code": "4.14a",
+    "title": "Gian hàng, thành viên và hồ sơ người bán",
+    "stem": "erd-4-14a",
+    "width": 1505,
+    "height": 920,
+    "tables": [
+      "seller_applications",
+      "users",
+      "shops",
+      "shop_members"
+    ],
+    "relations": 5,
+    "full_tables": [
+      "seller_applications",
+      "shops",
+      "shop_members"
+    ]
+  },
+  {
+    "code": "4.14b",
+    "title": "Yêu thích sản phẩm và theo dõi gian hàng",
+    "stem": "erd-4-14b",
+    "width": 1505,
+    "height": 584,
+    "tables": [
+      "users",
+      "wishlists",
+      "followed_shops",
+      "products",
+      "shops"
+    ],
+    "relations": 4,
+    "full_tables": [
+      "wishlists",
+      "followed_shops"
+    ]
+  },
+  {
+    "code": "4.15",
+    "title": "Catalog, biến thể, kiểm duyệt và vector sản phẩm",
+    "stem": "erd-4-15",
+    "width": 1505,
+    "height": 1030,
+    "tables": [
+      "shops",
+      "categories",
+      "brands",
+      "users",
+      "products",
+      "product_embeddings",
+      "product_variants",
+      "product_images",
+      "product_moderations"
+    ],
+    "relations": 10,
+    "full_tables": [
+      "categories",
+      "brands",
+      "products",
+      "product_embeddings",
+      "product_variants",
+      "product_images",
+      "product_moderations"
+    ]
+  },
+  {
+    "code": "4.16",
+    "title": "Giỏ hàng, tồn kho và biến động",
+    "stem": "erd-4-16",
+    "width": 1505,
+    "height": 806,
+    "tables": [
+      "users",
+      "carts",
+      "cart_items",
+      "product_variants",
+      "inventories",
+      "inventory_movements"
+    ],
+    "relations": 5,
+    "full_tables": [
+      "carts",
+      "cart_items",
+      "inventories",
+      "inventory_movements"
+    ]
+  },
+  {
+    "code": "4.17",
+    "title": "Đơn hàng nhiều gian hàng và lịch sử trạng thái",
+    "stem": "erd-4-17",
+    "width": 1513,
+    "height": 1196,
+    "tables": [
+      "users",
+      "shops",
+      "orders",
+      "shop_orders",
+      "order_items",
+      "order_status_histories",
+      "products",
+      "product_variants"
+    ],
+    "relations": 8,
+    "full_tables": [
+      "orders",
+      "shop_orders",
+      "order_items",
+      "order_status_histories"
+    ]
+  },
+  {
+    "code": "4.18",
+    "title": "Thanh toán, giao hàng và đánh giá đã mua",
+    "stem": "erd-4-18",
+    "width": 1513,
+    "height": 946,
+    "tables": [
+      "orders",
+      "shop_orders",
+      "order_items",
+      "payments",
+      "shipments",
+      "product_reviews",
+      "users",
+      "products"
+    ],
+    "relations": 6,
+    "full_tables": [
+      "payments",
+      "shipments",
+      "product_reviews"
+    ]
+  },
+  {
+    "code": "4.19a",
+    "title": "Hội thoại khách hàng và gian hàng",
+    "stem": "erd-4-19a",
+    "width": 1505,
+    "height": 472,
+    "tables": [
+      "users",
+      "shops",
+      "shop_conversations",
+      "shop_messages"
+    ],
+    "relations": 4,
+    "full_tables": [
+      "shop_conversations",
+      "shop_messages"
+    ]
+  },
+  {
+    "code": "4.19b",
+    "title": "Hội thoại và tin nhắn của Agent",
+    "stem": "erd-4-19b",
+    "width": 1505,
+    "height": 446,
+    "tables": [
+      "users",
+      "assistant_conversations",
+      "assistant_messages"
+    ],
+    "relations": 2,
+    "full_tables": [
+      "assistant_conversations",
+      "assistant_messages"
+    ]
+  },
+  {
+    "code": "4.19c",
+    "title": "Phép đo, token và phản hồi theo lượt Agent",
+    "stem": "erd-4-19c",
+    "width": 1505,
+    "height": 866,
+    "tables": [
+      "users",
+      "assistant_conversations",
+      "assistant_turn_metrics"
+    ],
+    "relations": 2,
+    "full_tables": [
+      "assistant_turn_metrics"
+    ]
+  },
+  {
+    "code": "4.20a",
+    "title": "Tác vụ dữ liệu và huấn luyện tại backend",
+    "stem": "erd-4-20a",
+    "width": 1505,
+    "height": 698,
+    "tables": [
+      "users",
+      "dataset_extraction_jobs",
+      "training_jobs"
+    ],
+    "relations": 2,
+    "full_tables": [
+      "dataset_extraction_jobs",
+      "training_jobs"
+    ]
+  },
+  {
+    "code": "4.20b",
+    "title": "Metadata của dịch vụ Recommendation",
+    "stem": "erd-4-20b",
+    "width": 1505,
+    "height": 696,
+    "tables": [
+      "recommendation_datasets",
+      "recommendation_training_jobs",
+      "recommendation_models",
+      "recommendation_worker_heartbeats",
+      "recommendation_deployments"
+    ],
+    "relations": 4,
+    "full_tables": [
+      "recommendation_datasets",
+      "recommendation_training_jobs",
+      "recommendation_models",
+      "recommendation_worker_heartbeats",
+      "recommendation_deployments"
+    ]
+  }
+]

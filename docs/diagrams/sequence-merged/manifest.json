@@ -1,0 +1,1401 @@
+{
+  "source": "D:\\1_IUH\\KLTN\\KLTN_Code\\rp\\Bao_cao_KLTN_Hoa_Xuan_Hoan_ERD_tong_the.docx",
+  "source_sha256": "4674853174dce830503c4977b10ae4d401caecd12f7e61edfa776aa9d42eb299",
+  "groups": [
+    {
+      "key": "4.13",
+      "title": "Tuần tự làm mới phiên và đăng xuất",
+      "parts": [
+        {
+          "number": 1,
+          "caption_index": 1391,
+          "image_index": 1390,
+          "rid": "rId52",
+          "media": "word/media/image34.png",
+          "panel": "Làm mới phiên"
+        },
+        {
+          "number": 2,
+          "caption_index": 1393,
+          "image_index": 1392,
+          "rid": "rId53",
+          "media": "word/media/image35.png",
+          "panel": "Đăng xuất"
+        }
+      ],
+      "count": 2,
+      "source_key": "4.22",
+      "participants": [
+        "Người dùng",
+        "HTTP client",
+        "API nghiệp vụ",
+        "API xác thực",
+        "PostgreSQL"
+      ],
+      "messages": [
+        [
+          0,
+          1,
+          "Thực hiện thao tác cần đăng nhập"
+        ],
+        [
+          1,
+          2,
+          "Yêu cầu với access token hiện tại"
+        ],
+        [
+          2,
+          1,
+          "401 khi token hết hạn",
+          true
+        ],
+        [
+          1,
+          3,
+          "Refresh với cookie và Origin hợp lệ"
+        ],
+        [
+          3,
+          4,
+          "Khóa phiên; kiểm tra hạn / thu hồi; xoay token"
+        ],
+        [
+          4,
+          3,
+          "Phiên mới đã lưu",
+          true
+        ],
+        [
+          3,
+          1,
+          "Access token và cookie mới",
+          true
+        ],
+        [
+          1,
+          2,
+          "Gửi lại yêu cầu với token mới"
+        ],
+        [
+          2,
+          1,
+          "Kết quả nghiệp vụ",
+          true
+        ],
+        [
+          0,
+          1,
+          "Chọn đăng xuất"
+        ],
+        [
+          1,
+          3,
+          "Yêu cầu thu hồi phiên"
+        ],
+        [
+          3,
+          4,
+          "Ghi revoked_at nếu phiên tồn tại"
+        ],
+        [
+          3,
+          1,
+          "204 và xóa cookie",
+          true
+        ]
+      ],
+      "fragments": [
+        [
+          3,
+          8,
+          "alt [phiên refresh còn hợp lệ]"
+        ],
+        [
+          9,
+          12,
+          "opt [người dùng đăng xuất]"
+        ]
+      ],
+      "note": "Refresh hết hạn hoặc đã thu hồi: từ chối làm mới và xóa cookie. Các yêu cầu đồng thời dùng chung một lần refresh.",
+      "width": 1100,
+      "height": 1376,
+      "font_size": 24,
+      "display_messages": [
+        [
+          0,
+          1,
+          "Thao tác cần đăng nhập"
+        ],
+        [
+          1,
+          2,
+          "Yêu cầu với access token"
+        ],
+        [
+          2,
+          1,
+          "401 khi token hết hạn",
+          true
+        ],
+        [
+          1,
+          3,
+          "Refresh: cookie + Origin hợp lệ"
+        ],
+        [
+          3,
+          4,
+          "Khóa phiên; kiểm tra và xoay token"
+        ],
+        [
+          4,
+          3,
+          "Phiên mới đã lưu",
+          true
+        ],
+        [
+          3,
+          1,
+          "Access token và cookie mới",
+          true
+        ],
+        [
+          1,
+          2,
+          "Gửi lại với token mới"
+        ],
+        [
+          2,
+          1,
+          "Kết quả nghiệp vụ",
+          true
+        ],
+        [
+          0,
+          1,
+          "Chọn đăng xuất"
+        ],
+        [
+          1,
+          3,
+          "Yêu cầu thu hồi phiên"
+        ],
+        [
+          3,
+          4,
+          "Đánh dấu revoked_at nếu có phiên"
+        ],
+        [
+          3,
+          1,
+          "204 và xóa cookie",
+          true
+        ]
+      ],
+      "message_count": 13,
+      "fragments_count": 2,
+      "file_stem": "hinh_4_13"
+    },
+    {
+      "key": "4.20",
+      "title": "Tuần tự người bán giao hàng và khách nhận",
+      "parts": [
+        {
+          "number": 1,
+          "caption_index": 1414,
+          "image_index": 1413,
+          "rid": "rId74",
+          "media": "word/media/image42.png",
+          "panel": "Người bán thực hiện đơn"
+        },
+        {
+          "number": 2,
+          "caption_index": 1416,
+          "image_index": 1415,
+          "rid": "rId75",
+          "media": "word/media/image43.png",
+          "panel": "Khách xác nhận nhận hàng"
+        }
+      ],
+      "count": 2,
+      "source_key": "4.29",
+      "participants": [
+        "Người bán",
+        "Khách hàng",
+        "Giao diện",
+        "Đơn hàng API",
+        "PostgreSQL"
+      ],
+      "messages": [
+        [
+          0,
+          2,
+          "Yêu cầu tiến một bước trạng thái"
+        ],
+        [
+          2,
+          3,
+          "Gửi yêu cầu theo shop được quyền"
+        ],
+        [
+          3,
+          4,
+          "Khóa đơn gian hàng; kiểm tra quyền / trạng thái"
+        ],
+        [
+          3,
+          3,
+          "Xác định một trạng thái kế tiếp"
+        ],
+        [
+          3,
+          4,
+          "Khi xuất giao: giảm tồn và tạo shipment"
+        ],
+        [
+          3,
+          4,
+          "Lưu trạng thái; lịch sử; tổng hợp; commit"
+        ],
+        [
+          3,
+          2,
+          "Trạng thái mới",
+          true
+        ],
+        [
+          1,
+          2,
+          "Xác nhận đã nhận sau SHIPPED"
+        ],
+        [
+          2,
+          3,
+          "Yêu cầu theo danh tính khách sở hữu"
+        ],
+        [
+          3,
+          4,
+          "Khóa đơn; xác minh chủ đơn và SHIPPED"
+        ],
+        [
+          3,
+          4,
+          "Chuyển shipment và phần đơn DELIVERED"
+        ],
+        [
+          3,
+          4,
+          "Ghi lịch sử; tổng hợp; commit"
+        ],
+        [
+          3,
+          2,
+          "Đã xác nhận nhận hàng",
+          true
+        ]
+      ],
+      "fragments": [
+        [
+          4,
+          4,
+          "opt [chuyển PROCESSING sang SHIPPED]"
+        ],
+        [
+          7,
+          12,
+          "opt [khách xác nhận nhận hàng]"
+        ]
+      ],
+      "note": "Người bán không xác nhận nhận thay khách. Bước nhận hàng không trừ tồn lần nữa; trạng thái giao không thay thế đối soát COD.",
+      "width": 1100,
+      "height": 1509,
+      "font_size": 24,
+      "display_messages": [
+        [
+          0,
+          2,
+          "Tiến một bước trạng thái"
+        ],
+        [
+          2,
+          3,
+          "Gửi theo quyền gian hàng"
+        ],
+        [
+          3,
+          4,
+          "Khóa đơn; kiểm tra quyền, trạng thái"
+        ],
+        [
+          3,
+          3,
+          "Xác định trạng thái kế tiếp"
+        ],
+        [
+          3,
+          4,
+          "Xuất giao: giảm tồn, tạo shipment"
+        ],
+        [
+          3,
+          4,
+          "Lưu trạng thái, lịch sử, tổng hợp; commit"
+        ],
+        [
+          3,
+          2,
+          "Trạng thái mới",
+          true
+        ],
+        [
+          1,
+          2,
+          "Xác nhận nhận sau SHIPPED"
+        ],
+        [
+          2,
+          3,
+          "Gửi theo danh tính chủ đơn"
+        ],
+        [
+          3,
+          4,
+          "Khóa đơn; kiểm tra chủ và SHIPPED"
+        ],
+        [
+          3,
+          4,
+          "Shipment và đơn sang DELIVERED"
+        ],
+        [
+          3,
+          4,
+          "Ghi lịch sử, tổng hợp; commit"
+        ],
+        [
+          3,
+          2,
+          "Đã xác nhận nhận hàng",
+          true
+        ]
+      ],
+      "message_count": 13,
+      "fragments_count": 2,
+      "file_stem": "hinh_4_20"
+    },
+    {
+      "key": "4.23",
+      "title": "Tuần tự trao đổi tin nhắn giữa khách và shop",
+      "parts": [
+        {
+          "number": 1,
+          "caption_index": 1425,
+          "image_index": 1424,
+          "rid": "rId84",
+          "media": "word/media/image46.png",
+          "panel": "Khách gửi tin"
+        },
+        {
+          "number": 2,
+          "caption_index": 1427,
+          "image_index": 1426,
+          "rid": "rId85",
+          "media": "word/media/image47.png",
+          "panel": "Người bán đọc và trả lời"
+        }
+      ],
+      "count": 2,
+      "source_key": "4.32",
+      "participants": [
+        "Khách hàng",
+        "Giao diện",
+        "Nhắn tin API",
+        "PostgreSQL",
+        "Người bán"
+      ],
+      "messages": [
+        [
+          0,
+          1,
+          "Liên hệ một gian hàng"
+        ],
+        [
+          1,
+          2,
+          "Tìm hoặc tạo hội thoại theo quyền"
+        ],
+        [
+          2,
+          3,
+          "Xác minh shop; bảo đảm cặp khách – shop duy nhất"
+        ],
+        [
+          2,
+          1,
+          "Mã hội thoại và lịch sử giới hạn",
+          true
+        ],
+        [
+          0,
+          1,
+          "Soạn và gửi nội dung"
+        ],
+        [
+          1,
+          2,
+          "Gửi tin vào hội thoại"
+        ],
+        [
+          2,
+          3,
+          "Kiểm tra người tham gia; lưu tin; commit"
+        ],
+        [
+          2,
+          1,
+          "Tin đã được lưu",
+          true
+        ],
+        [
+          4,
+          2,
+          "Mở hộp thư shop được cấp quyền"
+        ],
+        [
+          2,
+          3,
+          "Đọc hội thoại và cửa sổ tin được phép"
+        ],
+        [
+          2,
+          4,
+          "Danh sách và lịch sử",
+          true
+        ],
+        [
+          4,
+          2,
+          "Gửi trả lời theo hội thoại"
+        ],
+        [
+          2,
+          3,
+          "Kiểm tra quyền; lưu tin người bán"
+        ],
+        [
+          2,
+          4,
+          "Kết quả gửi tin",
+          true
+        ]
+      ],
+      "fragments": [],
+      "note": "Đọc / gửi qua HTTP. Hội thoại thương mại và hội thoại Agent sử dụng các bảng riêng.",
+      "width": 1100,
+      "height": 1338,
+      "font_size": 24,
+      "display_messages": [
+        [
+          0,
+          1,
+          "Liên hệ một gian hàng"
+        ],
+        [
+          1,
+          2,
+          "Tìm / tạo hội thoại theo quyền"
+        ],
+        [
+          2,
+          3,
+          "Xác minh shop; duy nhất khách–shop"
+        ],
+        [
+          2,
+          1,
+          "Mã hội thoại + lịch sử giới hạn",
+          true
+        ],
+        [
+          0,
+          1,
+          "Soạn và gửi nội dung"
+        ],
+        [
+          1,
+          2,
+          "Gửi tin vào hội thoại"
+        ],
+        [
+          2,
+          3,
+          "Kiểm tra thành viên; lưu tin, commit"
+        ],
+        [
+          2,
+          1,
+          "Tin đã được lưu",
+          true
+        ],
+        [
+          4,
+          2,
+          "Mở hộp thư shop theo quyền"
+        ],
+        [
+          2,
+          3,
+          "Đọc hội thoại, tin trong phạm vi quyền"
+        ],
+        [
+          2,
+          4,
+          "Danh sách và lịch sử",
+          true
+        ],
+        [
+          4,
+          2,
+          "Gửi trả lời theo hội thoại"
+        ],
+        [
+          2,
+          3,
+          "Kiểm tra quyền; lưu tin người bán"
+        ],
+        [
+          2,
+          4,
+          "Kết quả gửi tin",
+          true
+        ]
+      ],
+      "message_count": 14,
+      "fragments_count": 0,
+      "file_stem": "hinh_4_23"
+    },
+    {
+      "key": "4.24",
+      "title": "Tuần tự hội thoại và xác nhận thao tác Agent",
+      "parts": [
+        {
+          "number": 1,
+          "caption_index": 1430,
+          "image_index": 1429,
+          "rid": "rId88",
+          "media": "word/media/image48.png",
+          "panel": "Chu trình hội thoại"
+        },
+        {
+          "number": 2,
+          "caption_index": 1432,
+          "image_index": 1431,
+          "rid": "rId89",
+          "media": "word/media/image49.png",
+          "panel": "Thực thi sau xác nhận"
+        }
+      ],
+      "count": 2,
+      "source_key": "4.33",
+      "participants": [
+        "Người dùng",
+        "Giao diện",
+        "Agent",
+        "Backend",
+        "LLM"
+      ],
+      "messages": [
+        [
+          0,
+          1,
+          "Gửi câu hỏi và ngữ cảnh trang"
+        ],
+        [
+          1,
+          2,
+          "Gửi hồ sơ, token và mã hội thoại"
+        ],
+        [
+          2,
+          3,
+          "Đọc lịch sử / trạng thái theo quyền"
+        ],
+        [
+          3,
+          2,
+          "Ngữ cảnh hội thoại hợp lệ",
+          true
+        ],
+        [
+          2,
+          4,
+          "Gửi ngữ cảnh rút gọn và công cụ được phép"
+        ],
+        [
+          4,
+          2,
+          "Lời gọi công cụ có cấu trúc",
+          true
+        ],
+        [
+          2,
+          3,
+          "Kiểm tra tham số; gọi API theo danh tính"
+        ],
+        [
+          3,
+          2,
+          "Kết quả đã kiểm tra quyền tài nguyên",
+          true
+        ],
+        [
+          2,
+          4,
+          "Bổ sung kết quả và tiếp tục suy luận"
+        ],
+        [
+          4,
+          2,
+          "Phản hồi cuối có cấu trúc",
+          true
+        ],
+        [
+          2,
+          1,
+          "SSE và thẻ đã đối chiếu dữ liệu",
+          true
+        ],
+        [
+          0,
+          1,
+          "Xem và xác nhận thẻ thao tác"
+        ],
+        [
+          1,
+          2,
+          "Yêu cầu thực thi độc lập với lượt suy luận"
+        ],
+        [
+          2,
+          3,
+          "Gọi nghiệp vụ bằng danh tính hiện tại"
+        ],
+        [
+          3,
+          2,
+          "Kết quả cập nhật sau kiểm tra lại",
+          true
+        ],
+        [
+          2,
+          1,
+          "Thành công hoặc lỗi nghiệp vụ",
+          true
+        ]
+      ],
+      "fragments": [
+        [
+          5,
+          8,
+          "loop [có tool call và còn giới hạn lượt]"
+        ],
+        [
+          11,
+          15,
+          "opt [người dùng xác nhận đề xuất]"
+        ]
+      ],
+      "note": "Hủy đề xuất không gửi cập nhật. Hội thoại xác thực được lưu khi lượt hoàn tất; khách vãng lai dùng lịch sử tạm thời.",
+      "width": 1100,
+      "height": 1587,
+      "font_size": 24,
+      "display_messages": [
+        [
+          0,
+          1,
+          "Gửi câu hỏi và ngữ cảnh trang"
+        ],
+        [
+          1,
+          2,
+          "Hồ sơ, token và mã hội thoại"
+        ],
+        [
+          2,
+          3,
+          "Đọc lịch sử, state theo quyền"
+        ],
+        [
+          3,
+          2,
+          "Ngữ cảnh hội thoại hợp lệ",
+          true
+        ],
+        [
+          2,
+          4,
+          "Ngữ cảnh rút gọn + tools được phép"
+        ],
+        [
+          4,
+          2,
+          "Lời gọi công cụ có cấu trúc",
+          true
+        ],
+        [
+          2,
+          3,
+          "Kiểm tra tham số; gọi API theo danh tính"
+        ],
+        [
+          3,
+          2,
+          "Dữ liệu đã kiểm tra quyền",
+          true
+        ],
+        [
+          2,
+          4,
+          "Bổ sung kết quả, suy luận tiếp"
+        ],
+        [
+          4,
+          2,
+          "Phản hồi cuối có cấu trúc",
+          true
+        ],
+        [
+          2,
+          1,
+          "SSE + thẻ đã đối chiếu dữ liệu",
+          true
+        ],
+        [
+          0,
+          1,
+          "Xem, xác nhận thẻ thao tác"
+        ],
+        [
+          1,
+          2,
+          "Gửi yêu cầu thực thi riêng"
+        ],
+        [
+          2,
+          3,
+          "Gọi API theo danh tính hiện tại"
+        ],
+        [
+          3,
+          2,
+          "Kết quả sau kiểm tra lại",
+          true
+        ],
+        [
+          2,
+          1,
+          "Thành công hoặc lỗi nghiệp vụ",
+          true
+        ]
+      ],
+      "message_count": 16,
+      "fragments_count": 2,
+      "file_stem": "hinh_4_24"
+    },
+    {
+      "key": "4.25",
+      "title": "Tuần tự Agent xử lý lỗi và bảo toàn hội thoại",
+      "parts": [
+        {
+          "number": 1,
+          "caption_index": 1435,
+          "image_index": 1434,
+          "rid": "rId92",
+          "media": "word/media/image50.png",
+          "panel": "Tham số công cụ và sửa lỗi"
+        },
+        {
+          "number": 2,
+          "caption_index": 1437,
+          "image_index": 1436,
+          "rid": "rId93",
+          "media": "word/media/image51.png",
+          "panel": "Lỗi phụ thuộc và hoàn tất"
+        }
+      ],
+      "count": 2,
+      "source_key": "4.34",
+      "participants": [
+        "Giao diện",
+        "Agent",
+        "Backend",
+        "LLM"
+      ],
+      "messages": [
+        [
+          0,
+          1,
+          "Gửi yêu cầu trong phạm vi hồ sơ"
+        ],
+        [
+          1,
+          2,
+          "Xác minh quyền hội thoại và đọc lịch sử"
+        ],
+        [
+          2,
+          1,
+          "Lịch sử đã lưu",
+          true
+        ],
+        [
+          1,
+          3,
+          "Gửi ngữ cảnh và tập công cụ"
+        ],
+        [
+          3,
+          1,
+          "Lời gọi công cụ và tham số",
+          true
+        ],
+        [
+          1,
+          3,
+          "Nếu sai schema: trả lỗi công cụ có cấu trúc"
+        ],
+        [
+          3,
+          1,
+          "Lời gọi đã điều chỉnh trong giới hạn",
+          true
+        ],
+        [
+          1,
+          2,
+          "Truy xuất dữ liệu nghiệp vụ"
+        ],
+        [
+          2,
+          1,
+          "Kết quả rỗng hoặc lỗi phụ thuộc",
+          true
+        ],
+        [
+          1,
+          3,
+          "Chuyển dữ kiện hợp lệ / lỗi có thể xử lý"
+        ],
+        [
+          3,
+          1,
+          "Phản hồi cuối hoặc lỗi mô hình",
+          true
+        ],
+        [
+          1,
+          0,
+          "Sự kiện hoàn tất hoặc lỗi",
+          true
+        ],
+        [
+          1,
+          2,
+          "Ghi số đo; chỉ lưu hội thoại khi hoàn tất"
+        ]
+      ],
+      "fragments": [
+        [
+          5,
+          6,
+          "opt [tham số chưa hợp lệ và còn số vòng]"
+        ]
+      ],
+      "note": "Phân biệt kết quả rỗng với lỗi nguồn. Lượt gián đoạn không ghi thành công; lịch sử cũ được bảo toàn. Thao tác xác nhận có kết quả riêng.",
+      "width": 1100,
+      "height": 1102,
+      "font_size": 22,
+      "display_messages": [
+        [
+          0,
+          1,
+          "Gửi yêu cầu trong phạm vi hồ sơ"
+        ],
+        [
+          1,
+          2,
+          "Kiểm tra quyền; đọc lịch sử"
+        ],
+        [
+          2,
+          1,
+          "Lịch sử đã lưu",
+          true
+        ],
+        [
+          1,
+          3,
+          "Gửi ngữ cảnh và tập công cụ"
+        ],
+        [
+          3,
+          1,
+          "Lời gọi công cụ và tham số",
+          true
+        ],
+        [
+          1,
+          3,
+          "Sai schema: trả lỗi tool có cấu trúc"
+        ],
+        [
+          3,
+          1,
+          "Lời gọi điều chỉnh trong giới hạn",
+          true
+        ],
+        [
+          1,
+          2,
+          "Truy xuất dữ liệu nghiệp vụ"
+        ],
+        [
+          2,
+          1,
+          "Kết quả rỗng hoặc lỗi phụ thuộc",
+          true
+        ],
+        [
+          1,
+          3,
+          "Gửi dữ kiện / lỗi có thể xử lý"
+        ],
+        [
+          3,
+          1,
+          "Phản hồi cuối hoặc lỗi mô hình",
+          true
+        ],
+        [
+          1,
+          0,
+          "Sự kiện hoàn tất hoặc lỗi",
+          true
+        ],
+        [
+          1,
+          2,
+          "Ghi số đo; chỉ lưu lượt hoàn tất"
+        ]
+      ],
+      "message_count": 13,
+      "fragments_count": 1,
+      "file_stem": "hinh_4_25"
+    },
+    {
+      "key": "4.27",
+      "title": "Tuần tự trích xuất và hoàn tất dataset",
+      "parts": [
+        {
+          "number": 1,
+          "caption_index": 1443,
+          "image_index": 1442,
+          "rid": "rId99",
+          "media": "word/media/image53.png",
+          "panel": "Trích xuất và tải lô"
+        },
+        {
+          "number": 2,
+          "caption_index": 1445,
+          "image_index": 1444,
+          "rid": "rId100",
+          "media": "word/media/image54.png",
+          "panel": "Kiểm tra và hoàn tất dataset"
+        }
+      ],
+      "count": 2,
+      "source_key": "4.36",
+      "participants": [
+        "Quản trị",
+        "Tác vụ xuất",
+        "CSDL TM",
+        "API gợi ý",
+        "MinIO"
+      ],
+      "messages": [
+        [
+          0,
+          1,
+          "Yêu cầu xuất theo khoảng thời gian"
+        ],
+        [
+          1,
+          2,
+          "Ghi tác vụ; đếm giao dịch đã giao / catalog"
+        ],
+        [
+          1,
+          3,
+          "Khởi tạo metadata dataset uploading"
+        ],
+        [
+          3,
+          4,
+          "Lưu metadata giai đoạn tiếp nhận"
+        ],
+        [
+          1,
+          2,
+          "Đọc trang giao dịch / catalog theo khóa ổn định"
+        ],
+        [
+          1,
+          1,
+          "Chuyển trang thành lô Parquet"
+        ],
+        [
+          1,
+          3,
+          "Gửi lô theo loại và số thứ tự"
+        ],
+        [
+          3,
+          4,
+          "Lưu đối tượng Parquet"
+        ],
+        [
+          1,
+          3,
+          "Yêu cầu hoàn tất dataset"
+        ],
+        [
+          3,
+          4,
+          "Đọc metadata và các lô để kiểm tra"
+        ],
+        [
+          3,
+          3,
+          "Kiểm tra snapshot và các liên kết"
+        ],
+        [
+          3,
+          4,
+          "Nếu hợp lệ: lưu manifest; chuyển ready"
+        ],
+        [
+          3,
+          1,
+          "Dataset ready hoặc lỗi dữ liệu",
+          true
+        ],
+        [
+          1,
+          2,
+          "Ghi kết quả tác vụ xuất"
+        ]
+      ],
+      "fragments": [
+        [
+          4,
+          7,
+          "loop [mỗi trang giao dịch / catalog]"
+        ],
+        [
+          11,
+          11,
+          "opt [snapshot đầy đủ và hợp lệ]"
+        ]
+      ],
+      "note": "Thiếu lô hoặc dữ liệu không hợp lệ: dataset chưa sẵn sàng cho huấn luyện; tác vụ lưu lỗi và nguyên nhân.",
+      "width": 1100,
+      "height": 1463,
+      "font_size": 24,
+      "display_messages": [
+        [
+          0,
+          1,
+          "Yêu cầu xuất theo thời gian"
+        ],
+        [
+          1,
+          2,
+          "Ghi tác vụ; đếm đơn đã giao / catalog"
+        ],
+        [
+          1,
+          3,
+          "Tạo metadata dataset uploading"
+        ],
+        [
+          3,
+          4,
+          "Lưu metadata tiếp nhận"
+        ],
+        [
+          1,
+          2,
+          "Đọc trang giao dịch / catalog ổn định"
+        ],
+        [
+          1,
+          1,
+          "Chuyển trang thành lô Parquet"
+        ],
+        [
+          1,
+          3,
+          "Gửi lô theo loại, số thứ tự"
+        ],
+        [
+          3,
+          4,
+          "Lưu đối tượng Parquet"
+        ],
+        [
+          1,
+          3,
+          "Yêu cầu hoàn tất dataset"
+        ],
+        [
+          3,
+          4,
+          "Đọc metadata, các lô để kiểm tra"
+        ],
+        [
+          3,
+          3,
+          "Kiểm tra snapshot, liên kết"
+        ],
+        [
+          3,
+          4,
+          "Hợp lệ: lưu manifest, ready"
+        ],
+        [
+          3,
+          1,
+          "Dataset ready hoặc lỗi dữ liệu",
+          true
+        ],
+        [
+          1,
+          2,
+          "Ghi kết quả tác vụ xuất"
+        ]
+      ],
+      "message_count": 14,
+      "fragments_count": 2,
+      "file_stem": "hinh_4_27"
+    },
+    {
+      "key": "4.28",
+      "title": "Tuần tự huấn luyện và theo dõi tác vụ",
+      "parts": [
+        {
+          "number": 1,
+          "caption_index": 1448,
+          "image_index": 1447,
+          "rid": "rId103",
+          "media": "word/media/image55.png",
+          "panel": "Tiếp nhận và worker xử lý"
+        },
+        {
+          "number": 2,
+          "caption_index": 1450,
+          "image_index": 1449,
+          "rid": "rId104",
+          "media": "word/media/image56.png",
+          "panel": "Theo dõi kết quả tác vụ"
+        }
+      ],
+      "count": 2,
+      "source_key": "4.37",
+      "participants": [
+        "Quản trị",
+        "Backend",
+        "API gợi ý",
+        "Metadata",
+        "Worker",
+        "MinIO"
+      ],
+      "messages": [
+        [
+          0,
+          1,
+          "Chọn dataset và yêu cầu huấn luyện"
+        ],
+        [
+          1,
+          2,
+          "Gửi yêu cầu qua kết nối nội bộ"
+        ],
+        [
+          2,
+          3,
+          "Kiểm tra dataset; lưu job queued"
+        ],
+        [
+          2,
+          1,
+          "Mã tác vụ để theo dõi",
+          true
+        ],
+        [
+          4,
+          3,
+          "Ghi heartbeat; claim job bằng khóa hàng"
+        ],
+        [
+          3,
+          4,
+          "Công việc được nhận",
+          true
+        ],
+        [
+          4,
+          5,
+          "Đọc snapshot dataset"
+        ],
+        [
+          4,
+          4,
+          "Tính mua cùng, TF-IDF và đánh giá"
+        ],
+        [
+          4,
+          5,
+          "Lưu artifact khi xây dựng thành công"
+        ],
+        [
+          4,
+          3,
+          "Lưu metadata mô hình; job succeeded / failed"
+        ],
+        [
+          0,
+          1,
+          "Đọc lại tiến độ"
+        ],
+        [
+          1,
+          2,
+          "Tra trạng thái dịch vụ gợi ý"
+        ],
+        [
+          2,
+          3,
+          "Đọc kết quả / lỗi / phiên bản"
+        ],
+        [
+          2,
+          1,
+          "Thông tin tác vụ hiện hành",
+          true
+        ],
+        [
+          1,
+          0,
+          "Hiển thị tiến độ và kết quả",
+          true
+        ]
+      ],
+      "fragments": [
+        [
+          4,
+          9,
+          "loop [worker kiểm tra hàng đợi; mỗi job được claim riêng]"
+        ]
+      ],
+      "note": "Kết quả lỗi lưu nguyên nhân; metadata và MinIO phải tương ứng. Việc chọn bản phục vụ diễn ra riêng sau huấn luyện.",
+      "width": 1320,
+      "height": 1739,
+      "font_size": 26,
+      "display_messages": [
+        [
+          0,
+          1,
+          "Chọn dataset, yêu cầu huấn luyện"
+        ],
+        [
+          1,
+          2,
+          "Gửi qua kết nối nội bộ"
+        ],
+        [
+          2,
+          3,
+          "Kiểm tra dataset; job queued"
+        ],
+        [
+          2,
+          1,
+          "Mã tác vụ để theo dõi",
+          true
+        ],
+        [
+          4,
+          3,
+          "Heartbeat; khóa hàng, claim job"
+        ],
+        [
+          3,
+          4,
+          "Công việc được nhận",
+          true
+        ],
+        [
+          4,
+          5,
+          "Đọc snapshot dataset"
+        ],
+        [
+          4,
+          4,
+          "Mua cùng, TF-IDF và đánh giá"
+        ],
+        [
+          4,
+          5,
+          "Thành công: lưu artifact"
+        ],
+        [
+          4,
+          3,
+          "Lưu mô hình; succeeded / failed"
+        ],
+        [
+          0,
+          1,
+          "Đọc lại tiến độ"
+        ],
+        [
+          1,
+          2,
+          "Tra trạng thái dịch vụ gợi ý"
+        ],
+        [
+          2,
+          3,
+          "Đọc kết quả, lỗi, phiên bản"
+        ],
+        [
+          2,
+          1,
+          "Thông tin tác vụ hiện hành",
+          true
+        ],
+        [
+          1,
+          0,
+          "Hiển thị tiến độ, kết quả",
+          true
+        ]
+      ],
+      "message_count": 15,
+      "fragments_count": 1,
+      "file_stem": "hinh_4_28"
+    }
+  ]
+}

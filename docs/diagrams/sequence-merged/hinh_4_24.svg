@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1587" viewBox="0 0 1100 1587">
+<rect width="100%" height="100%" fill="white"/>
+<rect x="15" y="511" width="1070" height="351" fill="white" stroke="#57738D" stroke-width="1.5"/>
+<text x="29" y="536.5" text-anchor="start" font-family="Arial" font-size="20" font-weight="bold" fill="#172D43">loop [có tool call và còn giới hạn lượt]</text>
+<rect x="15" y="993" width="1070" height="460" fill="white" stroke="#57738D" stroke-width="1.5"/>
+<text x="29" y="1018.5" text-anchor="start" font-family="Arial" font-size="20" font-weight="bold" fill="#172D43">opt [người dùng xác nhận đề xuất]</text>
+<polyline points="75.0,100 75.0,1488" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="312.5,100 312.5,1488" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="550.0,100 550.0,1488" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="787.5,100 787.5,1488" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="1025.0,100 1025.0,1488" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="312.5,213 301.44726807196537,217.6730201077038 301.44726807196537,208.3269798922962" fill="#57738D"/>
+<polyline points="75.0,213 312.5,213" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="550.0,293 538.9472680719654,297.6730201077038 538.9472680719654,288.3269798922962" fill="#57738D"/>
+<polyline points="312.5,293 550.0,293" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="787.5,373 776.4472680719654,377.6730201077038 776.4472680719654,368.3269798922962" fill="#57738D"/>
+<polyline points="550.0,373 787.5,373" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="550.0,453 561.0527319280346,448.3269798922962 561.0527319280346,457.6730201077038" fill="#57738D"/>
+<polyline points="787.5,453 550.0,453" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="1025.0,504 1013.9472680719654,508.6730201077038 1013.9472680719654,499.3269798922962" fill="#57738D"/>
+<polyline points="550.0,504 1025.0,504" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="550.0,597 561.0527319280346,592.3269798922962 561.0527319280346,601.6730201077038" fill="#57738D"/>
+<polyline points="1025.0,597 550.0,597" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="787.5,706 776.4472680719654,710.6730201077038 776.4472680719654,701.3269798922962" fill="#57738D"/>
+<polyline points="550.0,706 787.5,706" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="550.0,786 561.0527319280346,781.3269798922962 561.0527319280346,790.6730201077038" fill="#57738D"/>
+<polyline points="787.5,786 550.0,786" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="1025.0,837 1013.9472680719654,841.6730201077038 1013.9472680719654,832.3269798922962" fill="#57738D"/>
+<polyline points="550.0,837 1025.0,837" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="550.0,906 561.0527319280346,901.3269798922962 561.0527319280346,910.6730201077038" fill="#57738D"/>
+<polyline points="1025.0,906 550.0,906" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="312.5,986 323.55273192803463,981.3269798922962 323.55273192803463,990.6730201077038" fill="#57738D"/>
+<polyline points="550.0,986 312.5,986" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="312.5,1108 301.44726807196537,1112.673020107704 301.44726807196537,1103.326979892296" fill="#57738D"/>
+<polyline points="75.0,1108 312.5,1108" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="550.0,1188 538.9472680719654,1192.673020107704 538.9472680719654,1183.326979892296" fill="#57738D"/>
+<polyline points="312.5,1188 550.0,1188" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="787.5,1268 776.4472680719654,1272.673020107704 776.4472680719654,1263.326979892296" fill="#57738D"/>
+<polyline points="550.0,1268 787.5,1268" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="550.0,1348 561.0527319280346,1343.326979892296 561.0527319280346,1352.673020107704" fill="#57738D"/>
+<polyline points="787.5,1348 550.0,1348" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="312.5,1428 323.55273192803463,1423.326979892296 323.55273192803463,1432.673020107704" fill="#57738D"/>
+<polyline points="550.0,1428 312.5,1428" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<rect x="3.0" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="75.0" y="55.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">Người</text>
+<text x="75.0" y="84.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">dùng</text>
+<rect x="240.5" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="312.5" y="69.5" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">Giao diện</text>
+<rect x="478.0" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="550.0" y="69.5" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">Agent</text>
+<rect x="715.5" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="787.5" y="69.5" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">Backend</text>
+<rect x="953.0" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="1025.0" y="69.5" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">LLM</text>
+<rect x="307.5" y="213" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="193.75" y="169.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">1. Gửi câu hỏi và</text>
+<text x="193.75" y="198.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">ngữ cảnh trang</text>
+<rect x="545.0" y="293" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="431.25" y="249.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">2. Hồ sơ, token và</text>
+<text x="431.25" y="278.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">mã hội thoại</text>
+<rect x="782.5" y="373" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="668.75" y="329.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">3. Đọc lịch sử,</text>
+<text x="668.75" y="358.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">state theo quyền</text>
+<text x="668.75" y="409.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">4. Ngữ cảnh hội</text>
+<text x="668.75" y="438.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">thoại hợp lệ</text>
+<rect x="1020.0" y="504" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="787.5" y="489.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">5. Ngữ cảnh rút gọn + tools được phép</text>
+<text x="787.5" y="582.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">6. Lời gọi công cụ có cấu trúc</text>
+<rect x="782.5" y="706" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="668.75" y="633.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">7. Kiểm tra tham</text>
+<text x="668.75" y="662.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">số; gọi API theo</text>
+<text x="668.75" y="691.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">danh tính</text>
+<text x="668.75" y="742.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">8. Dữ liệu đã kiểm</text>
+<text x="668.75" y="771.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">tra quyền</text>
+<rect x="1020.0" y="837" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="787.5" y="822.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">9. Bổ sung kết quả, suy luận tiếp</text>
+<text x="787.5" y="891.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">10. Phản hồi cuối có cấu trúc</text>
+<text x="431.25" y="942.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">11. SSE + thẻ đã</text>
+<text x="431.25" y="971.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">đối chiếu dữ liệu</text>
+<rect x="307.5" y="1108" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="193.75" y="1064.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">12. Xem, xác nhận</text>
+<text x="193.75" y="1093.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">thẻ thao tác</text>
+<rect x="545.0" y="1188" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="431.25" y="1144.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">13. Gửi yêu cầu</text>
+<text x="431.25" y="1173.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">thực thi riêng</text>
+<rect x="782.5" y="1268" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="668.75" y="1224.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">14. Gọi API theo</text>
+<text x="668.75" y="1253.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">danh tính hiện tại</text>
+<text x="668.75" y="1304.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">15. Kết quả sau</text>
+<text x="668.75" y="1333.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">kiểm tra lại</text>
+<text x="431.25" y="1384.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">16. Thành công</text>
+<text x="431.25" y="1413.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">hoặc lỗi nghiệp vụ</text>
+<text x="550.0" y="1537.0" text-anchor="middle" font-family="Arial" font-size="22" font-weight="normal" fill="#172D43">Hủy đề xuất không gửi cập nhật. Hội thoại xác thực được lưu khi lượt hoàn tất; khách vãng lai dùng lịch</text>
+<text x="550.0" y="1564.0" text-anchor="middle" font-family="Arial" font-size="22" font-weight="normal" fill="#172D43">sử tạm thời.</text>
+</svg>
