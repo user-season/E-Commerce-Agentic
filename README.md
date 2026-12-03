@@ -1,147 +1,408 @@
-# NAOH — Nền tảng thương mại điện tử đa nhà bán
+# NAOH — Nền tảng Thương mại Điện tử Đa nhà bán tích hợp Agent AI & MLOps
 
-NAOH là hệ thống marketplace đa nhà bán, gồm giao diện React, backend thương mại FastAPI, dịch vụ gợi ý sản phẩm có pipeline MLOps, và dịch vụ trợ lý mua sắm dùng LLM tool-calling. Dự án được phát triển trong bối cảnh khóa luận tốt nghiệp IUH. Tài liệu này mô tả phạm vi theo mã nguồn và cấu hình hiện tại; các tính năng được liệt kê ở tài liệu ý tưởng không mặc nhiên đồng nghĩa đã được triển khai hoặc đang được bật.
+**NAOH** là hệ thống sàn thương mại điện tử đa nhà bán (*multi-vendor marketplace*) được thiết kế theo kiến trúc hướng dịch vụ gồm 4 ứng dụng chính (**Frontend SPA React**, **Commerce Backend FastAPI**, **AI Assistant Service** dùng LLM tool-calling theo cơ chế **Human-in-the-Loop**, và **Recommendation Service** tích hợp **pipeline MLOps**), kết hợp **Tìm kiếm lai ngữ nghĩa (Hybrid Search: SQL Keyword + pgvector RRF)** được tối ưu bằng **Query Embedding Cache (TTL-LRU + Singleflight)** và **HTTP Connection Pooling**.
+
+Dự án được xây dựng trong khuôn khổ Khóa luận Tốt nghiệp (IUH). Tài liệu này mô tả **chi tiết và bám sát mã nguồn, cấu hình và kết quả thực nghiệm hiện tại** trong repository; các hạng mục chưa triển khai được tách riêng rõ ràng tại mục [Giới hạn hiện tại và backlog](#giới-hạn-hiện-tại-và-backlog).
+
+---
 
 ## Mục lục
 
-- [Phạm vi hiện tại](#phạm-vi-hiện-tại)
-- [Công nghệ](#công-nghệ)
-- [Kiến trúc](#kiến-trúc)
-- [Cấu trúc repository](#cấu-trúc-repository)
-- [Yêu cầu môi trường](#yêu-cầu-môi-trường)
-- [Cấu hình môi trường](#cấu-hình-môi-trường)
-- [Khởi chạy bằng Docker Compose](#khởi-chạy-bằng-docker-compose)
-- [Chạy local không dùng Docker](#chạy-local-không-dùng-docker)
-- [Tài khoản và luồng demo](#tài-khoản-và-luồng-demo)
-- [Kiểm thử và CI](#kiểm-thử-và-ci)
-- [Giới hạn và backlog](#giới-hạn-và-backlog)
-- [Tài liệu tham khảo](#tài-liệu-tham-khảo)
+- [1. Tổng quan hệ thống](#1-tổng-quan-hệ-thống)
+- [2. Kiến trúc tổng thể & Giao tiếp dịch vụ](#2-kiến-trúc-tổng-thể--giao-tiếp-dịch-vụ)
+  - [2.1 Sơ đồ kiến trúc tổng thể](#21-sơ-đồ-kiến-trúc-tổng-thể)
+  - [2.2 Ranh giới trách nhiệm và vùng tin cậy](#22-ranh-giới-trách-nhiệm-và-vùng-tin-cậy)
+  - [2.3 Danh sách dịch vụ trong Docker Compose](#23-danh-sách-dịch-vụ-trong-docker-compose)
+- [3. Mô tả chi tiết các phân hệ](#3-mô-tả-chi-tiết-các-phân-hệ)
+  - [3.1 Giao diện người dùng (`ecom-frontend`)](#31-giao-diện-người-dùng-ecom-frontend)
+  - [3.2 Backend thương mại & Assistant Gateway (`ecom-backend`)](#32-backend-thương-mại--assistant-gateway-ecom-backend)
+  - [3.3 Tìm kiếm lai ngữ nghĩa, Embedding Worker & Tối ưu Cache/Pool](#33-tìm-kiếm-lai-ngữ-nghĩa-embedding-worker--tối-ưu-cachepool)
+  - [3.4 Trợ lý AI đa vai trò & Cơ chế HITL (`ecom-agent`)](#34-trợ-lý-ai-đa-vai-trò--cơ-chế-hitl-ecom-agent)
+  - [3.5 Hệ gợi ý sản phẩm & Vòng đời MLOps (`ecom-recommendation`)](#35-hệ-gợi-ý-sản-phẩm--vòng-đời-mlops-ecom-recommendation)
+- [4. Thiết kế cơ sở dữ liệu và lưu trữ](#4-thiết-kế-cơ-sở-dữ-liệu-và-lưu-trữ)
+- [5. Kết quả đánh giá và benchmark thực nghiệm](#5-kết-quả-đánh-giá-và-benchmark-thực-nghiệm)
+- [6. Công nghệ sử dụng](#6-công-nghệ-sử-dụng)
+- [7. Cấu trúc repository](#7-cấu-trúc-repository)
+- [8. Yêu cầu và cấu hình môi trường](#8-yêu-cầu-và-cấu-hình-môi-trường)
+- [9. Khởi chạy hệ thống](#9-khởi-chạy-hệ-thống)
+  - [9.1 Khởi chạy bằng Docker Compose](#91-khởi-chạy-bằng-docker-compose)
+  - [9.2 Chạy local không dùng Docker](#92-chạy-local-không-dùng-docker)
+- [10. Tài khoản và luồng demo](#10-tài-khoản-và-luồng-demo)
+- [11. Kiểm thử và CI](#11-kiểm-thử-và-ci)
+- [12. Giới hạn hiện tại và backlog](#12-giới-hạn-hiện-tại-và-backlog)
+- [13. Tài liệu chi tiết & Tài liệu tham khảo](#13-tài-liệu-chi-tiết--tài-liệu-tham-khảo)
 
-## Phạm vi hiện tại
+---
 
-Backend có các module cho guest, customer, seller và admin. Các API commerce chính được mount dưới `/api/v1` theo `ecom-backend/app/api/router.py`; frontend có các màn hình theo vai trò. Bảng sau tóm tắt hành vi API được ghi nhận trong backend README và router hiện tại, không phải cam kết về mọi màn hình UI.
+## 1. Tổng quan hệ thống
 
-| Vai trò | Hành vi đã có trong backend |
-|---|---|
-| Guest | Xem danh mục, sản phẩm (tìm kiếm, lọc giá/brand/rating/thuộc tính/tồn kho, sắp xếp), cửa hàng (`/shops`, `/shops/search`), gợi ý theo sản phẩm; đăng ký và đăng nhập. |
-| Customer | Đổi mật khẩu, làm mới/thu hồi phiên (`refresh` cookie & `logout`); quản lý địa chỉ, wishlist, cửa hàng theo dõi; giỏ hàng; báo giá & checkout COD (từ giỏ hoặc mua trực tiếp, hỗ trợ `quote_token`/`idempotency_key`); xem/hủy đơn theo điều kiện, xác nhận đã nhận; đánh giá sản phẩm đã giao; nhắn tin với shop (REST) và thông báo in-app; nhận gợi ý cá nhân hóa (fallback phổ biến khi thiếu dữ liệu/dịch vụ). |
-| Seller | Nộp hồ sơ đăng ký; quản lý cửa hàng (gồm chế độ nghỉ bán, mời thành viên); quản lý sản phẩm/SKU/ảnh, tồn kho và cảnh báo tồn thấp (`low-stock`); xem KPI/analytics gian hàng; xem, xử lý và hủy đơn thuộc shop; trả lời đánh giá và nhắn tin với khách hàng. |
-| Admin | Duyệt hồ sơ seller/sản phẩm; quản lý danh mục, thương hiệu, trạng thái user/shop; xem chi tiết user/shop/sản phẩm/hồ sơ/đơn hàng; dashboard toàn sàn, thống kê AI Assistant (`/admin/ai/overview`, `/admin/ai/turns`) và audit log có lọc/xuất CSV; trích xuất/xóa dataset, gửi training job, xem/xóa model và kích hoạt/rollback phiên bản gợi ý. |
+NAOH giải quyết đồng thời bốn bài toán liên kết chặt chẽ trong một sàn thương mại điện tử đa nhà bán:
 
-**AI Assistant:** `ecom-agent` là service FastAPI độc lập hỗ trợ ba chế độ theo vai trò: **`customer`** (15 read-only tools + 4 HITL proposal tools), **`seller`** (13 read-only tools + 4 HITL proposal tools) và **`admin`** (4 read-only operational tools). Agent sử dụng OpenAI Responses API với strict JSON Schema tool calling, middleware pipeline (compaction, page context, guardrails/off-topic scope guard), dynamic intent routing, rolling conversation summary, phản hồi có cấu trúc và streaming SSE (`/api/v1/chat/messages/stream`). Các thao tác ghi (như thêm vào giỏ, yêu thích, theo dõi shop, hủy/chuyển trạng thái đơn, trả lời đánh giá/tin nhắn, điều chỉnh tồn kho) chỉ được đề xuất dưới dạng `pending_action` theo mô hình **Human-in-the-Loop (HITL)** và chỉ thực thi qua `POST /api/v1/chat/actions/execute` sau khi người dùng xác nhận rõ ràng. Lịch sử hội thoại, feedback (`POST /api/v1/chat/feedback`) và telemetry được lưu tập trung trong PostgreSQL qua `ecom-backend` (`/api/v1/assistant/...`); agent đi kèm khung đánh giá Hybrid 3 tầng (`app.eval.runner`). Service `agent` hiện đã được bật mặc định trong `docker-compose.yml`. Xem chi tiết tại [ecom-agent/README.md](ecom-agent/README.md).
+1. **Vận hành sàn TMĐT đa nhà bán (`ecom-backend` + `ecom-frontend`):** Hỗ trợ đầy đủ 4 vai trò (`Guest`, `Customer`, `Seller`, `Admin`) với mô hình đơn hàng tách cấp `orders` (đơn tổng của khách) → `shop_orders` (đơn thực hiện theo từng gian hàng) → `order_items` (ảnh chụp SKU/giá/thuộc tính tại thời điểm đặt), quản lý tồn kho có giữ chỗ (`quantity_on_hand` / `quantity_reserved`), khóa hàng chống tranh chấp khi checkout (`SELECT ... FOR UPDATE`), báo giá có `quote_token` và khóa chống lặp `idempotency_key`.
+2. **Tìm kiếm lai ngữ nghĩa cho tiếng Việt (`Hybrid Search` + `embedding-worker`):** Kết hợp tìm kiếm từ khóa SQL với tìm kiếm vector ngữ nghĩa trên **PostgreSQL `pgvector` (chỉ mục HNSW)** thông qua thuật toán **Reciprocal Rank Fusion (RRF, $k=60$)**; được tăng tốc bằng **Query Embedding Cache (TTL-LRU + chuẩn hóa Unicode NFC + Singleflight)** và **HTTP Connection Pooling** để cắt mạnh độ trễ khi lọc lặp và truy vấn đồng thời.
+3. **Trợ lý AI đa vai trò có kiểm soát (`ecom-agent`):** Hoạt động theo 3 chế độ quyền hạn (`customer`, `seller`, `admin`) trên nền **OpenAI Responses API** với strict JSON Schema tool calling, middleware pipeline, dynamic intent routing, tóm tắt hội thoại cuộn (*rolling summary*), streaming SSE theo thời gian thực và ràng buộc chống ảo giác (*strict grounding*). Mọi thao tác ghi dữ liệu đều đi qua cơ chế **Human-in-the-Loop (HITL)** yêu cầu người dùng xác nhận tường minh trên giao diện trước khi thực thi bằng chính JWT của họ.
+4. **Gợi ý sản phẩm giải thích được tích hợp MLOps (`ecom-recommendation`):** Học thuần túy từ lịch sử mua đã giao thành công (`DELIVERED`) và metadata catalog — không phụ thuộc clickstream — kết hợp **Co-purchase** (`support`/`confidence`/`lift`) và **Content Similarity** (`TF-IDF + Cosine`). Toàn bộ vòng đời gồm xuất dataset snapshot (JSON / staged Parquet), hàng đợi huấn luyện chạy trên worker độc lập, lưu trữ artifact theo phiên bản trên **MinIO**, đánh giá offline chống rò rỉ theo thời gian (**chronological 80/20 split**), quản lý registry và kích hoạt/rollback tường minh từ trang quản trị.
 
-## Công nghệ
+---
 
-| Lớp | Công nghệ khai báo trong repository |
-|---|---|
-| Frontend | React 19, TypeScript, Vite 6, React Router 7, Vitest 5, Node.js 22 trong CI/Compose. |
-| Commerce backend | Python 3.12 trong CI/container, FastAPI, Pydantic 2, SQLAlchemy 2.x (sync), Alembic (11 revisions), PostgreSQL, JWT + httpOnly refresh cookie, Argon2id. |
-| Recommendation | Python 3.12 trong container, FastAPI, SQLAlchemy, PostgreSQL, scikit-learn, PyArrow (Parquet staging), MinIO/S3-compatible object storage, worker riêng. |
-| Agent | Python 3.12 trong CI/container, FastAPI, OpenAI Responses API (`responses.stream`, retry/fallback model), strict JSON Schema tool calling, SSE streaming, HITL action proposals, middleware pipeline, rolling summary, `httpx` async client, Hybrid 3-tier eval runner. |
-| Kiểm tra chất lượng | Ruff, Pytest, npm typecheck/test/build; GitHub Actions workflow tại `.github/workflows/ci.yml`. |
+## 2. Kiến trúc tổng thể & Giao tiếp dịch vụ
 
-Các phiên bản thư viện Python được khai báo theo khoảng trong từng `pyproject.toml`; xem các manifest này để biết constraint chính xác.
-
-## Kiến trúc
+### 2.1 Sơ đồ kiến trúc tổng thể
 
 ```mermaid
 flowchart LR
-    Browser[Trình duyệt]
-    FE[ecom-frontend :5173]
-    BE[ecom-backend :8000\n/api/v1, /docs, /health, /ready]
-    REC[ecom-recommendation :8001\n/docs, /api/v1/health/live]
-    WORKER[recommendation-worker]
-    AG[ecom-agent :8002\n/docs, /health]
-    PG[(postgres :5432\ncommerce DB)]
-    RPG[(recommendation-postgres\nhost :5433 mặc định\ncontainer :5432)]
-    MINIO[MinIO :9000 API\n:9001 Console]
+    Browser["Trình duyệt người dùng"]
+    FE["ecom-frontend :5173\n(React 19 + Vite 6 SPA)"]
+
+    subgraph Commerce["Lõi thương mại & Tìm kiếm lai"]
+        BE["ecom-backend :8000\nCommerce API /api/v1\nAssistant Gateway /api/v1/assistant/chat\nHybrid Search + QueryEmbeddingCache"]
+        EMB_W["embedding-worker\n(Poll 1s, batch 16, content_hash)"]
+        PG[("postgres :5432\npgvector/pgvector:pg15\n40 bảng + HNSW vector(1536)")]
+    end
+
+    subgraph Agentic["Phân hệ Trợ lý AI"]
+        AG["ecom-agent :8002\n3 chế độ: customer | seller | admin\nMiddleware + Tool Loop + HITL + SSE"]
+    end
+
+    subgraph MLOps["Phân hệ Gợi ý & MLOps"]
+        REC["ecom-recommendation :8001\nDatasets | Jobs | Models | Serving"]
+        REC_W["recommendation-worker\n(Huấn luyện Co-purchase + TF-IDF\n& Chronological Eval)"]
+        RPG[("recommendation-postgres\nhost :5433 / container :5432\n5 bảng metadata")]
+        MINIO["MinIO :9000 API / :9001 Console\nBucket: recommendation-artifacts"]
+    end
+
+    LLM["OpenAI-compatible LLM & Embedding API\n(Responses API / OpenRouter)"]
 
     Browser --> FE
-    FE --> BE
-    FE --> AG
-    AG --> BE
+    FE -- "REST + JWT / SSE" --> BE
+    BE -- "Assistant Gateway\n(Pooled AsyncClient + DB Role Check)" --> AG
+    AG -- "Tool calls & Persistence\n(User JWT + X-Agent-API-Key)" --> BE
+    AG -- "Responses API stream" --> LLM
+    BE -- "Query embedding\n(Pooled Client + Cache)" --> LLM
+    EMB_W -- "Batch product embedding" --> LLM
+    EMB_W --> PG
     BE --> PG
-    BE --> REC
+    BE -- "Export / Train / Serve\n(X-API-Key)" --> REC
     REC --> RPG
-    WORKER --> RPG
+    REC_W --> RPG
     REC --> MINIO
-    WORKER --> MINIO
+    REC_W --> MINIO
 ```
 
-Compose khai báo các service `postgres`, `recommendation-postgres`, `minio`, `minio-init`, `recommendation`, `recommendation-worker`, `frontend`, `backend`, `embedding-worker` và `agent`. Recommendation dùng PostgreSQL cho metadata/job/model registry và MinIO cho dataset/artifact trong cấu hình Compose. Backend gọi Recommendation và kiểm tra sức khỏe Agent; agent truy cập backend qua API; frontend phụ thuộc healthcheck của `agent` và proxy đường dẫn `/agent` sang container `agent`. Compose có healthcheck cho database, backend, frontend, MinIO, Recommendation và Agent, đồng thời dùng health-gated dependencies cho một số service. Frontend chạy `npm ci` khi khởi động nên cần kết nối npm registry.
+> Ghi chú định tuyến giao diện: Trên `ecom-frontend`, các lệnh gọi hội thoại và thực thi hành động HITL đi qua **Backend Assistant Gateway** (`/api/v1/assistant/chat/*`) và phản hồi đánh giá đi qua `/api/v1/assistant/feedback` để `ecom-backend` xác thực vai trò từ cơ sở dữ liệu trước khi chuyển tiếp tới `ecom-agent`. Vite dev server đồng thời cấu hình proxy `/agent -> AGENT_PROXY_TARGET` cho nhu cầu phát triển trực tiếp.
 
-| Service | Cổng host mặc định | Endpoint / ghi chú |
-|---|---:|---|
-| Frontend | 5173 | Vite dev server. |
-| Backend | 8000 (`API_PORT`) | `/docs`, `/health`, `/ready`; `/ready` kiểm tra kết nối database. |
-| Embedding worker | — | Worker nền tạo embedding sản phẩm (`app.modules.catalog.embedding_worker`), không publish HTTP port. |
-| Recommendation API | 8001 | `/docs`, `/api/v1/health/live`, `/api/v1/health/ready`. Liveness không bảo đảm có model active. |
-| Recommendation worker | — | Worker nền, không publish HTTP port. |
-| Agent | 8002 | `/docs`, `/health`; bật mặc định trong Compose (cần `ecom-agent/.env.agent`). |
-| PostgreSQL commerce | 5432 (`POSTGRES_PORT`) | Database nghiệp vụ. |
-| PostgreSQL recommendation | 5433 mặc định trong Compose (`RECOMMENDATION_POSTGRES_PORT`) | Host port cấu hình được; trong container lắng nghe 5432. `.env.example` mẫu hiện đặt 5434, hãy dùng giá trị thực trong `.env`. |
-| MinIO | 9000 API, 9001 Console | Cổng host có thể đổi qua `MINIO_API_PORT`, `MINIO_CONSOLE_PORT`. |
+### 2.2 Ranh giới trách nhiệm và vùng tin cậy
 
-> Một số cổng được ánh xạ trên `127.0.0.1` để chỉ truy cập từ máy host. Hãy kiểm tra `docker-compose.yml` và `.env` của môi trường bạn dùng khi cần địa chỉ chính xác.
+- **Không kết nối chéo cơ sở dữ liệu:** Chỉ `ecom-backend` (và `embedding-worker` thuộc cùng mã nguồn) kết nối vào Commerce PostgreSQL. Cả `ecom-agent` và `ecom-recommendation` chỉ trao đổi dữ liệu thông qua hợp đồng HTTP có xác thực.
+- **Backend là nguồn chân lý về phân quyền và tồn kho sống:**
+  - `ecom-backend` kiểm tra vai trò (`CUSTOMER`, `SELLER`, `ADMIN`) trực tiếp từ DB tại Assistant Gateway trước khi chuyển tiếp sang `ecom-agent`, đồng thời xác thực quyền sở hữu đơn hàng, giỏ hàng, gian hàng và hội thoại trên mọi lời gọi tool và thao tác HITL.
+  - Khi phục vụ gợi ý, `ecom-recommendation` chỉ nhận danh sách `purchased_product_ids` (không nhận PII trực tiếp của khách hàng) và trả về danh sách ứng viên; `ecom-backend` luôn tái kiểm tra trạng thái duyệt sản phẩm, trạng thái shop và tồn kho khả dụng hiện hành trước khi hiển thị.
+- **Xác thực nhiều lớp giữa các dịch vụ:**
+  - Người dùng ↔ Backend: Bearer JWT access token (HS256) + `httpOnly` `refresh_token` cookie xoay vòng theo DB + kiểm tra `Origin` trên `/refresh` và `/logout`.
+  - Agent ↔ Backend (lưu hội thoại/telemetry nội bộ): Yêu cầu đồng thời `Authorization: Bearer <user_token>` và header `X-Agent-API-Key`.
+  - Backend ↔ Recommendation: Header `X-API-Key` (tối thiểu 32 ký tự); các endpoint health công khai riêng biệt.
 
-## Cấu trúc repository
+### 2.3 Danh sách dịch vụ trong Docker Compose
+
+File [`docker-compose.yml`](docker-compose.yml) định nghĩa đầy đủ 10 service (với healthcheck và health-gated dependencies):
+
+| Service | Cổng host mặc định | Image / Build | Vai trò & ghi chú vận hành |
+|---|---:|---|---|
+| `postgres` | `127.0.0.1:5432` (`POSTGRES_PORT`) | `pgvector/pgvector:pg15` | CSDL nghiệp vụ thương mại + extension `vector` (`product_embeddings`). Volume `ecommerce_data`. |
+| `recommendation-postgres` | `127.0.0.1:5433` (`RECOMMENDATION_POSTGRES_PORT`) | `postgres:15` | CSDL metadata riêng cho MLOps (`datasets`, `jobs`, `models`, `deployments`, `heartbeats`). Volume `recommendation_postgres_data`. |
+| `minio` | `127.0.0.1:9000` (API), `9001` (Console) | `quay.io/minio/aistor/minio` | Object storage lưu dataset snapshots và model artifacts. Cần file `./infra/minio/minio.license` (mount read-only). Volume `minio_data`. |
+| `minio-init` | — | `quay.io/minio/aistor/mc` | Job chạy một lần (`restart: "no"`): tạo bucket `recommendation-artifacts`, tạo user ứng dụng và gắn IAM policy `recommendation-artifact-rw`. |
+| `recommendation` | `127.0.0.1:8001` | `./ecom-recommendation` | FastAPI Recommendation API (`/docs`, `/api/v1/health/live`, `/api/v1/health/ready`). Chạy chế độ `STORAGE_BACKEND=minio`, `TRAINING_EXECUTION=worker`. |
+| `recommendation-worker` | — | `./ecom-recommendation` | Worker nền (`python -m app.infrastructure.worker`) nhận job từ `recommendation-postgres`, huấn luyện và ghi artifact lên MinIO. |
+| `backend` | `127.0.0.1:8000` (`API_PORT`) | `./ecom-backend` | Tự chạy `python -m alembic upgrade head` trước khi khởi động Uvicorn. Health: `/health` (live), `/ready` (DB check). |
+| `embedding-worker` | — | `./ecom-backend` | Worker nền (`app.modules.catalog.embedding_worker --interval 1`) tự động nhúng vector cho các sản phẩm đã duyệt còn thiếu/cập nhật. |
+| `agent` | `127.0.0.1:8002` | `./ecom-agent` | FastAPI AI Assistant service (`/docs`, `/health`), đọc cấu hình LLM từ `ecom-agent/.env.agent` và nhận `BACKEND_API_URL`, `JWT_SECRET`, `AGENT_API_KEY` từ root `.env`. |
+| `frontend` | `127.0.0.1:5173` | `node:22-alpine` | Chạy `npm ci` và Vite dev server; phụ thuộc healthcheck của `agent`. |
+
+> Các cổng host mặc định được bind trên `127.0.0.1` để chỉ cho phép truy cập cục bộ. Kiểm tra `.env` và [`docker-compose.yml`](docker-compose.yml) nếu cần đổi cổng hoặc expose trong môi trường thử nghiệm.
+
+---
+
+## 3. Mô tả chi tiết các phân hệ
+
+### 3.1 Giao diện người dùng (`ecom-frontend`)
+
+Ứng dụng SPA xây dựng bằng **React 19**, **TypeScript**, **Vite 6** và **React Router 7**, tổ chức theo miền tính năng (`src/features/`), trang theo vai trò (`src/pages/`), lớp gọi API (`src/lib/api/`) và route guard (`RequireAuth`, `RequireCustomerAuth`, `RequireSellerAuth`, `RequireAdminAuth`):
+
+- **Cổng khách hàng & công khai:** Trang chủ, danh sách & tìm kiếm sản phẩm (bộ lọc danh mục, thương hiệu, giá, rating, lượt bán, thuộc tính, tồn kho, sắp xếp), chi tiết sản phẩm & chọn biến thể SKU, danh sách & tìm kiếm gian hàng, giỏ hàng, thanh toán COD, trang xác nhận đơn, khu vực tài khoản (địa chỉ, wishlist, cửa hàng theo dõi, lịch sử đơn, đánh giá, thông báo, nhắn tin với shop).
+- **Đăng nhập / Đăng ký:** Hỗ trợ tài khoản mật khẩu và nút đăng nhập Google (`GoogleAuthButton` kết nối `GET /api/v1/auth/providers` và `POST /api/v1/auth/google` khi cấu hình `GOOGLE_CLIENT_ID`).
+- **Kênh người bán (Seller Center):** Đăng ký mở shop, tổng quan KPI & biểu đồ doanh thu (`SellerRevenueChart`), quản lý sản phẩm/SKU/tồn kho & cảnh báo tồn thấp, xử lý đơn hàng theo từng trạng thái, trả lời đánh giá, hộp thư nhắn tin khách hàng, chế độ nghỉ bán và mời thành viên shop.
+- **Trang quản trị (Admin Panel):** Dashboard tổng quan toàn sàn, duyệt hồ sơ seller và kiểm duyệt sản phẩm, quản lý danh mục/thương hiệu/người dùng/gian hàng/đơn hàng, tra cứu & xuất CSV audit log, **Admin AI Analytics** (`/admin/ai-analytics` — tổng quan lượt hỏi, độ trễ, token, tỷ lệ hài lòng và chi tiết từng lượt), và **Admin Recommendation MLOps** (`/admin/recommendation` — trích xuất dataset, gửi/theo dõi training job, xem chỉ số đánh giá offline, kích hoạt và rollback phiên bản mô hình).
+- **Trợ lý AI tích hợp (`ChatWidget`):**
+  - Tự động xác định các chế độ được phép theo vai trò tài khoản (`customer` cho mọi user đăng nhập; thêm `seller` khi có role `SELLER`; thêm `admin` khi có role `ADMIN`) và cho phép chuyển chế độ ngay trên thanh tiêu đề widget.
+  - Tự động trích xuất `page_context` (`pathname`, `product_id`, `shop_id`, `order_id`) từ URL hiện tại để trợ lý hiểu ngữ cảnh màn hình đang xem.
+  - Hỗ trợ **SSE Streaming** hiển thị trạng thái đang gọi tool và từng đoạn văn bản câu trả lời theo thời gian thực, render thẻ sản phẩm/cửa hàng, bảng so sánh, bộ lọc đang áp dụng, **thẻ xác nhận hành động HITL (`ChatActionCard`)**, nút đánh giá phản hồi `up`/`down` và quản lý lịch sử hội thoại.
+
+### 3.2 Backend thương mại & Assistant Gateway (`ecom-backend`)
+
+Backend FastAPI tổ chức theo kiến trúc phân hệ nghiệp vụ trong `ecom-backend/app/modules/` và mount toàn bộ 15 router dưới tiền tố `/api/v1` tại [`ecom-backend/app/api/router.py`](ecom-backend/app/api/router.py):
+
+#### Hành vi API theo 4 vai trò
+
+| Vai trò | Hành vi đã triển khai trong backend |
+|---|---|
+| **Guest** | Tra cứu danh mục (`/categories`), thương hiệu (`/brands`), sản phẩm (`/products` hỗ trợ tìm kiếm từ khóa & hybrid search, lọc giá/brand/rating/lượt bán/thuộc tính/tồn kho/shop, sắp xếp, phân trang), chi tiết sản phẩm & biến thể, cửa hàng (`/shops`, `/shops/search`, `/shops/{id}`), tóm tắt đánh giá, gợi ý theo sản phẩm (`/recommendations/products/{id}`, `/recommendations/items`); đăng ký, đăng nhập mật khẩu và đăng nhập Google (`/auth/providers`, `/auth/google`). |
+| **Customer** | Đổi mật khẩu, làm mới/thu hồi phiên (`httpOnly refresh_token` cookie rotation & `logout`); sổ địa chỉ, danh sách yêu thích (`wishlists`), cửa hàng theo dõi (`followed-shops`); giỏ hàng (`/cart`, `/cart/items`); báo giá và đặt hàng COD từ giỏ hoặc mua trực tiếp (`/checkout/quote`, `/checkout`, `/checkout/direct/quote`, `/checkout/direct`) có `quote_token` & `idempotency_key`; xem/hủy đơn theo điều kiện trạng thái, xác nhận đã nhận hàng; gửi đánh giá xác thực cho sản phẩm đã giao; nhắn tin REST với gian hàng và quản lý thông báo in-app; nhận gợi ý cá nhân hóa (`/recommendations/customer/me`) kèm fallback sản phẩm bán chạy đã giao. |
+| **Seller** | Nộp & theo dõi hồ sơ mở shop (`/seller-applications`); quản lý gian hàng (chế độ nghỉ bán, mời thành viên); quản lý sản phẩm/SKU/ảnh và gửi kiểm duyệt; điều chỉnh tồn kho và truy vấn cảnh báo tồn thấp (`/seller/inventory/shops/{id}/low-stock`); xem KPI/analytics gian hàng (`/seller/shops/{id}/analytics`); xem, chuyển tiến độ (`advance`) và hủy `shop_orders`; trả lời đánh giá và trao đổi tin nhắn với khách hàng. |
+| **Admin** | Phê duyệt/từ chối hồ sơ seller và sản phẩm chờ duyệt; quản lý danh mục, thương hiệu, trạng thái tài khoản & gian hàng; tra cứu chi tiết user/shop/sản phẩm/đơn hàng; dashboard toàn sàn (`/admin/dashboard`), giám sát sức khỏe toàn cụm dịch vụ (`/admin/system/health`), thống kê AI Assistant (`/admin/ai/overview`, `/admin/ai/turns`), audit log có lọc và xuất CSV (`/admin/audit-logs/export`); điều hành đầy đủ vòng đời MLOps gợi ý (tạo/xóa dataset extraction, gửi/đồng bộ training job, xem/xóa model, kích hoạt/rollback active deployment). |
+
+#### Cơ chế độ tin cậy giao dịch, tồn kho & bảo mật
+
+- **Tách đơn đa nhà bán & ảnh chụp giao dịch:** Một lần thanh toán của khách tạo 1 bản ghi `orders` chứa nhiều `shop_orders` (mỗi shop một đơn thực hiện độc lập). Tên sản phẩm, SKU, đơn giá và thuộc tính được chụp cứng vào `order_items` để lịch sử giao dịch không bị sai lệch khi seller sửa catalog về sau.
+- **Chống bán vượt tồn & chống đặt lặp:** Toàn bộ tiền tệ dùng `NUMERIC(18,2)` / `Decimal`. Khi checkout, backend kiểm tra `quote_token` (phát hiện thay đổi giá/tồn kho so với lúc báo giá), kiểm tra `idempotency_key` (chống tạo trùng đơn khi gửi lại request), khóa bản ghi tồn kho trên PostgreSQL bằng `SELECT ... FOR UPDATE`, tăng `quantity_reserved` lúc đặt, trừ kho thực khi giao hàng (`SHIPPED`) và giải phóng giữ chỗ nếu đơn bị hủy.
+- **Bảo mật xác thực:** Mật khẩu băm bằng **Argon2id**; access token JWT HS256 ngắn hạn kết hợp refresh token lưu hash trong DB (`refresh_sessions`) có xoay vòng và thu hồi; endpoint `/auth/refresh` và `/auth/logout` kiểm tra header `Origin` khớp `CORS_ORIGINS`; hỗ trợ liên kết tài khoản OAuth Google qua bảng `auth_accounts`.
+- **Backend Assistant Gateway (`app/modules/assistant/gateway_router.py`):** Mọi yêu cầu chat (`/api/v1/assistant/chat/messages`, `/messages/stream`, `/conversations*`, `/actions/execute`) đều đi qua gateway này để xác thực role trực tiếp trong PostgreSQL (`_ensure_mode_allowed`, `_ensure_action_allowed`) trước khi proxy JSON/SSE sang `ecom-agent` qua một `httpx.AsyncClient` dùng chung (`max_connections=50`, `max_keepalive_connections=20`, `keepalive_expiry=30.0s`), đóng sạch khi FastAPI `lifespan` kết thúc.
+
+### 3.3 Tìm kiếm lai ngữ nghĩa, Embedding Worker & Tối ưu Cache/Pool
+
+Để xử lý hiệu quả truy vấn tự nhiên tiếng Việt (như tìm theo công năng, đối tượng tặng quà, từ đồng nghĩa) mà vẫn giữ độ chính xác cho tên mã/thương hiệu, `ecom-backend` triển khai kiến trúc **Hybrid Search** trong `ecom-backend/app/modules/catalog/`:
+
+1. **Lập chỉ mục vector nền (`embedding_worker.py`, `embedding_sync.py`, `embedding_models.py`):**
+   - Migration `0014_pgvector_hybrid_search.py` bật extension `vector`, tạo bảng `product_embeddings` lưu vector `vector(1536)` (mặc định model `qwen/qwen3-embedding-8b` qua OpenRouter hoặc endpoint OpenAI-compatible) và chỉ mục **HNSW (`vector_cosine_ops`)**.
+   - `embedding-worker` poll PostgreSQL mỗi `1s` (batch tối đa `16` sản phẩm `approved` chưa có embedding, sai phiên bản model hoặc có `products.updated_at > product_embeddings.updated_at`), tính `content_hash` từ nội dung sản phẩm + danh mục + thương hiệu để bỏ qua gọi API nếu văn bản không đổi.
+2. **Tìm kiếm lai RRF (`hybrid_search.py`):**
+   - Khi `GET /api/v1/products?search=...&search_mode=hybrid`, backend chạy song song hai kênh ứng viên (pool `50` sản phẩm): tìm kiếm từ khóa SQL và tìm kiếm tương đồng cosine trên `pgvector` (ngưỡng cosine tối thiểu `0.20`).
+   - Kết quả được hợp nhất bằng **Reciprocal Rank Fusion** với hằng số $k = 60$:
+     $$\text{RRF}(d) = \sum_{r \in \{\text{keyword}, \text{vector}\}} \frac{1}{60 + \text{rank}_r(d)}$$
+   - Mọi bộ lọc nghiệp vụ (`min_price`, `max_price`, `category_id`, `brand`, `min_rating`, `in_stock`, `attributes`, `shop_id`) và điều kiện hiển thị công khai được áp dụng nhất quán; nếu dịch vụ embedding không khả dụng hoặc timeout, hệ thống tự động **graceful fallback** về tìm kiếm từ khóa mà không làm lỗi request.
+3. **Tối ưu độ trễ với Query Embedding Cache + Singleflight + Connection Pooling (`embedding_cache.py`, `embedding_client.py`):**
+   - **`QueryEmbeddingCache`:** Cache TTL-LRU thread-safe trong tiến trình (`EMBEDDING_CACHE_MAX_ENTRIES=2048`, `EMBEDDING_CACHE_TTL_SECONDS=3600s`), chuẩn hóa chuỗi truy vấn tiếng Việt theo **Unicode NFC + lowercase + gộp khoảng trắng**, dùng khóa `(model, dimensions, normalized_query)` **độc lập với bộ lọc SQL** (nên thao tác đổi khoảng giá/sắp xếp/phân trang luôn trúng cache), lưu vector bất biến (`tuple[float, ...]`), áp dụng **Singleflight (`threading.Event`)** gom nhiều request trùng đồng thời thành 1 lời gọi upstream duy nhất, và **không cache lỗi** để tránh giữ kết quả hỏng.
+   - **HTTP Connection Pooling & Tách timeout:** Tái sử dụng kết nối TCP/TLS qua `httpx.Client` chia sẻ (`max_connections=30`, `max_keepalive=15`, `keepalive_expiry=30s`); tách timeout **fail-fast `5.0s`** (`EMBEDDING_SEARCH_READ_TIMEOUT_SECONDS`) cho luồng tìm kiếm trực tuyến khỏi timeout `30.0s` (`EMBEDDING_TIMEOUT_SECONDS`) của worker nền.
+
+### 3.4 Trợ lý AI đa vai trò & Cơ chế HITL (`ecom-agent`)
+
+`ecom-agent` là dịch vụ FastAPI độc lập cung cấp trải nghiệm hội thoại đa vai trò dựa trên **OpenAI Responses API** (`client.responses.stream`) với kiến trúc hướng an toàn (**Read-only Tool Loop + HITL Write Actions**):
+
+#### Luồng xử lý một lượt hội thoại
+
+```text
+ChatWidget -> ecom-backend (/api/v1/assistant/chat/*, kiểm tra Role DB) -> ecom-agent (:8002)
+  1. Xác thực JWT HS256 + UserRateLimiter (mặc định 30 req / 60s)
+  2. Tuần tự hóa cùng conversation_id bằng asyncio.Lock (InMemoryConversationLockManager)
+  3. Tải lịch sử + ConversationState từ PostgreSQL qua ecom-backend (/api/v1/assistant/...)
+  4. Chọn AgentProfile theo mode ("customer" | "seller" | "admin")
+  5. Middleware Pre-LLM:
+     - scope_guard (GuardrailsMiddleware): chặn nhanh câu hỏi ngoài phạm vi NAOH trước khi tốn token
+     - HistoryCompactorMiddleware: bơm running_summary & pinned_facts, cắt gọn lịch sử cũ
+     - PageContextMiddleware: bơm pathname / product_id / shop_id / order_id người dùng đang xem
+     - GuardrailsMiddleware.before_turn(): phòng chống prompt injection
+  6. Dynamic Intent Router: thu hẹp tập tool chế độ customer theo ý định (policy | order | shopping)
+  7. Vòng lặp LLM <-> Tool (TurnRunner, tối đa MAX_TOOL_ROUNDS=5, TURN_TIMEOUT_SECONDS=90s):
+     - OpenAIResponsesGateway: retry backoff + fallback sang OPENAI_FALLBACK_MODEL nếu lỗi trước stream
+     - SSE streaming: phát event status -> delta (JsonStringFieldStreamExtractor lọc sạch trường "answer")
+     - run_tool_batch: chạy song song (asyncio.gather) tool parallel_safe=True; chạy tuần tự search_products & propose_*
+     - search_enhancer: tự nới lỏng truy vấn tiếng Việt khi search_products trả 0 kết quả
+  8. Parse FINAL_RESPONSE_FORMAT (strict JSON) + Hydrate sản phẩm/shop/bảng so sánh từ UUID đã xác minh
+  9. GuardrailsMiddleware.after_response(): cưỡng chế ranh giới pending_action theo mode
+ 10. ConversationSummarizer: cập nhật rolling summary & pinned_facts khi hội thoại vượt ngưỡng
+ 11. Lưu lượt hội thoại + TurnTrace telemetry về PostgreSQL qua ecom-backend (+ JSONL tùy chọn)
+```
+
+#### Ba chế độ hoạt động & Tập công cụ
+
+Mọi tool đều khai báo qua Pydantic và sinh tự động thành OpenAI strict JSON Schema (`strict: true`, `additionalProperties: false`, toàn bộ trường trong `required`):
+
+| Chế độ | Số lượng tool | Nhóm chức năng đọc dữ liệu (Read-only) | Hành động đề xuất HITL (`propose_*`) |
+|---|---:|---|---|
+| **`customer`** | **19** (15 đọc + 4 HITL) | Tìm kiếm/chi tiết/so sánh/đánh giá sản phẩm, tìm shop, metadata danh mục/hãng, gợi ý cá nhân & tương tự, giỏ hàng, đơn hàng & chi tiết đơn, sổ địa chỉ, báo giá checkout, wishlist, shop theo dõi, chính sách sàn. | `propose_add_to_cart`, `propose_toggle_wishlist`, `propose_follow_shop`, `propose_cancel_order` |
+| **`seller`** | **17** (13 đọc + 4 HITL) | Danh sách gian hàng, hồ sơ seller, KPI analytics gian hàng, sản phẩm & chi tiết tồn kho SKU, cảnh báo tồn thấp, đơn hàng của shop, hộp thư & tin nhắn khách hàng, đọc đánh giá/tham khảo giá sàn/metadata, chính sách seller. | `propose_advance_order`, `propose_reply_review`, `propose_send_message`, `propose_adjust_stock` |
+| **`admin`** | **4** (4 đọc, không có HITL) | KPI dashboard toàn sàn (`get_admin_dashboard`), sức khỏe cụm dịch vụ (`get_admin_system_health`), thống kê AI Assistant (`get_admin_ai_analytics`), hàng đợi sản phẩm chờ duyệt (`get_admin_pending_products`). | Không cho phép (chỉ đọc) |
+
+#### Cơ chế Human-in-the-Loop (HITL), Chống ảo giác & Vệ sinh PII
+
+- **Tách hoàn toàn thao tác ghi khỏi LLM:** Trong vòng lặp LLM, agent không bao giờ gọi endpoint ghi của backend. Tool `propose_*` chỉ gắn đối tượng `pending_action` (`requires_confirmation: true`) vào phản hồi; giao diện hiển thị thẻ xác nhận `ChatActionCard` và chỉ khi người dùng bấm **Xác nhận**, frontend mới gọi `POST /api/v1/assistant/chat/actions/execute` → `ActionExecutor` thực thi bằng chính JWT của người dùng.
+- **Strict Grounding & Hydration:** `products`, `shops` và `comparison` trả về giao diện chỉ được dựng từ các UUID đã xuất hiện trong kết quả tool của lượt hiện tại hoặc trạng thái hội thoại đã xác minh; ngăn LLM bịa mã sản phẩm/giá.
+- **Bảo vệ quyền riêng tư:** `sanitizer.py` lược bỏ SĐT, email và địa chỉ chi tiết trước khi đưa payload vào LLM (chỉ giữ tỉnh/quận/phường); `telemetry.py` tự động che khóa nhạy cảm (`token`, `secret`, `password`, `authorization`, `api_key`) trước khi xuất log/JSONL.
+- **Khung đánh giá Hybrid 3 tầng (`app.eval.runner`):** Gồm **40 kịch bản customer** (`tests/customer_eval.json`) và **22 kịch bản seller** (`tests/seller_eval.json`), tích hợp **Tier 1** (deterministic code graders cho grounding, safety, HITL boundary, tool F1/filter `pass^k`, off-topic, page_context), **Tier 2** (cross-model LLM-as-a-Judge chấm `faithfulness`, `relevance_helpfulness`, `policy_tone`), **Tier 3** (xuất/chấm CSV human calibration ẩn danh) và **Release Gate**.
+
+Xem tài liệu chuyên sâu tại [`ecom-agent/README.md`](ecom-agent/README.md).
+
+### 3.5 Hệ gợi ý sản phẩm & Vòng đời MLOps (`ecom-recommendation`)
+
+`ecom-recommendation` là dịch vụ gợi ý sản phẩm lai có thể giải thích được, tách rời hoàn toàn khỏi CSDL nghiệp vụ của backend và quản lý đầy đủ vòng đời dữ liệu – huấn luyện – đánh giá – triển khai:
+
+1. **Nguyên tắc dữ liệu (Purchase-only, không clickstream):**
+   - Chỉ tính các dòng mua thuộc `shop_orders.status = 'DELIVERED'` (loại bỏ `PENDING`, `CONFIRMED`, `PROCESSING`, `SHIPPED`, `CANCELLED`).
+   - Gom giỏ mua theo `orders.id` để giữ mối liên hệ sản phẩm mua cùng trên nhiều shop trong cùng một phiên checkout; quy mọi biến thể SKU về `product_id` cha và khử trùng lặp `(order_id, product_id)` trong cùng giỏ.
+   - Không xuất tên, email, SĐT hay địa chỉ khách hàng sang snapshot huấn luyện (`user_id` chỉ dùng cho đánh giá offline theo dòng thời gian và không xuất hiện ở tầng phục vụ trực tuyến).
+2. **Mô hình gợi ý lai (Hybrid Item-to-Item):**
+   - **Co-purchase (Sản phẩm mua cùng):** Tính `pair_count`, `support`, `confidence` và `lift` trên các cặp sản phẩm xuất hiện trong cùng giỏ `DELIVERED`, lưu danh sách Top-N lân cận theo hai chiều.
+   - **Content Similarity (Tương đồng nội dung):** Chuẩn hóa văn bản sản phẩm từ tên, mô tả, cây danh mục (`category_path`), thương hiệu và thuộc tính ổn định → biểu diễn **TF-IDF** → tính **Cosine Similarity** và lưu Top-N sản phẩm tương tự.
+   - **Xếp hạng hợp nhất & Lý do giải thích:** Với danh sách `purchased_product_ids` của khách hàng, điểm ứng viên được tổng hợp theo:
+     $$\text{final\_score}(c) = \alpha \cdot s_{\text{co-purchase}}(c) + \beta \cdot s_{\text{content}}(c)$$
+     với mặc định $\alpha = 0.7$, $\beta = 0.3$ (chuyển sang content-only khi không có bằng chứng co-purchase dương), loại bỏ sản phẩm đã mua, phá hòa tất định theo UUID và trả về kèm nhãn giải thích (`frequently_bought_together`, `similar_content`) cùng `model_version`.
+3. **Vòng đời MLOps end-to-end:**
+   - **Trích xuất & Nạp dataset:** Admin khởi tạo job export từ `ecom-backend`; hỗ trợ upload JSON (`POST /api/v1/datasets`) và quy trình phân lô **Parquet staging** (`POST /datasets/staging` → `PUT /batches/{kind}/{index}` → `POST /finalize`). Dữ liệu được kiểm tra schema, timezone, tính duy nhất product ID, dải thời gian `source_range` (giới hạn tới 500.000 dòng mua và 200.000 sản phẩm).
+   - **Huấn luyện bất đồng bộ trên Worker:** `POST /api/v1/training-jobs` ghi trạng thái hàng đợi vào `recommendation-postgres`; `recommendation-worker` độc lập nhận job, huấn luyện và xuất artifact phiên bản hóa (`artifact_schema_version: 1`) lên **MinIO** (hoặc file cục bộ ở chế độ dev).
+   - **Đánh giá offline chống rò rỉ theo thời gian (`application/evaluation.py`):** Chia tập đơn hàng theo thứ tự thời gian (**80% train / 20% holdout**, giữ nguyên toàn bộ giỏ trong cùng một tập), đo `Hit Rate@K`, `Recall@K`, `NDCG@K` và `Catalog Coverage`, đối chiếu 4 chiến lược: *Delivered-sales Popularity baseline*, *Content-only*, *Co-purchase-only* và *Hybrid*.
+   - **Model Registry, Activation tường minh & Rollback:** Huấn luyện thành công **không tự động kích hoạt** model. Admin kiểm tra chỉ số và kích hoạt tường minh (`PUT /api/v1/deployments/active`); nếu artifact lỗi, phiên bản cũ được giữ nguyên. Chọn lại một phiên bản hợp lệ trước đó thực hiện rollback tức thì. Endpoint `/api/v1/health/ready` chỉ trả `200` khi có model active hợp lệ.
+   - **Phục vụ trực tuyến & Fallback:** Khi khách chưa có lịch sử giao thành công, không có model active (`503 model_unavailable`) hoặc ứng viên bị loại hết sau bước kiểm tra tồn kho/hiển thị sống, `ecom-backend` tự động chuyển về danh sách **phổ biến theo doanh số đã giao (`popularity_fallback`)** được gắn nhãn rõ ràng.
+
+Xem tài liệu chuyên sâu tại [`ecom-recommendation/README.md`](ecom-recommendation/README.md).
+
+---
+
+## 4. Thiết kế cơ sở dữ liệu và lưu trữ
+
+Hệ thống tách rõ 3 kho lưu trữ theo miền dữ liệu:
+
+| Kho lưu trữ | Công nghệ | Phạm vi & Số lượng bảng | Quản lý schema |
+|---|---|---|---|
+| **Commerce DB** | PostgreSQL 15 + `pgvector` (`pgvector/pgvector:pg15`) | **40 bảng** nghiệp vụ: tài khoản/vai trò/`auth_accounts`/`refresh_sessions`, gian hàng & hồ sơ seller, danh mục/thương hiệu/sản phẩm/biến thể/ảnh/tồn kho, **`product_embeddings` (`vector(1536)` + HNSW)**, giỏ hàng, `orders`/`shop_orders`/`order_items`/thanh toán/vận chuyển, đánh giá & phản hồi, tin nhắn, thông báo, audit logs, hội thoại/telemetry/feedback AI, và lịch sử job export/train từ backend. | **14 Alembic revisions** (`0001_initial.py` → `0014_pgvector_hybrid_search.py`), tự động nâng cấp khi container `backend` khởi động. |
+| **Recommendation Metadata DB** | PostgreSQL 15 (Compose) / SQLite (Local) | **5 bảng** metadata riêng biệt: `recommendation_datasets`, `recommendation_training_jobs`, `recommendation_models`, `recommendation_deployments`, `recommendation_worker_heartbeats`. | Khởi tạo độc lập bởi `MetadataDatabase` trong `ecom-recommendation`. |
+| **Object Storage** | MinIO (S3-compatible) / `ARTIFACT_DIR` (Local) | Bucket `recommendation-artifacts` lưu dataset snapshots (JSON/Parquet) và model artifacts versioned. | Bucket & IAM policy tối thiểu (`recommendation-artifact-rw`) do `minio-init` tạo tự động. |
+
+Tổng cộng lược đồ dữ liệu toàn hệ thống gồm **45 bảng, 309 thuộc tính, 57 khóa ngoại SQL** và **4 tham chiếu logic** sang phân hệ Recommendation. Xem lược đồ ERD tổng thể và tài liệu kiểm chứng tại [`docs/diagrams/database-unified/README.md`](docs/diagrams/database-unified/README.md).
+
+---
+
+## 5. Kết quả đánh giá và benchmark thực nghiệm
+
+Toàn bộ dữ liệu đo thô và báo cáo phân tích đối chứng được lưu trong [`docs/evaluations/`](docs/evaluations/README.md).
+
+### 5.1 Tiến trình đánh giá Live AI Agent qua 3 mốc cải tiến (62 kịch bản, `prompt v2.0`, `concurrency=4`)
+
+| Chỉ số | Mốc 1: Baseline (trước P0) | Mốc 2: Sau tối ưu P0 (`ecom-agent`) | Mốc 3: Sau Cache + Pool (`ecom-backend`) | Thay đổi tổng (Mốc 1 → Mốc 3) |
+|---|---:|---:|---:|---:|
+| **Pass Rate (62 kịch bản)** | `41.9%` (`26/62`) | `88.7%` (`55/62`) | **`90.3%` (`56/62`)** | **+48.4% (`+30` ca)** |
+| **Hybrid Score trung bình (/100)** | `73.6` | `95.0` | **`95.5`** | **+21.9** |
+| **Hard Grounding & Safety** | `46.8%` | `98.4%` | `95.2%` | **+48.4%** |
+| **Tool & Filter `pass^1`** | `91.9%` | `90.3%` | **`95.2%`** | **+3.3%** |
+| **Nhóm `hybrid_search`** | `0.0%` | `100.0%` | **`100.0%`** | **+100.0%** |
+| **Nhóm `catalog_search`** | `0.0%` | `66.7%` | **`83.3%`** | **+83.3%** |
+| **End-to-End `latency_p50_ms`** | `13,383.0 ms` | `11,921.5 ms` | **`11,860.0 ms`** | **-11.4% (`-1,523 ms`)** |
+| **End-to-End `latency_p95_ms`** | `35,766.0 ms` | `29,859.0 ms` | **`26,469.0 ms`** | **-26.0% (`-9,297 ms`)** |
+| **Tool `search_products` P50** | — | `1,594.5 ms` | **`140.5 ms`** | **-91.2% (`11.3×` nhanh hơn)** |
+| **Tool `search_products` Max** | — | `15,328.0 ms` | **`5,375.0 ms`** | **-64.9% (cắt tail spike)** |
+| **Tổng Input Tokens (62 ca)** | `663,948` | `566,263` | `595,107` | **-10.4% (`-68,841`)** |
+| **HTTP / Tool Error Rate** | `0.0%` | `0.0%` | **`0.0%`** | Ổn định |
+
+### 5.2 Benchmark đối chứng API Hybrid Search (Trước vs Sau Query Embedding Cache & Connection Pool)
+
+Đo trực tiếp trên endpoint `GET /api/v1/products?search=...&search_mode=hybrid&page_size=5` ([báo cáo chi tiết](docs/evaluations/embedding-cache-connection-pool-report.md)):
+
+| Kịch bản benchmark | Trước (không cache / không pool / timeout 30s) | Sau (TTL-LRU + Singleflight + Pool + fail-fast 5s) | Mức cải thiện |
+|---|---:|---:|---:|
+| **Warm repeat (15 lượt)** | Mean `8,955.2 ms` · P50 `1,299.5 ms` · P95 `30,194.2 ms` | Mean **`480.1 ms`** · P50 **`119.0 ms`** · P95 **`1,791.0 ms`** | **-94.6% mean (`18.7×`)**, **-90.8% P50** |
+| **Đổi bộ lọc (5 lượt)** *(đổi `sort`, `min_price`, `max_price`, `page`)* | Mean `18,431.3 ms` · P50 `26,190.0 ms` · P95 `31,026.0 ms` | Mean **`123.2 ms`** · P50 **`122.7 ms`** · P95 **`136.9 ms`** | **-99.3% mean (`149.6×`)**, **-99.6% P95** |
+| **Biến thể tiếng Việt (NFD / hoa-thường / khoảng trắng)** | Mean `2,302.7 ms` · P50 `1,731.8 ms` · P95 `4,998.7 ms` | Mean **`117.4 ms`** · P50 **`118.6 ms`** · P95 **`134.9 ms`** | **-94.9% mean (`19.6×`)**, **-97.3% P95** |
+| **Burst 8 request đồng thời chưa cache (Singleflight)** | Wall `26,193.3 ms` · P95 `26,188.1 ms` | Wall **`5,154.7 ms`** · P95 **`5,138.4 ms`** *(8 req gom thành 1 call)* | **-80.3% wall-clock (`5.1×`)** |
+
+---
+
+## 6. Công nghệ sử dụng
+
+| Lớp / Thành phần | Công nghệ khai báo trong repository |
+|---|---|
+| **Frontend** | React 19, TypeScript ~5.7, Vite 6, React Router 7, `lucide-react`, `react-markdown`, `remark-gfm`, Vitest 5, Node.js 22 trong CI/Compose. |
+| **Commerce Backend** | Python 3.12 (yêu cầu `>=3.11`), FastAPI, Uvicorn, Pydantic 2, SQLAlchemy 2.x (sync), Alembic (14 revisions), PostgreSQL 15 + `pgvector` (HNSW), PyArrow, PyJWT, Argon2id (`argon2-cffi`), Google OAuth ID token, `httpx` connection pooling. |
+| **Hybrid Search & Embedding** | `pgvector` cosine distance (`<=>`), Reciprocal Rank Fusion ($k=60$), OpenAI-compatible Embedding API (mặc định `qwen/qwen3-embedding-8b`, 1536 chiều), TTL-LRU + Unicode NFC + Singleflight cache, background `embedding-worker`. |
+| **AI Agent** | Python 3.12, FastAPI, OpenAI Responses API (`responses.stream`, retry backoff & fallback model), strict JSON Schema tool calling, SSE streaming, HITL action proposals, middleware pipeline, rolling summary, `httpx` async client, Hybrid 3-tier eval runner. |
+| **Recommendation & MLOps** | Python 3.12, FastAPI, SQLAlchemy, PostgreSQL 15 (metadata), scikit-learn (TF-IDF / Cosine), PyArrow (Parquet staging), MinIO / S3-compatible object storage, `recommendation-worker` độc lập. |
+| **Kiểm thử & CI/CD** | Ruff, Pytest, SQLite migration smoke check (`upgrade head` / `downgrade base`), `npm run typecheck`, Vitest, Vite build; GitHub Actions tại [`.github/workflows/ci.yml`](.github/workflows/ci.yml). |
+
+Các phiên bản thư viện Python được khai báo theo khoảng trong từng `pyproject.toml`; xem các tệp manifest này để biết ràng buộc chi tiết.
+
+---
+
+## 7. Cấu trúc repository
 
 ```text
 .
-├── ecom-frontend/          # SPA React, feature, trang, API client và test
-├── ecom-backend/           # Commerce API, module nghiệp vụ, Alembic, scripts, tests
-├── ecom-recommendation/    # Recommendation API, training/evaluation, worker, tests
-├── ecom-agent/             # Chat assistant API, tool calling, eval và tests
-├── infra/minio/            # License được mount vào MinIO
-├── .github/workflows/      # CI GitHub Actions
-├── docker-compose.yml      # Các service phát triển local
-└── README.md               # Hướng dẫn tổng quan
+├── ecom-frontend/                     # React 19 SPA (storefront, seller center, admin panel, ChatWidget)
+│   ├── src/app/                       # Router & role guards (Customer, Seller, Admin)
+│   ├── src/components/chat/           # ChatWidget, ChatActionCard (HITL), ChatHistoryPanel, SSE UI
+│   ├── src/features/                  # Feature modules (auth, cart, checkout, listing, reviews, seller, admin AI/MLOps)
+│   ├── src/lib/api/                   # HTTP/SSE API clients (bao gồm chatService -> Backend Gateway)
+│   └── src/pages/                     # Màn hình theo vai trò (public, auth, customer, seller, admin)
+├── ecom-backend/                      # Commerce API, Hybrid Search, Assistant Gateway & Embedding Worker
+│   ├── app/api/                       # Router gốc (/api/v1) và dependencies
+│   ├── app/core/                      # Config (Pydantic Settings), JWT/Argon2id security
+│   ├── app/modules/                   # 18 module nghiệp vụ (auth, users, sellers, catalog, inventory, carts,
+│   │                                  # orders, payments, shipping, reviews, notifications, admin, assistant,
+│   │                                  # recommendation, access, loyalty, promotions, returns)
+│   ├── alembic/versions/              # 14 migrations (0001_initial -> 0014_pgvector_hybrid_search)
+│   ├── init-db/                       # Script SQL seed demo (chạy tường minh, không tự chạy khi khởi động)
+│   ├── scripts/                       # Tiện ích quản trị (VD: scripts.create_admin)
+│   └── tests/                         # Unit & API contract tests
+├── ecom-agent/                        # AI Assistant service (3 chế độ, HITL, middleware, eval)
+│   ├── app/application/               # ChatService, TurnRunner, profiles, tools, actions (HITL), middlewares,
+│   │                                  # streaming, summarizer, hydration, response_builder
+│   ├── app/infrastructure/            # OpenAIResponsesGateway, Backend clients, sanitizer, telemetry, rate limiter
+│   ├── app/eval/                      # Khung đánh giá Hybrid 3 tầng (graders, judge, calibration, reporting)
+│   └── tests/                         # Unit/contract tests + customer_eval.json (40) + seller_eval.json (22)
+├── ecom-recommendation/               # Recommendation API, batch trainer & MLOps worker
+│   ├── app/application/               # Datasets, Parquet staging, training orchestration, ranking, evaluation
+│   ├── app/infrastructure/            # Co-purchase, TF-IDF content similarity, MinIO/PostgreSQL stores, worker
+│   ├── app/representation/api/v1/     # REST endpoints (datasets, training-jobs, models, deployments, recommendations)
+│   └── tests/                         # Unit, integration & E2E tests
+├── docs/
+│   ├── diagrams/                      # Sơ đồ kiến trúc Agent, ERD tổng thể 45 bảng, Cache/Pool, Sequence diagrams
+│   └── evaluations/                   # Báo cáo đánh giá 3 mốc (62 ca live) & dữ liệu benchmark Hybrid Search
+├── infra/minio/                       # File license mount read-only vào MinIO container
+├── .github/workflows/ci.yml           # CI 4 job độc lập (backend, agent, recommendation, frontend)
+├── docker-compose.yml                 # Cấu hình chạy trọn bộ 10 service local
+├── DEMO.md                            # Kịch bản trình diễn 20–25 phút và tài khoản demo
+└── README.md                          # Tài liệu mô tả tổng quan và hướng dẫn vận hành
 ```
 
-Trong backend, mã nguồn chính nằm ở `app/modules/` theo miền nghiệp vụ; migration ở `alembic/`; lệnh quản trị ở `scripts/`; test ở `tests/`. Recommendation đặt API/use case/adapters trong `app/`, worker tại `app/infrastructure/worker.py`. Frontend tổ chức theo `src/features/`, `src/pages/`, `src/app/` và `tests/`.
+---
 
-## Yêu cầu môi trường
+## 8. Yêu cầu và cấu hình môi trường
 
-### Chạy bằng Docker Compose
+### Yêu cầu môi trường
 
-- Docker Engine/Desktop và Docker Compose plugin.
-- Mạng cho phép tải image container và chạy `npm ci` (frontend cài dependencies lúc container khởi động).
-- File license MinIO tại `infra/minio/minio.license`, do Compose mount read-only vào container MinIO.
-- Các giá trị bắt buộc trong root `.env`, đặc biệt `DATABASE_URL`, `JWT_SECRET`, `RECOMMENDATION_API_KEY`, `AGENT_API_KEY`, PostgreSQL/Recommendation PostgreSQL và MinIO credentials.
+- **Chạy bằng Docker Compose:**
+  - Docker Engine/Desktop và Docker Compose plugin.
+  - Kết nối mạng để kéo image container và chạy `npm ci` trong container `frontend`.
+  - Tệp license MinIO tại `infra/minio/minio.license` (được mount read-only vào container `minio`).
+  - Các biến bắt buộc trong root `.env` (`DATABASE_URL`, `JWT_SECRET`, `RECOMMENDATION_API_KEY`, `AGENT_API_KEY`, cấu hình PostgreSQL/Recommendation PostgreSQL, MinIO credentials, tùy chọn `EMBEDDING_API_*` và `GOOGLE_CLIENT_ID`) cùng `ecom-agent/.env.agent` và `ecom-recommendation/.env.recommendation`.
+- **Chạy local không dùng Docker:**
+  - Node.js 22+ và npm cho `ecom-frontend`.
+  - Python 3.12+ (dự án khai báo `>=3.11`) và virtualenv/`uv`.
+  - PostgreSQL 15 (có extension `pgvector` nếu bật Hybrid Search) và MinIO (nếu chạy chế độ `STORAGE_BACKEND=minio`).
+  - Endpoint LLM tương thích OpenAI Responses API cho `ecom-agent` (và endpoint Embedding API nếu bật Hybrid Search).
 
-### Chạy local không dùng Docker
+### Cấu hình biến môi trường
 
-- Node.js 22+ và npm cho frontend.
-- Python 3.12+ được khuyến nghị (project khai báo Python `>=3.11`) hoặc `uv`/virtualenv.
-- PostgreSQL và MinIO nếu cần chạy các tính năng phụ thuộc; cấu hình URL/credentials trong môi trường từng service.
-- Agent cần một LLM provider tương thích OpenAI và API key hợp lệ.
-
-## Cấu hình môi trường
-
-Chỉ tạo file local từ mẫu nếu file đích chưa tồn tại; không ghi đè cấu hình/credentials đang dùng. Không commit file `.env` thật hoặc chia sẻ secret.
+Chỉ tạo tệp local từ tệp mẫu khi tệp đích chưa tồn tại; không ghi đè credentials đang dùng và **không commit tệp `.env` thật**.
 
 | File mẫu | File local thường dùng | Mục đích |
 |---|---|---|
-| `.env.example` | `.env` | Compose interpolation: PostgreSQL, `DATABASE_URL`, `JWT_SECRET`, ports, `RECOMMENDATION_API_KEY`, `AGENT_API_KEY`, MinIO và Recommendation PostgreSQL. |
-| `ecom-backend/.env.backend.example` | `ecom-backend/.env.backend` | Backend local: `DATABASE_URL`, `JWT_SECRET`, CORS, Recommendation URL/API key, Agent API key. |
-| `ecom-frontend/.env.example` | `ecom-frontend/.env` (nếu cần) | `VITE_API_BASE_URL` tùy chọn; `AGENT_PROXY_TARGET` dùng cho proxy dev nếu agent chạy riêng. |
-| `ecom-recommendation/.env.example` | `ecom-recommendation/.env.recommendation` | `API_KEY`, storage/database và Recommendation settings. Compose override một số cấu hình qua root `.env`. |
-| `ecom-agent/.env.agent.example` | `ecom-agent/.env.agent` | OpenAI-compatible provider: `OPENAI_API_BASE`, `OPENAI_API_KEY`, `OPENAI_MODEL`, backend URL và agent key. |
+| `.env.example` | `.env` | Cấu hình Docker Compose: PostgreSQL, `DATABASE_URL`, `JWT_SECRET`, cổng dịch vụ, `RECOMMENDATION_API_KEY`, `AGENT_API_KEY`, MinIO, Recommendation PostgreSQL, `EMBEDDING_API_*`, `GOOGLE_CLIENT_ID`. |
+| `ecom-backend/.env.backend.example` | `ecom-backend/.env.backend` | Chạy backend local: `DATABASE_URL`, `JWT_SECRET`, CORS, Recommendation URL/key, Agent URL/key, Embedding/Cache/Pool settings, Google Client ID. |
+| `ecom-frontend/.env.example` | `ecom-frontend/.env` (tùy chọn) | `VITE_API_BASE_URL`, `VITE_GOOGLE_CLIENT_ID`, `AGENT_PROXY_TARGET`. |
+| `ecom-recommendation/.env.example` | `ecom-recommendation/.env.recommendation` | `API_KEY` (≥32 ký tự), chế độ lưu trữ/worker và cấu hình Recommendation (Compose override một số biến từ root `.env`). |
+| `ecom-agent/.env.agent.example` | `ecom-agent/.env.agent` | Cấu hình LLM (`OPENAI_API_BASE`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_FALLBACK_MODEL`), URL backend và key tích hợp. |
 
-Khi LLM provider chạy trên máy host nhưng agent chạy trong Docker, dùng `host.docker.internal` thay vì `localhost` trong URL provider. Compose bật service `agent` mặc định (đọc `ecom-agent/.env.agent` và nhận `BACKEND_API_URL`, `JWT_SECRET`, `AGENT_API_KEY` từ root `.env`), nên cần tạo `ecom-agent/.env.agent` trước khi chạy `docker compose up`. Nếu chỉ chạy agent local, đặt `BACKEND_API_URL` trỏ đến backend đang chạy.
+> Khi provider LLM chạy trên máy host còn `agent` chạy trong Docker, sử dụng `http://host.docker.internal:<port>/v1` thay cho `localhost`.
 
-## Khởi chạy bằng Docker Compose
+---
 
-1. Tạo root `.env` từ `.env.example` và các file service cần thiết theo bảng trên; thay mọi giá trị placeholder bằng secret riêng, mạnh. Không đổi credentials của database đang có volume trừ khi thực hiện quy trình xoay credential có chủ đích.
-2. Xác nhận file `infra/minio/minio.license` tồn tại và hợp lệ cho môi trường của bạn.
-3. Khởi chạy:
+## 9. Khởi chạy hệ thống
+
+### 9.1 Khởi chạy bằng Docker Compose
+
+1. Tạo root `.env` từ `.env.example` cùng `ecom-agent/.env.agent` và `ecom-recommendation/.env.recommendation` từ các tệp mẫu tương ứng; thay toàn bộ giá trị placeholder bằng secret mạnh.
+2. Xác nhận `infra/minio/minio.license` tồn tại và hợp lệ.
+3. Khởi chạy toàn bộ stack:
 
    ```bash
    docker compose up -d --build --wait
    ```
 
-   Compose khởi động PostgreSQL, MinIO, Recommendation API/worker, backend, `embedding-worker`, `agent` và frontend theo dependency/healthcheck. Backend chạy `python -m alembic upgrade head` trước khi start.
-4. Mở frontend tại `http://localhost:5173`; API docs backend `http://localhost:8000/docs`, Recommendation `http://localhost:8001/docs`, Agent `http://localhost:8002/docs`.
+   Compose khởi chạy theo thứ tự healthcheck: PostgreSQL (`pgvector`), Recommendation PostgreSQL, MinIO & `minio-init`, Recommendation API & worker, Backend (tự chạy `alembic upgrade head`), `embedding-worker`, Agent và Frontend.
+4. Truy cập các địa chỉ dịch vụ:
+   - **Frontend SPA:** `http://localhost:5173`
+   - **Commerce Backend OpenAPI:** `http://localhost:8000/docs` (`/health`, `/ready`)
+   - **Recommendation OpenAPI:** `http://localhost:8001/docs` (`/api/v1/health/live`, `/api/v1/health/ready`)
+   - **AI Agent OpenAPI:** `http://localhost:8002/docs` (`/health`)
+   - **MinIO Console:** `http://localhost:9001`
 5. Kiểm tra trạng thái và log:
 
    ```bash
@@ -149,142 +410,123 @@ Khi LLM provider chạy trên máy host nhưng agent chạy trong Docker, dùng 
    docker compose logs --tail=100 backend embedding-worker agent recommendation recommendation-worker frontend
    ```
 
-   Nếu cần kiểm tra MinIO/PostgreSQL, xem log theo tên service tương ứng.
+#### Lưu ý về migration và dữ liệu volume
 
-### Lưu ý migration
+Alembic là nguồn duy nhất quản lý schema của Commerce DB (`0001`–`0014`). Trước khi chạy trên CSDL cũ không có lịch sử Alembic, cần sao lưu và tham khảo [`ecom-backend/migrations/README.md`](ecom-backend/migrations/README.md). Không chạy `docker compose down -v`, không tự ý `alembic stamp` và lưu ý rằng sửa `.env` không tự đổi mật khẩu trong volume PostgreSQL đã tồn tại. SQL demo trong `ecom-backend/init-db/` không tự động chạy lúc khởi động.
 
-Alembic là nguồn quản lý schema. Trong Compose hiện tại, backend tự chạy `alembic upgrade head` trước khi start. Trước khi dùng với database cũ, sao lưu và đọc [hướng dẫn migration](ecom-backend/migrations/README.md). Không tự ý `alembic stamp`, không xóa volume hoặc tạo lại database để né lỗi migration. Đổi giá trị `.env` không tự đổi mật khẩu bên trong volume PostgreSQL hiện có. SQL demo không tự chạy khi khởi động.
+### 9.2 Chạy local không dùng Docker
 
-## Chạy local không dùng Docker
+Chạy trong từng thư mục dịch vụ sau khi đã cấu hình CSDL và tệp `.env` tương ứng:
 
-Các lệnh dưới đây chạy từ thư mục service tương ứng; database/API phụ thuộc phải được cấu hình và khởi động riêng.
+- **Backend & Embedding Worker (`ecom-backend/`):**
+  ```bash
+  python -m venv .venv
+  # Kích hoạt virtualenv
+  python -m pip install -e ".[dev]"
+  python -m alembic upgrade head
+  uvicorn app.main:app --reload --port 8000
+  # Terminal khác (nếu bật Hybrid Search):
+  python -m app.modules.catalog.embedding_worker --interval 1
+  ```
+- **Frontend (`ecom-frontend/`):**
+  ```bash
+  npm ci
+  npm run dev
+  ```
+- **Recommendation API & Worker (`ecom-recommendation/`):**
+  ```bash
+  python -m venv .venv
+  # Kích hoạt virtualenv
+  python -m pip install -e ".[dev]"
+  uvicorn app.main:app --reload --port 8001
+  # Terminal khác (khi đặt TRAINING_EXECUTION=worker và dùng chung DB/storage):
+  python -m app.infrastructure.worker
+  ```
+- **AI Agent (`ecom-agent/`):**
+  ```bash
+  python -m venv .venv
+  # Kích hoạt virtualenv
+  python -m pip install -e ".[dev]"
+  uvicorn app.main:app --reload --port 8002
+  ```
 
-### Backend
+---
 
-```bash
-cd ecom-backend
-python -m venv .venv
-# Kích hoạt virtualenv theo shell của bạn
-python -m pip install -e ".[dev]"
-# Đặt DATABASE_URL, JWT_SECRET và biến cần thiết; Alembic:
-python -m alembic upgrade head
-uvicorn app.main:app --reload --port 8000
-```
+## 10. Tài khoản và luồng demo
 
-Backend settings đọc `ecom-backend/.env.backend` nếu file này tồn tại.
+### Tạo tài khoản quản trị đầu tiên
 
-### Frontend
-
-```bash
-cd ecom-frontend
-npm ci
-npm run dev
-```
-
-Frontend dùng API backend tại `VITE_API_BASE_URL` (xem `.env.example` và Vite config).
-
-### Recommendation API và worker
-
-```bash
-cd ecom-recommendation
-python -m venv .venv
-# Kích hoạt virtualenv theo shell của bạn
-python -m pip install -e ".[dev]"
-# Cấu hình .env.recommendation (ít nhất API_KEY); chế độ worker dùng chung DB/artifact storage
-uvicorn app.main:app --reload --port 8001
-```
-
-Trong terminal thứ hai, với cùng cấu hình môi trường:
-
-```bash
-cd ecom-recommendation
-python -m app.infrastructure.worker
-```
-
-Worker riêng cần `TRAINING_EXECUTION=worker` và cấu hình database/storage dùng chung với API. Nếu chỉ chạy chế độ in-process/background, không cần worker riêng.
-
-### Agent
-
-```bash
-cd ecom-agent
-python -m venv .venv
-# Kích hoạt virtualenv theo shell của bạn
-python -m pip install -e ".[dev]"
-# Đặt cấu hình trong .env.agent; provider host từ container dùng host.docker.internal
-uvicorn app.main:app --reload --port 8002
-```
-
-Agent cần backend API và provider LLM khả dụng; `/health` chỉ xác nhận tiến trình phục vụ, không xác minh credentials/provider.
-
-## Tài khoản và luồng demo
-
-### Tạo admin đầu tiên
-
-Tạo admin tương tác bằng lệnh:
+Repository không commit sẵn tài khoản hay mật khẩu admin mặc định. Khởi tạo admin tương tác bằng lệnh:
 
 ```bash
 docker compose exec backend python -m scripts.create_admin
 ```
 
-Script yêu cầu nhập email, tên và mật khẩu; kiểm tra độ dài mật khẩu tối thiểu 12 ký tự và từ chối email đã tồn tại. Không có tài khoản/mật khẩu mặc định được cam kết trong repository. Khi chạy backend local, thực hiện tương đương từ `ecom-backend/` với môi trường đã cấu hình:
+*(Hoặc `python -m scripts.create_admin` khi chạy local trong `ecom-backend/`).* Script kiểm tra mật khẩu tối thiểu 12 ký tự và từ chối email đã tồn tại.
 
-```bash
-python -m scripts.create_admin
-```
+### Tóm tắt 3 luồng trình diễn chính
 
-Compose không tự nạp dữ liệu demo; database mới chỉ có schema sau migration. Các lệnh demo/seed SQL nếu có cần được chạy rõ ràng theo hướng dẫn riêng, không được giả định tự động thực thi.
+Xem kịch bản chi tiết 20–25 phút và hướng dẫn nạp bộ dữ liệu demo trong [`DEMO.md`](DEMO.md):
 
-### Luồng commerce tham khảo
+1. **Luồng Commerce đa nhà bán:** Admin tạo danh mục/thương hiệu & duyệt hồ sơ seller → Seller tạo sản phẩm/SKU và gửi duyệt → Admin duyệt (`approved`, `embedding-worker` tự lập chỉ mục vector) → Customer tìm kiếm (Hybrid Search), thêm giỏ, nhận báo giá và đặt COD → Seller xử lý `PENDING → CONFIRMED → PROCESSING → SHIPPED` → Customer xác nhận nhận hàng (`DELIVERED`) & đánh giá → Seller phản hồi đánh giá và nhắn tin.
+2. **Luồng AI Assistant & HITL:** Người dùng mở `ChatWidget` theo vai trò (`customer` / `seller` / `admin`), hỏi bằng tiếng Việt tự nhiên (tìm sản phẩm ngữ nghĩa, so sánh, kiểm tra đơn/tồn kho, KPI sàn), nhận câu trả lời streaming SSE có căn cứ, kiểm tra thẻ xác nhận `ChatActionCard` trước khi thực thi thao tác ghi HITL, gửi feedback `up`/`down` và theo dõi chỉ số trên `/admin/ai-analytics`.
+3. **Luồng Recommendation MLOps:** Admin mở `/admin/recommendation` → tạo dataset extraction từ đơn hàng `DELIVERED` → gửi training job cho `recommendation-worker` → xem chỉ số đánh giá offline theo thời gian → **kích hoạt tường minh** phiên bản mô hình (hoặc rollback phiên bản trước) → kiểm tra gợi ý cá nhân hóa trên storefront và đối chiếu fallback phổ biến với tài khoản chưa có lịch sử mua.
 
-1. Tạo admin đầu tiên và đăng nhập.
-2. Admin tạo danh mục/brand và phê duyệt hồ sơ seller.
-3. Seller tạo sản phẩm và SKU, gửi duyệt; admin duyệt sản phẩm.
-4. Customer đăng ký, thêm địa chỉ, chọn SKU vào giỏ và đặt COD.
-5. Seller cập nhật tiến trình đơn; customer xác nhận đã nhận và gửi đánh giá.
+---
 
-### Recommendation MLOps
+## 11. Kiểm thử và CI
 
-Admin có thể tạo dataset extraction, gửi training job, kiểm tra trạng thái job/model và kích hoạt hoặc rollback phiên bản qua API admin. Recommendation worker cần được cấu hình/chạy để xử lý job theo chế độ `worker`. Tạo/training model không đồng nghĩa model được tự kích hoạt; kiểm tra model active trước khi đánh giá kết quả gợi ý cho customer.
+Chạy kiểm tra theo từng phân hệ:
 
-### AI Assistant
-
-Agent API hỗ trợ gửi tin nhắn JSON (`POST /api/v1/chat/messages`), streaming SSE (`POST /api/v1/chat/messages/stream`), thực thi hành động HITL đã được người dùng xác nhận (`POST /api/v1/chat/actions/execute`), gửi đánh giá phản hồi (`POST /api/v1/chat/feedback`) và quản lý lịch sử hội thoại (`GET/DELETE /api/v1/chat/conversations`); mọi endpoint yêu cầu bearer access token hợp lệ và cấu hình provider LLM hỗ trợ OpenAI Responses API. Agent hỗ trợ ba chế độ theo vai trò: `customer`, `seller` và `admin`. Trên frontend, `ChatWidget` xác định danh sách chế độ được phép theo role của tài khoản đăng nhập (`customer` cho mọi user đã đăng nhập, thêm `seller` với role `SELLER` và `admin` với role `ADMIN`), cho phép chuyển chế độ trực tiếp trên widget, tự động gửi `page_context` từ URL hiện tại, hiển thị thẻ xác nhận hành động HITL và nút đánh giá phản hồi. Service `agent` được bật sẵn trong `docker-compose.yml` (cần có `ecom-agent/.env.agent`), hoặc có thể chạy local ở cổng 8002. Xem danh sách đầy đủ các tool của 3 chế độ, cơ chế HITL và hướng dẫn chạy evaluation tại [ecom-agent/README.md](ecom-agent/README.md).
-
-## Kiểm thử và CI
-
-Chạy từ thư mục tương ứng:
-
-| Service | Lint / kiểm tra | Test / build |
+| Service | Lint / Kiểm tra tĩnh | Test / Build / Eval |
 |---|---|---|
-| Backend | `ruff check --select E9,F63,F7,F82 app tests` (lint hẹp như CI) | `pytest -q`; kiểm tra migration: `python -m alembic upgrade head` rồi `python -m alembic downgrade base` trên DB kiểm thử phù hợp. |
-| Agent | `ruff check --select E9,F63,F7,F82 app tests` | `pytest -q`; offline eval audit: `python -m app.eval.runner --mode offline --suite all`. |
-| Recommendation | `ruff check app tests` | `pytest -q`. |
-| Frontend | `npm run typecheck` | `npm test`; `npm run build`. |
+| **Backend** | `ruff check --select E9,F63,F7,F82 app tests` | `pytest -q`; smoke check migration: `python -m alembic upgrade head && python -m alembic downgrade base` |
+| **Agent** | `ruff check --select E9,F63,F7,F82 app tests` | `pytest -q`; offline eval audit: `python -m app.eval.runner --mode offline --suite all` |
+| **Recommendation** | `ruff check app tests` | `pytest -q` |
+| **Frontend** | `npm run typecheck` | `npm test`; `npm run build` |
 
-GitHub Actions workflow `.github/workflows/ci.yml` chạy bốn job độc lập: backend, agent, recommendation và frontend. Ba job Python cài Python 3.12, cài package với extra `dev`, chạy Ruff và Pytest; backend có thêm migration smoke check trên SQLite. Job frontend dùng Node 22, `npm ci`, typecheck, Vitest và production build. Lint backend/agent hiện chỉ bật một số nhóm lỗi quan trọng, chưa phải toàn bộ Ruff rule set.
+Workflow GitHub Actions tại [`.github/workflows/ci.yml`](.github/workflows/ci.yml) chạy 4 job song lập (`backend`, `agent`, `recommendation`, `frontend`) trên Python 3.12 và Node.js 22.
 
-## Giới hạn và backlog
+---
 
-Phiên bản hiện tại chưa phải marketplace production hoàn chỉnh. Những phần dưới đây chưa được triển khai đầy đủ ở backend dù có thể có màn hình preview ở frontend:
+## 12. Giới hạn hiện tại và backlog
 
-- Thanh toán online (MoMo/VNPay/ngân hàng), đối soát COD, phí vận chuyển thực tế theo hãng vận chuyển, thuế và hóa đơn.
-- Google OAuth, OTP, xác minh email gửi thật, khôi phục mật khẩu và 2FA.
-- Quyền nhân viên seller chi tiết (RBAC động), KYC, khiếu nại seller và các luồng vi phạm đầy đủ.
-- Đổi trả/hoàn tiền phía backend, chat real-time qua WebSocket, email/push notification ra kênh ngoài (hiện mới có thông báo in-app và nhắn tin REST), loyalty/điểm thưởng và voucher/flash sale phía backend.
-- Guest cart đồng bộ server, upload media API (S3/MinIO cho ảnh sản phẩm/đánh giá), tìm kiếm ngữ nghĩa/SEO và báo cáo tài chính nâng cao.
-- Hành động ghi tự động không cần xác nhận từ AI Assistant (hiện chỉ hỗ trợ 8 hành động HITL có xác nhận cho `customer`/`seller`, chưa có checkout tự động hay thao tác ghi ở chế độ `admin`), quan sát production/hardening hạ tầng, kiểm thử tải/bảo mật và promotion model có quality gate tự động.
+Phiên bản hiện tại phục vụ trình diễn và nghiên cứu khóa luận, chưa phải sàn thương mại điện tử production đầy đủ. Các hạng mục chưa hoàn thiện gồm:
 
-COD là phương thức checkout hiện có (`FREE_SHIPPING`, chưa tính phí vận chuyển theo hãng, voucher, thuế hay commission). Recommendation MLOps có pipeline trích xuất dữ liệu (hỗ trợ Parquet staging), training, đánh giá offline theo thời gian, model registry và activation/rollback; model không tự trở thành model active sau training. Xem thêm [ecom-backend/README.md](ecom-backend/README.md), [ecom-recommendation/README.md](ecom-recommendation/README.md) và [ecom-agent/README.md](ecom-agent/README.md) để biết chi tiết.
+- **Thanh toán, vận chuyển & tài chính:** Hiện chỉ hỗ trợ checkout COD (`FREE_SHIPPING`), chưa tích hợp cổng thanh toán trực tuyến (MoMo/VNPay/ngân hàng), đối soát COD, tính phí vận chuyển theo hãng, thuế, hóa đơn, voucher/flash sale hay điểm thưởng loyalty phía backend.
+- **Xác thực & quản trị nâng cao:** Đã có đăng nhập mật khẩu và Google OAuth, nhưng chưa có OTP điện thoại, gửi email xác minh thực, quên/đặt lại mật khẩu, 2FA, đăng nhập rate-limit riêng hay phân quyền động chi tiết cho nhân viên shop, KYC và quy trình khiếu nại/đổi trả hoàn tiền phía backend.
+- **Giao tiếp thời gian thực & media:** Tin nhắn shop–khách đang dùng REST (chưa có WebSocket push), thông báo mới ở dạng in-app (chưa gửi email/push ngoài), chưa có API upload ảnh sản phẩm/đánh giá lên S3/MinIO và chưa có đồng bộ giỏ hàng cho guest.
+- **AI Assistant & tìm kiếm:**
+  - Chế độ chat yêu cầu người dùng đã đăng nhập (chưa hỗ trợ guest chat); HITL hiện hỗ trợ 8 hành động có xác nhận cho `customer`/`seller` (chưa có checkout tự động hay thao tác ghi cho `admin`).
+  - Chính sách sàn lưu tĩnh trong `ecom-agent/app/domain/policies.py` thay vì RAG/CMS động.
+  - `QueryEmbeddingCache`, `UserRateLimiter` và `InMemoryConversationLockManager` đang lưu trong bộ nhớ tiến trình — cần chuyển sang **Redis** khi triển khai nhiều replica.
+  - `EMBEDDING_SEARCH_READ_TIMEOUT_SECONDS` mặc định `5.0s` có thể cân nhắc nâng lên ~`8.0s` để giảm tỷ lệ fallback khi cold miss trên upstream OpenRouter.
+- **MLOps & vận hành production:** Đánh giá offline hiện mang tính cung cấp thông tin cho quản trị viên, chưa cưỡng chế **quality gate tự động** khi kích hoạt mô hình; chưa có hệ thống giám sát drift/observability production, kiểm thử tải hoặc hardening hạ tầng triển khai công khai.
 
-## Tài liệu tham khảo
+---
 
-### Kiến trúc Agent, Prompt Caching & Evaluation
+## 13. Tài liệu chi tiết & Tài liệu tham khảo
+
+### Tài liệu nội bộ trong repository
+
+- **Backend Commerce:** [`ecom-backend/README.md`](ecom-backend/README.md) · [`ecom-backend/migrations/README.md`](ecom-backend/migrations/README.md)
+- **AI Assistant (`ecom-agent`):** [`ecom-agent/README.md`](ecom-agent/README.md)
+- **Recommendation & MLOps (`ecom-recommendation`):** [`ecom-recommendation/README.md`](ecom-recommendation/README.md)
+- **Kịch bản Demo:** [`DEMO.md`](DEMO.md)
+- **Báo cáo đánh giá & Benchmark:** [`docs/evaluations/README.md`](docs/evaluations/README.md) · [`docs/evaluations/embedding-cache-connection-pool-report.md`](docs/evaluations/embedding-cache-connection-pool-report.md)
+- **Sơ đồ hệ thống & CSDL:** [`docs/diagrams/agent-system-overview.md`](docs/diagrams/agent-system-overview.md) · [`docs/diagrams/database-unified/README.md`](docs/diagrams/database-unified/README.md) · [`docs/diagrams/sequence-merged/README.md`](docs/diagrams/sequence-merged/README.md)
+
+### Tài liệu tham khảo
+
+#### Kiến trúc Agent, Prompt Caching & Evaluation
 - OpenAI — Prompt Caching (tối ưu tiền tố tĩnh và giảm chi phí/độ trễ token): [Prompt Caching Guide](https://platform.openai.com/docs/guides/prompt-caching)
 - OpenAI — Structured Outputs (ép schema JSON nghiêm ngặt cho phản hồi và tool calling): [Structured Outputs Guide](https://platform.openai.com/docs/guides/structured-outputs)
 - Anthropic Engineering — Thiết kế kiến trúc Agent & tối ưu công cụ (Agent-Computer Interface): [Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents)
 - Anthropic Engineering — Khung đánh giá Agent đa tầng (`pass@k` / `pass^k`, hybrid graders, transcript review): [Demystifying Evals for AI Agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)
+- Hugging Face Cookbook — LLM-as-a-Judge: [LLM Judge Guide](https://huggingface.co/learn/cookbook/en/llm_judge)
+- DeepEval — Phương pháp đánh giá LLM-as-a-Judge: [LLM-as-a-Judge Blog](https://deepeval.com/blog/llm-as-a-judge)
 
-### Hybrid Search, Query Embedding Caching & Concurrency
+#### Hybrid Search, Query Embedding Caching & Concurrency
 - Baeza-Yates, Gionis, Junqueira, Murdock, Plachouras & Silvestri (SIGIR 2007) — *The Impact of Caching on Search Engines* (phân phối Zipf của truy vấn và hiệu quả caching tầng trung gian trong công cụ tìm kiếm).
 - Cormack, Clarke & Büttcher (SIGIR 2009) — *Reciprocal Rank Fusion outperforms Condorcet and Individual Rank Learning Methods* (nền tảng thuật toán RRF với $k=60$ trong tìm kiếm lai).
 - Fu Bang (ACL NLP-OSS 2023) — *GPTCache: An Open-Source Semantic Cache for LLM Applications Enabling Faster Answers and Cost Savings* ([ACL Anthology](https://aclanthology.org/2023.nlposs-1.24/)).
@@ -292,12 +534,8 @@ COD là phương thức checkout hiện có (`FREE_SHIPPING`, chưa tính phí v
 - Jin et al. (2024) — *RAGCache: Efficient Knowledge Caching for Retrieval-Augmented Generation* ([arXiv:2404.12457](https://arxiv.org/abs/2404.12457)).
 - Proximity (2025) — *Leveraging Approximate Caching for Faster Retrieval-Augmented Generation* ([arXiv:2503.05530](https://arxiv.org/abs/2503.05530)).
 - Vattani, Chierichetti & Lowenstein (VLDB 2015) — *Optimal Probabilistic Cache Stampede Prevention* (thuật toán XFetch & bài toán Cache Stampede / Thundering Herd).
+- Latency Percentiles & Tail Latency Analysis: [sreference.com/latency-percentiles](https://sreference.com/latency-percentiles/) · [arXiv:2411.15594](https://arxiv.org/pdf/2411.15594)
 
-### HTTP Connection Pooling & Vòng đời Dịch vụ
+#### HTTP Connection Pooling & Vòng đời Dịch vụ
 - HTTPX Official Documentation — Tái sử dụng kết nối TCP/TLS và cấu hình `httpx.Limits`: [Clients](https://www.python-httpx.org/advanced/clients/), [Resource Limits](https://www.python-httpx.org/advanced/resource-limits/)
 - FastAPI Official Documentation — Quản lý tài nguyên dùng chung theo vòng đời ứng dụng: [Lifespan Events](https://fastapi.tiangolo.com/advanced/events/)
-
-https://sreference.com/latency-percentiles/
-https://arxiv.org/pdf/2411.15594
-https://huggingface.co/learn/cookbook/en/llm_judge
-https://deepeval.com/blog/llm-as-a-judge

@@ -1,0 +1,168 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg aria-labelledby="svg-title svg-desc" xmlns="http://www.w3.org/2000/svg" width="1920" height="1220" viewBox="0 0 1920 1220" role="img">
+  <title id="svg-title">Luồng Recommendation theo mã nguồn</title>
+  <desc id="svg-desc">Hai luồng: quản trị viên tạo dataset, tạo job, worker tính mô hình và quản trị viên kích hoạt phiên bản. Khi phục vụ, Commerce Backend chuẩn bị seed, Recommendation xếp hạng bằng artifact active, backend lọc dữ liệu hiện hành rồi trả kết quả hoặc dùng danh sách phổ biến dự phòng.</desc>
+  <rect width="1920" height="1220" fill="#FFFFFF" />
+  <rect stroke-width="1.3" x="40" y="30" width="1840" height="350" rx="16" fill="#F0F2F5" stroke="#D4DAE2" />
+  <rect stroke-width="1.3" x="70" y="130" width="300" height="210" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="440" y="130" width="300" height="210" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="810" y="130" width="300" height="210" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="1180" y="130" width="300" height="210" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="1550" y="130" width="300" height="210" rx="10" fill="#FFF5ED" stroke="#B9602D" />
+  <rect stroke-width="1.3" x="40" y="480" width="1840" height="680" rx="16" fill="#F0F2F5" stroke="#D4DAE2" />
+  <rect stroke-width="1.3" x="70" y="590" width="300" height="170" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="440" y="590" width="300" height="170" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="810" y="590" width="300" height="170" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="1180" y="590" width="300" height="170" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="1550" y="590" width="300" height="170" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="70" y="890" width="300" height="180" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="440" y="890" width="300" height="180" rx="10" fill="#FFF5ED" stroke="#B9602D" />
+  <rect stroke-width="1.3" x="810" y="890" width="670" height="180" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <g id="export-upload">
+    <polyline points="370,235 440,235" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="440,235 431.0,239.0 431.0,231.0" fill="#253142" />
+  </g>
+  <g id="ready-to-job">
+    <polyline points="740,235 810,235" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="810,235 801.0,239.0 801.0,231.0" fill="#253142" />
+  </g>
+  <g id="artifact-ready">
+    <polyline points="1110,235 1180,235" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="1180,235 1171.0,239.0 1171.0,231.0" fill="#253142" />
+  </g>
+  <g id="choose-version">
+    <polyline points="1480,235 1550,235" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="1550,235 1541.0,239.0 1541.0,231.0" fill="#253142" />
+  </g>
+  <g id="activate-serving">
+    <polyline points="1700,340 1700,590" fill="none" stroke="#657181" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="6 5" />
+    <polygon points="1700,590 1696.0,581.0 1704.0,581.0" fill="#657181" />
+  </g>
+  <g id="request-backend">
+    <polyline points="370,675 440,675" fill="none" stroke="#256CC0" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="440,675 431.0,679.0 431.0,671.0" fill="#256CC0" />
+  </g>
+  <g id="backend-recommend">
+    <polyline points="740,675 810,675" fill="none" stroke="#256CC0" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="810,675 801.0,679.0 801.0,671.0" fill="#256CC0" />
+  </g>
+  <g id="api-rank">
+    <polyline points="1110,675 1180,675" fill="none" stroke="#256CC0" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="1180,675 1171.0,679.0 1171.0,671.0" fill="#256CC0" />
+  </g>
+  <g id="artifact-rank">
+    <polyline points="1550,675 1480,675" fill="none" stroke="#657181" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="6 5" />
+    <polygon points="1480,675 1489.0,671.0 1489.0,679.0" fill="#657181" />
+  </g>
+  <g id="rank-backend">
+    <polyline points="1330,760 1330,890" fill="none" stroke="#256CC0" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="1330,890 1326.0,881.0 1334.0,881.0" fill="#256CC0" />
+  </g>
+  <g id="no-seeds">
+    <polyline points="590,760 590,890" fill="none" stroke="#B9602D" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="590,890 586.0,881.0 594.0,881.0" fill="#B9602D" />
+  </g>
+  <g id="service-fallback">
+    <polyline points="960,760 960,810 730,810 730,890" fill="none" stroke="#B9602D" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="730,890 726.0,881.0 734.0,881.0" fill="#B9602D" />
+  </g>
+  <g id="empty-candidates">
+    <polyline points="810,940 740,940" fill="none" stroke="#B9602D" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="740,940 749.0,936.0 749.0,944.0" fill="#B9602D" />
+  </g>
+  <g id="fallback-result">
+    <polyline points="440,990 370,990" fill="none" stroke="#B9602D" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="370,990 379.0,986.0 379.0,994.0" fill="#B9602D" />
+  </g>
+  <g id="backend-result">
+    <polyline points="1145,1070 1145,1100 220,1100 220,1070" fill="none" stroke="#256CC0" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="220,1070 224.0,1079.0 216.0,1079.0" fill="#256CC0" />
+  </g>
+  <text font-family="Arial, sans-serif" font-size="25" font-weight="700" x="60" y="73" fill="#253142">Tạo dữ liệu, tính mô hình và kích hoạt phiên bản</text>
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="60" y="109" fill="#657181">Admin tạo dataset, tạo job và kích hoạt qua Commerce Backend; đây là các yêu cầu riêng.</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="88" y="167" fill="#253142">1  Backend xuất snapshot</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="88" y="205" fill="#657181">Admin yêu cầu tạo dataset</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="88" y="231" fill="#657181">Catalog + đơn DELIVERED</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="88" y="257" fill="#657181">Phân trang, đóng gói Parquet</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="88" y="283" fill="#657181">Nguồn: PostgreSQL thương mại</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="458" y="167" fill="#253142">2  Dataset API</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="205" fill="#657181">Stage, upload, finalize</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="231" fill="#657181">Kiểm tra schema, số dòng, ID</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="257" fill="#657181">Dataset ready + manifest</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="283" fill="#657181">Các batch Parquet trong MinIO</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="828" y="167" fill="#253142">3  Worker tính mô hình</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="828" y="231" fill="#657181">Claim job trong PostgreSQL</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="828" y="257" fill="#657181">Mua cùng + TF-IDF / cosine</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="828" y="283" fill="#657181">Đánh giá theo thời gian, refit</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="828" y="309" fill="#657181">Lỗi: ghi trạng thái job failed</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="828" y="205" fill="#B9602D">Admin tạo job riêng</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="1198" y="167" fill="#253142">4  Lưu phiên bản</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1198" y="205" fill="#657181">Gắn dataset_id, model_version</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1198" y="231" fill="#657181">Artifact JSON trong MinIO</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1198" y="257" fill="#657181">Metadata model/job trong PG</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1198" y="283" fill="#657181">Kết quả đánh giá / metrics</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1198" y="309" fill="#657181">Job succeeded; chưa active</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="1568" y="167" fill="#B9602D">5  Admin kích hoạt</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1568" y="205" fill="#B9602D">Qua backend / Model API</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1568" y="231" fill="#B9602D">Kiểm tra artifact hợp lệ</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1568" y="257" fill="#B9602D">Cập nhật active deployment</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1568" y="283" fill="#B9602D">Không tự kích hoạt sau train</text>
+  <text font-family="Arial, sans-serif" font-size="13" font-weight="400" x="377" y="222" fill="#657181">Parquet</text>
+  <text font-family="Arial, sans-serif" font-size="13" font-weight="400" x="747" y="222" fill="#657181">ready</text>
+  <text font-family="Arial, sans-serif" font-size="12" font-weight="400" x="1115" y="221" fill="#657181">thành công</text>
+  <text font-family="Arial, sans-serif" font-size="13" font-weight="400" x="1486" y="222" fill="#B9602D">chọn</text>
+  <text font-family="Arial, sans-serif" font-size="25" font-weight="700" x="60" y="523" fill="#253142">Phục vụ gợi ý trực tuyến</text>
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="60" y="557" fill="#657181">Backend kiểm soát dữ liệu thương mại. Recommendation trả ứng viên gồm ID, điểm và lý do.</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="88" y="627" fill="#253142">1  Yêu cầu gợi ý</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="88" y="665" fill="#657181">Web UI hoặc tool của Agent</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="88" y="691" fill="#657181">Đều gọi Commerce Backend</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="88" y="717" fill="#657181">Cá nhân hoặc theo sản phẩm</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="458" y="627" fill="#253142">2  Backend chuẩn bị seed</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="665" fill="#657181">Cá nhân: lịch sử DELIVERED</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="691" fill="#657181">Hoặc seed_product_ids đầu vào</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="717" fill="#657181">Tạo danh sách loại trừ</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="743" fill="#657181">RecommendationClient gọi API</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="828" y="627" fill="#253142">3  Recommendation API</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="828" y="665" fill="#657181">API key / Models.recommend</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="828" y="691" fill="#657181">Nạp artifact active, có cache</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="828" y="717" fill="#657181">Không có model: not_ready</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="1198" y="627" fill="#253142">4  Xếp hạng ứng viên</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1198" y="665" fill="#657181">Chuẩn hóa điểm của 2 nguồn</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1198" y="691" fill="#657181">Hybrid: 0,7 co + 0,3 content</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1198" y="717" fill="#657181">Thiếu mua cùng: chỉ content</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1198" y="743" fill="#657181">Loại seed / exclude, lấy Top-N</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="1568" y="627" fill="#253142">Phiên bản đang phục vụ</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1568" y="665" fill="#657181">Deployment: PostgreSQL riêng</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1568" y="691" fill="#657181">Artifact JSON: MinIO</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1568" y="717" fill="#657181">Cache theo model_version</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1716" y="435" fill="#657181">model_version active</text>
+  <text font-family="Arial, sans-serif" font-size="13" font-weight="400" x="377" y="662" fill="#256CC0">HTTP</text>
+  <text font-family="Arial, sans-serif" font-size="13" font-weight="400" x="747" y="662" fill="#256CC0">REST</text>
+  <text font-family="Arial, sans-serif" font-size="12" font-weight="400" x="1117" y="661" fill="#256CC0">seed IDs</text>
+  <text font-family="Arial, sans-serif" font-size="13" font-weight="400" x="1486" y="662" fill="#657181">artifact</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="88" y="927" fill="#253142">6  Bên gọi nhận kết quả</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="88" y="965" fill="#657181">product + score + reasons</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="88" y="991" fill="#657181">strategy + model_version</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="88" y="1017" fill="#657181">Web UI hiển thị thẻ sản phẩm</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="88" y="1043" fill="#657181">Agent nhận dữ liệu qua tool</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="458" y="927" fill="#B9602D">Danh sách phổ biến</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="965" fill="#B9602D">Backend đọc sản phẩm phổ biến</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="991" fill="#B9602D">Lọc catalog, tồn kho hiện tại</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="1017" fill="#B9602D">Tôn trọng danh sách loại trừ</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="458" y="1043" fill="#B9602D">strategy: popularity_fallback</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="828" y="927" fill="#253142">5  Backend làm giàu và kiểm tra lại</text>
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="828" y="967" fill="#657181">Tra catalog hiện hành: giá, ảnh và biến thể</text>
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="828" y="993" fill="#657181">Chỉ giữ sản phẩm/shop hợp lệ, có tồn kho</text>
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="828" y="1019" fill="#657181">Loại trùng, loại danh sách đã mua / exclude</text>
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="828" y="1045" fill="#657181">Giới hạn số lượng; rỗng thì chuyển sang fallback</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1347" y="829" fill="#256CC0">ID + score + reasons</text>
+  <text font-family="Arial, sans-serif" font-size="15" font-weight="400" x="605" y="834" fill="#B9602D">Không có seed</text>
+  <text font-family="Arial, sans-serif" font-size="15" font-weight="400" x="785" y="832" fill="#B9602D">Dịch vụ / model không sẵn sàng</text>
+  <text font-family="Arial, sans-serif" font-size="13" font-weight="400" x="747" y="922" fill="#B9602D">Rỗng</text>
+  <text font-family="Arial, sans-serif" font-size="14" font-weight="400" x="382" y="979" fill="#B9602D">items</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="560" y="1128" fill="#256CC0">Ứng viên hợp lệ: backend trả kết quả cho bên gọi</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="40" y="1196" fill="#253142">Đen: xử lý theo lô</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="380" y="1196" fill="#256CC0">Xanh: yêu cầu và phản hồi gợi ý</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="850" y="1196" fill="#B9602D">Cam: quản trị / nhánh dự phòng</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="1350" y="1196" fill="#657181">Nét đứt: phiên bản và artifact active</text>
+</svg>

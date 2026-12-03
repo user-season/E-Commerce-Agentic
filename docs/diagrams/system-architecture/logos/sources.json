@@ -1,0 +1,39 @@
+{
+  "fastapi": {
+    "error": [
+      "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/fastapi/fastapi-original.svg: <urlopen error [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions>"
+    ]
+  },
+  "openai": {
+    "error": [
+      "https://unpkg.com/@lobehub/icons-static-svg@1.91.0/icons/openai.svg: <urlopen error [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions>"
+    ]
+  },
+  "postgresql": {
+    "error": [
+      "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/postgresql/postgresql-original.svg: <urlopen error [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions>"
+    ]
+  },
+  "react": {
+    "error": [
+      "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/react/react-original.svg: <urlopen error [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions>"
+    ]
+  },
+  "qwen": {
+    "error": [
+      "https://unpkg.com/@lobehub/icons-static-svg@1.91.0/icons/qwen-color.svg: <urlopen error [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions>"
+    ]
+  },
+  "docker": {
+    "error": [
+      "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/docker/docker-original.svg: <urlopen error [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions>"
+    ]
+  },
+  "minio": {
+    "error": [
+      "https://cdn.simpleicons.org/minio/C72E49: <urlopen error [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions>",
+      "https://cdn.jsdelivr.net/npm/simple-icons@11.15.0/icons/minio.svg: <urlopen error [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions>",
+      "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/minio/minio-original.svg: <urlopen error [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions>"
+    ]
+  }
+}
