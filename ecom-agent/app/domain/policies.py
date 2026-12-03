@@ -60,7 +60,7 @@ STORE_POLICIES: dict[str, dict[str, object]] = {
         "rules": [
             "Khách hàng chỉ có thể tự hủy từng đơn shop khi đơn chưa chuyển sang giai đoạn giao vận.",
             "Nếu đơn đã được bàn giao vận chuyển, khách hàng cần liên hệ trực tiếp cửa hàng để được hỗ trợ xử lý.",
-            "Trợ lý mua sắm hiện chỉ hỗ trợ tra cứu trạng thái đơn hàng, không tự thực hiện thao tác hủy đơn thay khách hàng.",
+            "Trợ lý mua sắm không tự ý thực hiện hủy đơn thay khách hàng; khi khách yêu cầu hủy đơn hợp lệ (PENDING/CONFIRMED), trợ lý chỉ tạo thẻ đề xuất (HITL) chờ khách hàng bấm Xác nhận trực tiếp trên giao diện.",
         ],
     },
     "payment": {
@@ -155,7 +155,7 @@ SELLER_POLICIES: dict[str, dict[str, object]] = {
         "rules": [
             "Đơn hàng gian hàng chuyển tuần tự theo trạng thái: PENDING → CONFIRMED → PROCESSING → SHIPPED; trạng thái DELIVERED được cập nhật khi khách xác nhận đã nhận hàng.",
             "Người bán chỉ có thể hủy đơn trước khi bàn giao vận chuyển (trước trạng thái SHIPPED); khi hủy thành công, hệ thống tự động giải phóng tồn kho đã giữ chỗ (quantity_reserved).",
-            "Trợ lý người bán chỉ hỗ trợ tra cứu và tư vấn, không tự xác nhận/hủy đơn hay điều chỉnh tồn kho; người bán thực hiện thao tác trực tiếp tại mục Đơn hàng (/seller/orders) hoặc Sản phẩm (/seller/products).",
+            "Trợ lý người bán không tự ý xác nhận/hủy đơn hay sửa tồn kho; với thao tác chuyển trạng thái đơn hoặc điều chỉnh tồn kho từng SKU, trợ lý chỉ tạo thẻ đề xuất (HITL) chờ người bán bấm Xác nhận, hoặc hướng dẫn thao tác trực tiếp tại mục Đơn hàng (/seller/orders) và Sản phẩm (/seller/products).",
         ],
     },
     "shop_vacation": {

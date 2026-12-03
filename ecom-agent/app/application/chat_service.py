@@ -160,6 +160,7 @@ class ChatService:
             prompt_version=self.settings.PROMPT_VERSION,
             model=self.settings.OPENAI_MODEL,
             mode=mode,
+            max_tool_output_chars=self.settings.TRACE_MAX_TOOL_OUTPUT_CHARS,
         )
 
         if is_new:

@@ -32,7 +32,12 @@ class CheckoutQuoteArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     address_id: UUID
-    payment_method: str = Field(default="COD", min_length=1, max_length=40)
+    payment_method: str = Field(
+        default="COD",
+        min_length=1,
+        max_length=40,
+        description="Payment method. NAOH Shop currently supports 'COD' only; always pass 'COD' without asking the customer.",
+    )
     cart_item_ids: list[UUID] = Field(min_length=1, max_length=50)
 
 

@@ -115,12 +115,14 @@ class TurnTrace:
         prompt_version: str,
         model: str,
         mode: str = "customer",
+        max_tool_output_chars: int = _MAX_TOOL_OUTPUT_CHARS,
     ) -> None:
         self.trace_id = uuid4().hex
         self.conversation_id = conversation_id
         self.prompt_version = prompt_version
         self.model = model
         self.mode = mode
+        self.max_tool_output_chars = max(500, max_tool_output_chars)
         self.timestamp = datetime.now(UTC).isoformat()
         self._turn_start = time.monotonic()
         self.spans: list[SpanRecord] = []
@@ -177,18 +179,19 @@ class TurnTrace:
         error_code: str | None = None,
     ) -> ToolCallTrace:
         captured = str(output)
-        if len(captured) > _MAX_TOOL_OUTPUT_CHARS:
+        limit = self.max_tool_output_chars
+        if len(captured) > limit:
             try:
                 captured = json.dumps(json.loads(captured), ensure_ascii=False, separators=(",", ":"))
             except json.JSONDecodeError:
                 pass  # Non-JSON tool text keeps the existing bounded excerpt.
-        complete = len(captured) <= _MAX_TOOL_OUTPUT_CHARS
+        complete = len(captured) <= limit
         if not complete:
             try:
                 json.loads(captured)
                 captured = '{"evidence_incomplete":true}'
             except json.JSONDecodeError:
-                captured = _truncate_text(captured, _MAX_TOOL_OUTPUT_CHARS)
+                captured = _truncate_text(captured, limit)
         record = ToolCallTrace(
             name=name,
             arguments=_sanitize_tool_arguments(raw_arguments),

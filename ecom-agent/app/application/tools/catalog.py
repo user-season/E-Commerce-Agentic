@@ -8,7 +8,11 @@ from uuid import UUID
 
 from app.application.hydration import (
     build_comparison_row,
+    compact_catalog_metadata,
+    compact_catalog_page,
     compact_product_detail,
+    compact_recommendation_result,
+    compact_shop_page,
     hydrate_products,
 )
 from app.application.tool_registry import (
@@ -68,6 +72,32 @@ def _parse_optional_uuid(raw: Any) -> UUID | None:
     return None
 
 
+_ATTRIBUTE_KEY_ALIASES: dict[str, str] = {
+    "màu": "color",
+    "mau": "color",
+    "màu sắc": "color",
+    "mau sac": "color",
+    "colour": "color",
+    "kích thước": "size",
+    "kich thuoc": "size",
+    "kích cỡ": "size",
+    "kich co": "size",
+    "cỡ": "size",
+    "co": "size",
+    "bộ nhớ": "storage",
+    "bo nho": "storage",
+    "dung lượng": "storage",
+    "dung luong": "storage",
+    "chất liệu": "material",
+    "chat lieu": "material",
+}
+
+
+def _normalize_attribute_key(raw_key: str) -> str:
+    cleaned = " ".join(raw_key.strip().lower().split())
+    return _ATTRIBUTE_KEY_ALIASES.get(cleaned, raw_key.strip())
+
+
 def _map_tool_attributes(arguments: dict[str, Any], tool_name: str) -> dict[str, Any]:
     entries = arguments.get("attributes")
     if entries is None:
@@ -80,10 +110,11 @@ def _map_tool_attributes(arguments: dict[str, Any], tool_name: str) -> dict[str,
         for entry in entries
     ):
         raise ToolArgumentError(f"Invalid {tool_name} attributes")
-    keys = [entry["key"] for entry in entries]
+    normalized = [(_normalize_attribute_key(entry["key"]), entry["value"]) for entry in entries]
+    keys = [key for key, _ in normalized]
     if len(keys) != len(set(keys)):
         raise ToolArgumentError(f"Duplicate {tool_name} attribute keys")
-    return {**arguments, "attributes": {entry["key"]: entry["value"] for entry in entries}}
+    return {**arguments, "attributes": dict(normalized)}
 
 
 async def _handle_search_products(arguments: dict[str, Any], ctx: ToolContext) -> str:
@@ -134,7 +165,7 @@ async def _handle_search_products(arguments: dict[str, Any], ctx: ToolContext) -
             RecentItem(id=product.id, name=product.name) for product in product_items[:20]
         ],
     })
-    return serialize_tool_output(result)
+    return serialize_tool_output(compact_catalog_page(result))
 
 
 async def _handle_get_product_detail(arguments: dict[str, Any], ctx: ToolContext) -> str:
@@ -198,13 +229,13 @@ async def _handle_search_shops(arguments: dict[str, Any], ctx: ToolContext) -> s
     ctx.state = ctx.state.model_copy(update={
         "recent_shops": [RecentItem(id=shop.id, name=shop.name) for shop in shop_items[:20]],
     })
-    return serialize_tool_output(result)
+    return serialize_tool_output(compact_shop_page(result))
 
 
 async def _handle_get_catalog_metadata(arguments: dict[str, Any], ctx: ToolContext) -> str:
     args = CatalogMetadataArgs.model_validate(arguments)
     result = await ctx.catalog.get_catalog_metadata(args.kind)
-    return serialize_tool_output(result)
+    return serialize_tool_output(compact_catalog_metadata(result))
 
 
 async def _handle_get_recommendations(arguments: dict[str, Any], ctx: ToolContext) -> str:
@@ -219,7 +250,7 @@ async def _handle_get_recommendations(arguments: dict[str, Any], ctx: ToolContex
                 RecentItem(id=product.id, name=product.name) for product in rec_products[:20]
             ],
         })
-    return serialize_tool_output(result)
+    return serialize_tool_output(compact_recommendation_result(result))
 
 
 def build_catalog_tool_registry() -> ToolRegistry:

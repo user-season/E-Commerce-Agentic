@@ -27,7 +27,11 @@ class AttributeEntrySchema(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    key: str = Field(min_length=1, max_length=40)
+    key: str = Field(
+        min_length=1,
+        max_length=40,
+        description="Canonical English attribute key: 'color', 'size', 'ram', 'storage', 'material', etc.",
+    )
     value: str = Field(max_length=80)
 
 

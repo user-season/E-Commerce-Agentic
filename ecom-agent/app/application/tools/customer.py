@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from app.application.hydration import (
+    compact_order_page,
     compact_product_detail,
+    compact_shop_card,
     hydrate_products,
     hydrate_shops,
 )
@@ -34,7 +36,7 @@ async def _handle_get_my_cart(arguments: dict[str, Any], ctx: ToolContext) -> st
 async def _handle_get_my_orders(arguments: dict[str, Any], ctx: ToolContext) -> str:
     args = MyOrdersArgs.model_validate(arguments)
     result = await ctx.catalog.get_orders(args, access_token=ctx.access_token)
-    return serialize_tool_output(result)
+    return serialize_tool_output(compact_order_page(result))
 
 
 async def _handle_get_order_detail(arguments: dict[str, Any], ctx: ToolContext) -> str:
@@ -91,7 +93,7 @@ async def _handle_get_my_followed_shops(arguments: dict[str, Any], ctx: ToolCont
     return serialize_tool_output({
         "total": len(shop_ids),
         "shop_ids": [str(sid) for sid in shop_ids],
-        "items": [shop.model_dump(mode="json") for shop in shops],
+        "items": [compact_shop_card(shop) for shop in shops],
         "unavailable_shop_ids": [str(sid) for sid in missing],
     })
 

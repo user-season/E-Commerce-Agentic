@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.application.hydration import compact_seller_products
 from app.application.tool_registry import (
     ToolContext,
     ToolRegistry,
@@ -55,7 +56,7 @@ async def _handle_get_seller_products(arguments: dict[str, Any], ctx: ToolContex
             RecentItem(id=item.id, name=item.name) for item in items[:20]
         ],
     })
-    return serialize_tool_output({"total": len(items), "items": items})
+    return serialize_tool_output(compact_seller_products(items))
 
 
 async def _handle_get_seller_product_detail(arguments: dict[str, Any], ctx: ToolContext) -> str:

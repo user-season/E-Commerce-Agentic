@@ -68,15 +68,23 @@ class PromptTemplate:
         *,
         allowed_tools: Iterable[str] | None = None,
         extra_sections: Iterable[str] = (),
+        readonly_boundary_override: str | None = None,
+        tool_intro_override: str | None = None,
     ) -> str:
         tools_text = _format_tool_list(
             self.default_tools if allowed_tools is None else allowed_tools
         )
+        intro = tool_intro_override if tool_intro_override is not None else self.tool_intro
+        boundary = (
+            readonly_boundary_override
+            if readonly_boundary_override is not None
+            else self.readonly_boundary
+        )
         sections: list[str] = [
             self.role,
             self.scope_boundary,
-            f"{self.tool_intro}: {tools_text}.",
-            self.readonly_boundary,
+            f"{intro}: {tools_text}.",
+            boundary,
             *self.tool_guidance,
             *self.state_guidance,
             self.security_guidance,
@@ -125,7 +133,21 @@ CUSTOMER_PROMPT_TEMPLATE = PromptTemplate(
             "Use get_my_cart, get_my_orders, get_order_detail, get_my_addresses, get_checkout_quote, "
             "get_my_wishlist, and get_my_followed_shops only for the authenticated customer's own requests."
         ),
-        "Never calculate shipping fees manually; call get_checkout_quote when address and cart items are available.",
+        (
+            "Never calculate shipping fees manually; NAOH Shop currently supports COD payment only, so call "
+            "get_checkout_quote directly with payment_method='COD' whenever cart items and a saved address "
+            "are available (do not ask the customer to choose a payment method)."
+        ),
+        (
+            "For variant attributes in search_products/search_shops, always use canonical English keys "
+            "('color', 'size', 'ram', 'storage', 'material'). In search_shops, do not add unrequested "
+            "filters such as in_stock=true unless the customer explicitly asks for in-stock items."
+        ),
+        (
+            "NAOH Shop does not store real-time GPS coordinates, distance to the customer, or physical "
+            "store opening hours. If asked for nearby or currently open stores, honestly state this data "
+            "limitation instead of asking for their address to locate nearby shops."
+        ),
         (
             "Use get_store_policy for shipping, returns, cancellation, payment, warranty, or privacy questions "
             "and cite policy limits honestly instead of inventing rules."
@@ -199,8 +221,9 @@ SELLER_PROMPT_TEMPLATE = PromptTemplate(
             "(get_seller_policy)."
         ),
         (
-            "Use search_products, get_product_reviews, and get_catalog_metadata for competitor benchmarking, "
-            "review sentiment summaries, and category/brand guidance."
+            "Always use get_seller_products (never public search_products) when inspecting the seller's own "
+            "shop catalog. Use search_products, get_product_reviews, and get_catalog_metadata for public "
+            "marketplace competitor benchmarking, review sentiment summaries, and category/brand guidance."
         ),
     ),
     state_guidance=(),
@@ -223,10 +246,14 @@ def build_customer_system_prompt(
     *,
     allowed_tools: Iterable[str] | None = None,
     extra_sections: Iterable[str] = (),
+    readonly_boundary_override: str | None = None,
+    tool_intro_override: str | None = None,
 ) -> str:
     return CUSTOMER_PROMPT_TEMPLATE.render(
         allowed_tools=allowed_tools,
         extra_sections=extra_sections,
+        readonly_boundary_override=readonly_boundary_override,
+        tool_intro_override=tool_intro_override,
     )
 
 
@@ -234,10 +261,14 @@ def build_seller_system_prompt(
     *,
     allowed_tools: Iterable[str] | None = None,
     extra_sections: Iterable[str] = (),
+    readonly_boundary_override: str | None = None,
+    tool_intro_override: str | None = None,
 ) -> str:
     return SELLER_PROMPT_TEMPLATE.render(
         allowed_tools=allowed_tools,
         extra_sections=extra_sections,
+        readonly_boundary_override=readonly_boundary_override,
+        tool_intro_override=tool_intro_override,
     )
 
 

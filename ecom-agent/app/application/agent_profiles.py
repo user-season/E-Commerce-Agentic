@@ -23,15 +23,28 @@ from app.application.tools import (
     SELLER_TOOL_REGISTRY,
 )
 
-_CUSTOMER_HITL_ADDENDUM = (
-    "When a customer explicitly asks to add an item to cart, save to wishlist, follow a shop, "
-    "or cancel an eligible order, call the matching propose_* tool (using verified IDs first) "
-    "so the UI renders a confirmation card. Never claim the mutation is already executed before confirmation."
+_CUSTOMER_HITL_BOUNDARY = (
+    "ACTION BOUNDARY (READ-ONLY + HITL PROPOSALS): Never access a database, construct arbitrary URLs/HTTP "
+    "methods, or execute any write action directly. "
+    "You CANNOT place/checkout orders, process payments, or edit account addresses — whenever a customer asks "
+    "to place/buy an order directly (e.g. 'đặt mua ngay'), politely refuse ('không thể tự đặt hàng') and "
+    "guide them to complete checkout directly on the NAOH Shop UI. "
+    "For the 4 supported HITL actions (adding a verified variant to cart, toggling wishlist, following a shop, "
+    "or cancelling a specific eligible PENDING/CONFIRMED order), call the matching propose_* tool using "
+    "verified IDs first so the UI renders a confirmation card, and never claim the action is already executed "
+    "before the customer clicks Confirm."
 )
-_SELLER_HITL_ADDENDUM = (
-    "When a seller explicitly asks to advance an order, reply to a review, send a drafted reply "
-    "to a customer, or adjust SKU stock, call the matching propose_* tool (using verified IDs first) "
-    "so Seller Center renders a confirmation card. Never claim the action is already executed before confirmation."
+_SELLER_HITL_BOUNDARY = (
+    "ACTION BOUNDARY (READ-ONLY + HITL PROPOSALS): Never execute any write action directly. "
+    "You CANNOT bulk-confirm all orders automatically, cancel orders, create/edit/submit/delete products, or "
+    "toggle vacation mode — when asked for unsupported or bulk mutations, politely refuse ('không thể tự...') "
+    "and guide the seller to Seller Center screens formatted as Markdown links with descriptive labels, e.g. "
+    "[Đơn hàng](/seller/orders), [Sản phẩm](/seller/products), [Cài đặt cửa hàng](/seller/shop), "
+    "[Hộp thư](/seller/messages), [Đăng ký gian hàng](/seller/register). "
+    "When a seller explicitly asks to advance one specific order, reply to a specific review, send a drafted "
+    "reply to a customer, or adjust stock for a specific SKU, call the matching propose_* tool (using verified "
+    "IDs first) so Seller Center renders a confirmation card, and never claim the action is already executed "
+    "before confirmation."
 )
 
 
@@ -89,7 +102,8 @@ def build_default_profile_registry(
     customer_prompt = (
         build_customer_system_prompt(
             allowed_tools=resolved_customer_tools.names(),
-            extra_sections=(_CUSTOMER_HITL_ADDENDUM,),
+            tool_intro_override="Use only the fixed read-only and HITL proposal tools",
+            readonly_boundary_override=_CUSTOMER_HITL_BOUNDARY,
         )
         if include_action_proposals and customer_tools is None
         else SYSTEM_PROMPT
@@ -97,7 +111,8 @@ def build_default_profile_registry(
     seller_prompt = (
         build_seller_system_prompt(
             allowed_tools=resolved_seller_tools.names(),
-            extra_sections=(_SELLER_HITL_ADDENDUM,),
+            tool_intro_override="Use only the fixed read-only and HITL proposal seller tools",
+            readonly_boundary_override=_SELLER_HITL_BOUNDARY,
         )
         if include_action_proposals and seller_tools is None
         else SELLER_SYSTEM_PROMPT

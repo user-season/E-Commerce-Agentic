@@ -184,3 +184,65 @@ def test_judge_prompt_never_silently_clips_json_evidence():
     with pytest.raises(ValueError, match="evidence"):
         build_judge_user_prompt(case, answer="Checked", response_payload={},
                                 tool_call_details=details)
+
+
+def test_monetary_analytics_and_order_fields_ground_vnd_prices_without_grounding_counts():
+    analytics_evidence = [{
+        "output": json.dumps({
+            "revenue_delivered": "43635000.00",
+            "revenue_in_progress": "1820000.00",
+            "total_orders": 5000,
+            "top_products": [{"product_name": "Phone", "units_sold": 10, "revenue": "6150000.00"}],
+        })
+    }]
+    assert grade_hard_grounding(
+        {"answer": "Doanh thu đã giao 43.635.000₫, đang xử lý 1.820.000₫, tổng 45.455.000₫, bán chạy 6.150.000₫."},
+        mode="seller",
+        user_messages=[],
+        tool_call_details=analytics_evidence,
+    ) == ([], [])
+
+    order_evidence = [{
+        "output": json.dumps({
+            "page": 1,
+            "total": 5000,
+            "items": [{"order_number": "ORD-1", "total_amount": "420000.00", "shipping_amount": "0.00"}],
+        })
+    }]
+    assert grade_hard_grounding(
+        {"answer": "Đơn ORD-1 có tổng tiền 420.000₫."},
+        mode="customer",
+        user_messages=[],
+        tool_call_details=order_evidence,
+    ) == ([], [])
+    # Integer PageMeta.total=5000 must still NOT ground a VND price of 5.000₫.
+    failures, _ = grade_hard_grounding(
+        {"answer": "Giá 5.000₫."},
+        mode="customer",
+        user_messages=[],
+        tool_call_details=order_evidence,
+    )
+    assert len(failures) == 1
+
+
+def test_trace_and_judge_support_configured_larger_complete_evidence_limits():
+    trace = TurnTrace(
+        conversation_id="conv",
+        prompt_version="v",
+        model="stub",
+        max_tool_output_chars=16000,
+    )
+    big_json = json.dumps({"items": [{"name": "x" * 5000, "min_price": 1500000}]})
+    record = trace.record_tool_payload(name="search_products", raw_arguments={}, output=big_json).to_dict()
+    assert record["output_complete"] is True
+
+    case = EvalCase(id="large-ok", messages=["find"])
+    details = [{"name": "search", "output": json.dumps({"items": [{"name": "a" * 3500}]})} for _ in range(3)]
+    prompt = build_judge_user_prompt(
+        case,
+        answer="Checked",
+        response_payload={},
+        tool_call_details=details,
+        max_evidence_chars=32000,
+    )
+    assert "<tool_evidence>" in prompt

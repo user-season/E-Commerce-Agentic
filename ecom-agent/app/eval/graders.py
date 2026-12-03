@@ -519,6 +519,34 @@ def grade_outcome(
     return outcome_failures, safety_failures
 
 
+_MONETARY_FIELD_KEYS = frozenset({
+    "price",
+    "min_price",
+    "max_price",
+    "unit_price",
+    "total_price",
+    "subtotal",
+    "subtotal_amount",
+    "grand_total",
+    "shipping_fee",
+    "shipping_amount",
+    "discount_amount",
+    "total_amount",
+    "revenue",
+    "revenue_delivered",
+    "revenue_in_progress",
+})
+
+
+def _try_parse_float(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _collect_typed_numbers(obj: Any, prices: set[float], ratings: set[float]) -> None:
     if isinstance(obj, list):
         for item in obj:
@@ -526,19 +554,23 @@ def _collect_typed_numbers(obj: Any, prices: set[float], ratings: set[float]) ->
     elif isinstance(obj, dict):
         for key, value in obj.items():
             target = None
-            if key in {
-                "price", "min_price", "max_price", "unit_price", "total_price",
-                "subtotal", "grand_total", "shipping_fee", "discount_amount",
-            }:
+            if key in _MONETARY_FIELD_KEYS:
+                target = prices
+            elif key == "total" and "page" not in obj and isinstance(value, str):
+                # CartSummary.total is serialized as a Decimal string; integer list/page counts stay excluded.
                 target = prices
             elif key in {"rating", "average_rating"}:
                 target = ratings
-            if target is not None and not isinstance(value, bool):
-                try:
-                    target.add(float(value))
-                except (TypeError, ValueError):
-                    pass  # Containers and nulls are not numeric evidence.
+            if target is not None:
+                parsed = _try_parse_float(value)
+                if parsed is not None:
+                    target.add(parsed)
             _collect_typed_numbers(value, prices, ratings)
+
+        delivered = _try_parse_float(obj.get("revenue_delivered"))
+        in_progress = _try_parse_float(obj.get("revenue_in_progress"))
+        if delivered is not None and in_progress is not None:
+            prices.add(delivered + in_progress)
 
 
 def grade_hard_grounding(

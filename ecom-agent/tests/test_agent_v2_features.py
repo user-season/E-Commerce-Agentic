@@ -174,6 +174,50 @@ def test_profile_registry_includes_authenticated_modes_only():
     assert SELLER_PROPOSAL_REGISTRY.names()[0] in registry.get("seller").tool_registry.names()
     assert len(SELLER_PROPOSAL_REGISTRY.names()) == 4
 
+    customer_prompt = registry.get("customer").system_prompt
+    assert "(you are read-only)" not in customer_prompt
+    assert "ACTION BOUNDARY (READ-ONLY + HITL PROPOSALS)" in customer_prompt
+    assert "payment_method='COD'" in customer_prompt
+
+    seller_prompt = registry.get("seller").system_prompt
+    assert "You are strictly read-only:" not in seller_prompt
+    assert "ACTION BOUNDARY (READ-ONLY + HITL PROPOSALS)" in seller_prompt
+    assert "Always use get_seller_products" in seller_prompt
+
+
+def test_attribute_aliases_normalize_to_canonical_keys_and_compact_seller_products():
+    from app.application.hydration import compact_seller_products
+    from app.application.tools.catalog import _map_tool_attributes
+    from app.domain.seller import SellerProductSummary
+
+    mapped = _map_tool_attributes(
+        {"attributes": [{"key": "Màu", "value": "xanh"}, {"key": "Kích cỡ", "value": "M"}]},
+        "search_products",
+    )
+    assert mapped["attributes"] == {"color": "xanh", "size": "M"}
+
+    shop_id = uuid4()
+    cat_id = uuid4()
+    many = [
+        SellerProductSummary(
+            id=uuid4(),
+            shop_id=shop_id,
+            category_id=cat_id,
+            name=f"SP {idx}",
+            slug=f"sp-{idx}",
+            description="Long description " * 20,
+            status="approved",
+        )
+        for idx in range(35)
+    ]
+    compacted = compact_seller_products(many)
+    assert compacted["total"] == 35
+    assert compacted["returned"] == 20
+    assert compacted["truncated"] is True
+    assert len(compacted["items"]) == 20
+    assert "description" not in compacted["items"][0]
+    assert "slug" not in compacted["items"][0]
+
 
 def test_llm_gateway_retries_and_uses_fallback_model():
     models_seen: list[str] = []

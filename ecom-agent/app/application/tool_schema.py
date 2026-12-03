@@ -135,9 +135,10 @@ def _fallback_jsonable(value: Any) -> Any:
 
 
 def serialize_tool_output(result: object) -> str:
-    """Serialize a tool handler result (including nested Pydantic models) to JSON."""
+    """Serialize a tool handler result (including nested Pydantic models) to compact JSON."""
     return json.dumps(
         to_jsonable_python(result, fallback=_fallback_jsonable),
         ensure_ascii=False,
         allow_nan=False,
+        separators=(",", ":"),
     )

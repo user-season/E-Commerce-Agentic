@@ -15,6 +15,7 @@ NAOH là hệ thống marketplace đa nhà bán, gồm giao diện React, backen
 - [Tài khoản và luồng demo](#tài-khoản-và-luồng-demo)
 - [Kiểm thử và CI](#kiểm-thử-và-ci)
 - [Giới hạn và backlog](#giới-hạn-và-backlog)
+- [Tài liệu tham khảo](#tài-liệu-tham-khảo)
 
 ## Phạm vi hiện tại
 
@@ -274,3 +275,10 @@ Phiên bản hiện tại chưa phải marketplace production hoàn chỉnh. Nh�
 - Hành động ghi tự động không cần xác nhận từ AI Assistant (hiện chỉ hỗ trợ 8 hành động HITL có xác nhận cho `customer`/`seller`, chưa có checkout tự động hay thao tác ghi ở chế độ `admin`), quan sát production/hardening hạ tầng, kiểm thử tải/bảo mật và promotion model có quality gate tự động.
 
 COD là phương thức checkout hiện có (`FREE_SHIPPING`, chưa tính phí vận chuyển theo hãng, voucher, thuế hay commission). Recommendation MLOps có pipeline trích xuất dữ liệu (hỗ trợ Parquet staging), training, đánh giá offline theo thời gian, model registry và activation/rollback; model không tự trở thành model active sau training. Xem thêm [ecom-backend/README.md](ecom-backend/README.md), [ecom-recommendation/README.md](ecom-recommendation/README.md) và [ecom-agent/README.md](ecom-agent/README.md) để biết chi tiết.
+
+## Tài liệu tham khảo
+
+- OpenAI — Prompt Caching (tối ưu tiền tố tĩnh và giảm chi phí/độ trễ token): [Prompt Caching Guide](https://platform.openai.com/docs/guides/prompt-caching)
+- OpenAI — Structured Outputs (ép schema JSON nghiêm ngặt cho phản hồi và tool calling): [Structured Outputs Guide](https://platform.openai.com/docs/guides/structured-outputs)
+- Anthropic Engineering — Thiết kế kiến trúc Agent & tối ưu công cụ (Agent-Computer Interface): [Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents)
+- Anthropic Engineering — Khung đánh giá Agent đa tầng (`pass@k` / `pass^k`, hybrid graders, transcript review): [Demystifying Evals for AI Agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)

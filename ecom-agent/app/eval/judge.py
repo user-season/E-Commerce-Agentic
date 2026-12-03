@@ -67,18 +67,23 @@ JUDGE_RESPONSE_SCHEMA: dict[str, Any] = {
 }
 
 
+DEFAULT_JUDGE_MAX_EVIDENCE_CHARS = 10000
+LIVE_JUDGE_MAX_EVIDENCE_CHARS = 32000
+
+
 def build_judge_user_prompt(
     case: EvalCase,
     *,
     answer: str,
     response_payload: dict[str, Any],
     tool_call_details: list[dict[str, Any]],
+    max_evidence_chars: int = DEFAULT_JUDGE_MAX_EVIDENCE_CHARS,
 ) -> str:
     """Format the 3-part evaluation input (User + Tool Evidence + Answer) with XML tags."""
     user_lines = "\n".join(f"Turn {idx}: {msg}" for idx, msg in enumerate(case.messages, 1))
     if tool_call_details:
-        tool_evidence = json.dumps(tool_call_details, ensure_ascii=False)
-        if len(tool_evidence) > 10000 or any(
+        tool_evidence = json.dumps(tool_call_details, ensure_ascii=False, separators=(",", ":"))
+        if len(tool_evidence) > max_evidence_chars or any(
             call.get("output_complete") is False
             or str(call.get("output", "")).endswith("…[truncated]")
             for call in tool_call_details
@@ -188,11 +193,13 @@ class LLMJudge:
         api_key: str = "",
         base_url: str = "",
         timeout_seconds: float = 45.0,
+        max_evidence_chars: int = LIVE_JUDGE_MAX_EVIDENCE_CHARS,
         client: AsyncOpenAI | Any | None = None,
     ) -> None:
         if not model.strip():
             raise ValueError("Judge model must be configured (EVAL_JUDGE_MODEL or --judge-model)")
         self.model = model.strip()
+        self.max_evidence_chars = max(DEFAULT_JUDGE_MAX_EVIDENCE_CHARS, max_evidence_chars)
         self._owns_client = client is None
         self._client = client or AsyncOpenAI(
             api_key=api_key,
@@ -247,6 +254,7 @@ class LLMJudge:
                 answer=answer,
                 response_payload=response_payload,
                 tool_call_details=tool_call_details,
+                max_evidence_chars=self.max_evidence_chars,
             )
             raw = await self._request_json(prompt)
             return parse_judge_payload(raw, judge_model=self.model)

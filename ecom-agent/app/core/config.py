@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     AGENT_API_KEY: SecretStr = Field(default=SecretStr(""))
     TRACE_LOG_PATH: Path | None = None
     TRACE_INCLUDE_TOOL_PAYLOADS: bool = False
+    TRACE_MAX_TOOL_OUTPUT_CHARS: int = Field(default=16000, ge=1000, le=64000)
     EVAL_JUDGE_API_BASE: str = ""
     EVAL_JUDGE_API_KEY: SecretStr = Field(default=SecretStr(""))
     EVAL_JUDGE_MODEL: str = ""
