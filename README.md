@@ -2,7 +2,7 @@
 
 **NAOH** là hệ thống sàn thương mại điện tử đa nhà bán (*multi-vendor marketplace*) được thiết kế theo kiến trúc hướng dịch vụ gồm 4 ứng dụng chính (**Frontend SPA React**, **Commerce Backend FastAPI**, **AI Assistant Service** dùng LLM tool-calling theo cơ chế **Human-in-the-Loop**, và **Recommendation Service** tích hợp **pipeline MLOps**), kết hợp **Tìm kiếm lai ngữ nghĩa (Hybrid Search: SQL Keyword + pgvector RRF)** được tối ưu bằng **Query Embedding Cache (TTL-LRU + Singleflight)** và **HTTP Connection Pooling**.
 
-Dự án được xây dựng trong khuôn khổ Khóa luận Tốt nghiệp (IUH). Tài liệu này mô tả **chi tiết và bám sát mã nguồn, cấu hình và kết quả thực nghiệm hiện tại** trong repository; các hạng mục chưa triển khai được tách riêng rõ ràng tại mục [Giới hạn hiện tại và backlog](#giới-hạn-hiện-tại-và-backlog).
+Dự án được xây dựng trong khuôn khổ Khóa luận Tốt nghiệp (IUH). Tài liệu này mô tả **chi tiết và bám sát mã nguồn, cấu hình và kết quả thực nghiệm hiện tại** trong repository; các hạng mục chưa triển khai được tách riêng rõ ràng tại mục [Giới hạn hiện tại và backlog](#12-giới-hạn-hiện-tại-và-backlog).
 
 ---
 
@@ -49,45 +49,9 @@ NAOH giải quyết đồng thời bốn bài toán liên kết chặt chẽ tro
 
 ### 2.1 Sơ đồ kiến trúc tổng thể
 
-```mermaid
-flowchart LR
-    Browser["Trình duyệt người dùng"]
-    FE["ecom-frontend :5173\n(React 19 + Vite 6 SPA)"]
+![Kiến trúc tổng thể hệ thống NAOH](docs/diagrams/system-architecture/naoh-system-architecture-preview.png)
 
-    subgraph Commerce["Lõi thương mại & Tìm kiếm lai"]
-        BE["ecom-backend :8000\nCommerce API /api/v1\nAssistant Gateway /api/v1/assistant/chat\nHybrid Search + QueryEmbeddingCache"]
-        EMB_W["embedding-worker\n(Poll 1s, batch 16, content_hash)"]
-        PG[("postgres :5432\npgvector/pgvector:pg15\n40 bảng + HNSW vector(1536)")]
-    end
-
-    subgraph Agentic["Phân hệ Trợ lý AI"]
-        AG["ecom-agent :8002\n3 chế độ: customer | seller | admin\nMiddleware + Tool Loop + HITL + SSE"]
-    end
-
-    subgraph MLOps["Phân hệ Gợi ý & MLOps"]
-        REC["ecom-recommendation :8001\nDatasets | Jobs | Models | Serving"]
-        REC_W["recommendation-worker\n(Huấn luyện Co-purchase + TF-IDF\n& Chronological Eval)"]
-        RPG[("recommendation-postgres\nhost :5433 / container :5432\n5 bảng metadata")]
-        MINIO["MinIO :9000 API / :9001 Console\nBucket: recommendation-artifacts"]
-    end
-
-    LLM["OpenAI-compatible LLM & Embedding API\n(Responses API / OpenRouter)"]
-
-    Browser --> FE
-    FE -- "REST + JWT / SSE" --> BE
-    BE -- "Assistant Gateway\n(Pooled AsyncClient + DB Role Check)" --> AG
-    AG -- "Tool calls & Persistence\n(User JWT + X-Agent-API-Key)" --> BE
-    AG -- "Responses API stream" --> LLM
-    BE -- "Query embedding\n(Pooled Client + Cache)" --> LLM
-    EMB_W -- "Batch product embedding" --> LLM
-    EMB_W --> PG
-    BE --> PG
-    BE -- "Export / Train / Serve\n(X-API-Key)" --> REC
-    REC --> RPG
-    REC_W --> RPG
-    REC --> MINIO
-    REC_W --> MINIO
-```
+*Xem chi tiết: [PNG độ phân giải cao (4200×2550)](docs/diagrams/system-architecture/naoh-system-architecture.png) · [SVG vector](docs/diagrams/system-architecture/naoh-system-architecture.svg) · [File draw.io](docs/diagrams/system-architecture/naoh-system-architecture.drawio) · [Mô tả sơ đồ](docs/diagrams/system-architecture/README.md).*
 
 > Ghi chú định tuyến giao diện: Trên `ecom-frontend`, các lệnh gọi hội thoại và thực thi hành động HITL đi qua **Backend Assistant Gateway** (`/api/v1/assistant/chat/*`) và phản hồi đánh giá đi qua `/api/v1/assistant/feedback` để `ecom-backend` xác thực vai trò từ cơ sở dữ liệu trước khi chuyển tiếp tới `ecom-agent`. Vite dev server đồng thời cấu hình proxy `/agent -> AGENT_PROXY_TARGET` cho nhu cầu phát triển trực tiếp.
 
@@ -158,6 +122,21 @@ Backend FastAPI tổ chức theo kiến trúc phân hệ nghiệp vụ trong `ec
 - **Bảo mật xác thực:** Mật khẩu băm bằng **Argon2id**; access token JWT HS256 ngắn hạn kết hợp refresh token lưu hash trong DB (`refresh_sessions`) có xoay vòng và thu hồi; endpoint `/auth/refresh` và `/auth/logout` kiểm tra header `Origin` khớp `CORS_ORIGINS`; hỗ trợ liên kết tài khoản OAuth Google qua bảng `auth_accounts`.
 - **Backend Assistant Gateway (`app/modules/assistant/gateway_router.py`):** Mọi yêu cầu chat (`/api/v1/assistant/chat/messages`, `/messages/stream`, `/conversations*`, `/actions/execute`) đều đi qua gateway này để xác thực role trực tiếp trong PostgreSQL (`_ensure_mode_allowed`, `_ensure_action_allowed`) trước khi proxy JSON/SSE sang `ecom-agent` qua một `httpx.AsyncClient` dùng chung (`max_connections=50`, `max_keepalive_connections=20`, `keepalive_expiry=30.0s`), đóng sạch khi FastAPI `lifespan` kết thúc.
 
+<details>
+<summary><strong>Xem sơ đồ tuần tự các luồng nghiệp vụ Commerce cốt lõi (Phiên đăng nhập, Giao nhận đơn, Nhắn tin khách–shop)</strong></summary>
+
+#### Làm mới phiên và đăng xuất
+![Sơ đồ tuần tự làm mới phiên và đăng xuất](docs/diagrams/sequence-merged/hinh_4_13.png)
+
+#### Người bán giao hàng và khách hàng xác nhận nhận hàng
+![Sơ đồ tuần tự giao hàng và xác nhận nhận hàng](docs/diagrams/sequence-merged/hinh_4_20.png)
+
+#### Trao đổi tin nhắn giữa khách hàng và gian hàng
+![Sơ đồ tuần tự trao đổi tin nhắn khách và shop](docs/diagrams/sequence-merged/hinh_4_23.png)
+
+*Nguồn SVG/draw.io: [`docs/diagrams/sequence-merged/README.md`](docs/diagrams/sequence-merged/README.md).*
+</details>
+
 ### 3.3 Tìm kiếm lai ngữ nghĩa, Embedding Worker & Tối ưu Cache/Pool
 
 Để xử lý hiệu quả truy vấn tự nhiên tiếng Việt (như tìm theo công năng, đối tượng tặng quà, từ đồng nghĩa) mà vẫn giữ độ chính xác cho tên mã/thương hiệu, `ecom-backend` triển khai kiến trúc **Hybrid Search** trong `ecom-backend/app/modules/catalog/`:
@@ -174,9 +153,17 @@ Backend FastAPI tổ chức theo kiến trúc phân hệ nghiệp vụ trong `ec
    - **`QueryEmbeddingCache`:** Cache TTL-LRU thread-safe trong tiến trình (`EMBEDDING_CACHE_MAX_ENTRIES=2048`, `EMBEDDING_CACHE_TTL_SECONDS=3600s`), chuẩn hóa chuỗi truy vấn tiếng Việt theo **Unicode NFC + lowercase + gộp khoảng trắng**, dùng khóa `(model, dimensions, normalized_query)` **độc lập với bộ lọc SQL** (nên thao tác đổi khoảng giá/sắp xếp/phân trang luôn trúng cache), lưu vector bất biến (`tuple[float, ...]`), áp dụng **Singleflight (`threading.Event`)** gom nhiều request trùng đồng thời thành 1 lời gọi upstream duy nhất, và **không cache lỗi** để tránh giữ kết quả hỏng.
    - **HTTP Connection Pooling & Tách timeout:** Tái sử dụng kết nối TCP/TLS qua `httpx.Client` chia sẻ (`max_connections=30`, `max_keepalive=15`, `keepalive_expiry=30s`); tách timeout **fail-fast `5.0s`** (`EMBEDDING_SEARCH_READ_TIMEOUT_SECONDS`) cho luồng tìm kiếm trực tuyến khỏi timeout `30.0s` (`EMBEDDING_TIMEOUT_SECONDS`) của worker nền.
 
+![Sơ đồ Query Embedding Cache, Singleflight và HTTP Connection Pooling](docs/diagrams/embedding-cache-pool/query-embedding-cache-pool.png)
+
+*Xem chi tiết: [SVG vector](docs/diagrams/embedding-cache-pool/query-embedding-cache-pool.svg) · [Báo cáo benchmark chi tiết](docs/evaluations/embedding-cache-connection-pool-report.md).*
+
 ### 3.4 Trợ lý AI đa vai trò & Cơ chế HITL (`ecom-agent`)
 
 `ecom-agent` là dịch vụ FastAPI độc lập cung cấp trải nghiệm hội thoại đa vai trò dựa trên **OpenAI Responses API** (`client.responses.stream`) với kiến trúc hướng an toàn (**Read-only Tool Loop + HITL Write Actions**):
+
+![Kiến trúc dịch vụ AI Agent và cơ chế xác nhận HITL](docs/diagrams/agent-service/agent-service-architecture-preview.png)
+
+*Xem chi tiết: [PNG độ phân giải cao (4200×3100)](docs/diagrams/agent-service/agent-service-architecture.png) · [SVG vector](docs/diagrams/agent-service/agent-service-architecture.svg) · [File draw.io](docs/diagrams/agent-service/agent-service-architecture.drawio) · [Mô tả kiến trúc Agent](docs/diagrams/agent-service/README.md).*
 
 #### Luồng xử lý một lượt hội thoại
 
@@ -222,9 +209,25 @@ Mọi tool đều khai báo qua Pydantic và sinh tự động thành OpenAI str
 
 Xem tài liệu chuyên sâu tại [`ecom-agent/README.md`](ecom-agent/README.md).
 
+<details>
+<summary><strong>Xem sơ đồ tuần tự chi tiết của AI Agent (Hội thoại & Xác nhận HITL, Xử lý lỗi & Bảo toàn hội thoại)</strong></summary>
+
+#### Hội thoại và xác nhận thao tác Agent (HITL)
+![Sơ đồ tuần tự hội thoại và xác nhận thao tác Agent](docs/diagrams/sequence-merged/hinh_4_24.png)
+
+#### Agent xử lý lỗi upstream và bảo toàn hội thoại
+![Sơ đồ tuần tự Agent xử lý lỗi và bảo toàn hội thoại](docs/diagrams/sequence-merged/hinh_4_25.png)
+
+*Nguồn SVG/draw.io: [`docs/diagrams/sequence-merged/README.md`](docs/diagrams/sequence-merged/README.md).*
+</details>
+
 ### 3.5 Hệ gợi ý sản phẩm & Vòng đời MLOps (`ecom-recommendation`)
 
 `ecom-recommendation` là dịch vụ gợi ý sản phẩm lai có thể giải thích được, tách rời hoàn toàn khỏi CSDL nghiệp vụ của backend và quản lý đầy đủ vòng đời dữ liệu – huấn luyện – đánh giá – triển khai:
+
+![Luồng Recommendation MLOps và phục vụ gợi ý trực tuyến](docs/diagrams/recommendation-flow/recommendation-flow-preview.png)
+
+*Xem chi tiết: [PNG độ phân giải cao (4800×3050)](docs/diagrams/recommendation-flow/recommendation-flow.png) · [SVG vector](docs/diagrams/recommendation-flow/recommendation-flow.svg) · [File draw.io](docs/diagrams/recommendation-flow/recommendation-flow.drawio) · [Mô tả luồng Recommendation](docs/diagrams/recommendation-flow/README.md).*
 
 1. **Nguyên tắc dữ liệu (Purchase-only, không clickstream):**
    - Chỉ tính các dòng mua thuộc `shop_orders.status = 'DELIVERED'` (loại bỏ `PENDING`, `CONFIRMED`, `PROCESSING`, `SHIPPED`, `CANCELLED`).
@@ -245,6 +248,18 @@ Xem tài liệu chuyên sâu tại [`ecom-agent/README.md`](ecom-agent/README.md
 
 Xem tài liệu chuyên sâu tại [`ecom-recommendation/README.md`](ecom-recommendation/README.md).
 
+<details>
+<summary><strong>Xem sơ đồ tuần tự quy trình MLOps (Trích xuất Dataset & Huấn luyện mô hình trên Worker)</strong></summary>
+
+#### Trích xuất và hoàn tất dataset snapshot (Parquet staging)
+![Sơ đồ tuần tự trích xuất và hoàn tất dataset](docs/diagrams/sequence-merged/hinh_4_27.png)
+
+#### Gửi tác vụ huấn luyện và theo dõi trạng thái worker
+![Sơ đồ tuần tự huấn luyện và theo dõi tác vụ](docs/diagrams/sequence-merged/hinh_4_28.png)
+
+*Nguồn SVG/draw.io: [`docs/diagrams/sequence-merged/README.md`](docs/diagrams/sequence-merged/README.md).*
+</details>
+
 ---
 
 ## 4. Thiết kế cơ sở dữ liệu và lưu trữ
@@ -257,7 +272,11 @@ Hệ thống tách rõ 3 kho lưu trữ theo miền dữ liệu:
 | **Recommendation Metadata DB** | PostgreSQL 15 (Compose) / SQLite (Local) | **5 bảng** metadata riêng biệt: `recommendation_datasets`, `recommendation_training_jobs`, `recommendation_models`, `recommendation_deployments`, `recommendation_worker_heartbeats`. | Khởi tạo độc lập bởi `MetadataDatabase` trong `ecom-recommendation`. |
 | **Object Storage** | MinIO (S3-compatible) / `ARTIFACT_DIR` (Local) | Bucket `recommendation-artifacts` lưu dataset snapshots (JSON/Parquet) và model artifacts versioned. | Bucket & IAM policy tối thiểu (`recommendation-artifact-rw`) do `minio-init` tạo tự động. |
 
-Tổng cộng lược đồ dữ liệu toàn hệ thống gồm **45 bảng, 309 thuộc tính, 57 khóa ngoại SQL** và **4 tham chiếu logic** sang phân hệ Recommendation. Xem lược đồ ERD tổng thể và tài liệu kiểm chứng tại [`docs/diagrams/database-unified/README.md`](docs/diagrams/database-unified/README.md).
+Tổng cộng lược đồ dữ liệu toàn hệ thống gồm **45 bảng, 309 thuộc tính, 57 khóa ngoại SQL** và **4 tham chiếu logic** sang phân hệ Recommendation:
+
+![Lược đồ thực thể kết hợp tổng thể hệ thống NAOH (45 bảng)](docs/diagrams/database-unified/database-erd-unified.png)
+
+*Do ERD tổng thể gồm 45 bảng có mật độ cao, nên mở bản vector hoặc PDF khổ lớn để phóng to chi tiết cột và khóa ngoại: [SVG vector](docs/diagrams/database-unified/database-erd-unified.svg) · [PDF khổ A2 ngang](docs/diagrams/database-unified/database-erd-unified.pdf) · [File draw.io](docs/diagrams/database-unified/database-erd-unified.drawio) · [Quy ước & kiểm chứng schema](docs/diagrams/database-unified/README.md).*
 
 ---
 
@@ -342,7 +361,8 @@ Các phiên bản thư viện Python được khai báo theo khoảng trong từ
 │   ├── app/representation/api/v1/     # REST endpoints (datasets, training-jobs, models, deployments, recommendations)
 │   └── tests/                         # Unit, integration & E2E tests
 ├── docs/
-│   ├── diagrams/                      # Sơ đồ kiến trúc Agent, ERD tổng thể 45 bảng, Cache/Pool, Sequence diagrams
+│   ├── diagrams/                      # Bộ sơ đồ kiến trúc tổng thể, Agent Service, Recommendation MLOps,
+│   │                                  # Query Embedding Cache/Pool, ERD tổng thể 45 bảng và 7 sơ đồ tuần tự
 │   └── evaluations/                   # Báo cáo đánh giá 3 mốc (62 ca live) & dữ liệu benchmark Hybrid Search
 ├── infra/minio/                       # File license mount read-only vào MinIO container
 ├── .github/workflows/ci.yml           # CI 4 job độc lập (backend, agent, recommendation, frontend)
@@ -514,7 +534,7 @@ Phiên bản hiện tại phục vụ trình diễn và nghiên cứu khóa lu�
 - **Recommendation & MLOps (`ecom-recommendation`):** [`ecom-recommendation/README.md`](ecom-recommendation/README.md)
 - **Kịch bản Demo:** [`DEMO.md`](DEMO.md)
 - **Báo cáo đánh giá & Benchmark:** [`docs/evaluations/README.md`](docs/evaluations/README.md) · [`docs/evaluations/embedding-cache-connection-pool-report.md`](docs/evaluations/embedding-cache-connection-pool-report.md)
-- **Sơ đồ hệ thống & CSDL:** [`docs/diagrams/agent-system-overview.md`](docs/diagrams/agent-system-overview.md) · [`docs/diagrams/database-unified/README.md`](docs/diagrams/database-unified/README.md) · [`docs/diagrams/sequence-merged/README.md`](docs/diagrams/sequence-merged/README.md)
+- **Sơ đồ hệ thống & CSDL:** [`system-architecture`](docs/diagrams/system-architecture/README.md) · [`agent-service`](docs/diagrams/agent-service/README.md) · [`recommendation-flow`](docs/diagrams/recommendation-flow/README.md) · [`embedding-cache-pool`](docs/diagrams/embedding-cache-pool/query-embedding-cache-pool.svg) · [`database-unified`](docs/diagrams/database-unified/README.md) · [`sequence-merged`](docs/diagrams/sequence-merged/README.md)
 
 ### Tài liệu tham khảo
 
