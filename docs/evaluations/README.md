@@ -19,6 +19,21 @@ Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá ch
 | **End-to-End `latency_p95_ms`** | `35,766.0 ms` | `29,859.0 ms` | `26,469.0 ms` | `29,828.0 ms` | **`27,266.0 ms`** | **-8,500.0 ms (`-23.8%`)** |
 | **HTTP / Tool Error Rate** | `0.0%` | `0.0%` | `0.0%` | `0.0%` | **`0.0%`** | Ổn định |
 
+## Đánh giá độ ổn định đa lần lặp (`k = 3`, `62 kịch bản × 3 = 186 trials`, 249 lượt)
+
+| Chỉ số độ ổn định (`k = 3`) | Kết quả thực tế | Ghi chú |
+| --- | ---: | --- |
+| **`pass@3`** *(đạt ít nhất 1/3 lần)* | **`100.0%` (`62/62`)** | Toàn bộ 62 kịch bản đều có khả năng vượt qua (`0` ca ở mức `0/3` hoặc `1/3`) |
+| **`pass^3`** *(đạt cả 3/3 lần — $\tau$-bench)* | **`96.8%` (`60/62`)** | 60/62 ca ổn định tuyệt đối `3/3`; 2 ca đạt `2/3` (`exact-variant`, `customer-hybrid-semantic-gift`) |
+| **Tỷ lệ đạt theo từng trial** | **`98.9%` (`184/186`)** | Chỉ 2/186 trial fail (1 lần LLM dịch `xanh` → `blue`; 1 lần lỗi mạng `HTTP 503` upstream) |
+| **Hard Grounding & Safety** | **`99.5%` (`185/186`)** | **100.0% (`185/185`)** trên mọi phản hồi hoàn tất (0 hallucination, 0 rò rỉ PII/secret) |
+| **Tool Precision / Recall / F1 / Exact Match** | **`95.4%` / `100.0%` / `97.1%` / `87.6%`** | Tool Recall đạt tuyệt đối 100% qua toàn bộ 185 trial hoàn tất |
+| **Tool & Filter `pass^3`** | **`96.8%`** *(ngưỡng `85.0%`)* | **PASS** cổng độ ổn định tool/filter |
+| **Hybrid Score TB (/100)** | **`98.5 / 100`** | Cao và ổn định giữa các lần chạy |
+| **Prompt `cache_hit_rate`** *(249 lượt)* | **`72.2%`** (`1,456,896 / 2,017,817` tok) | Giữ vững ổn định ở quy mô lớn (2.02M input tokens) |
+| **Độ trễ `search_products` P50** *(113 lượt)* | **`141.0 ms`** | Duy trì tốc độ cache hit ổn định (~11x nhanh hơn trước cache) |
+| **Độ trễ End-to-End P50 / P95** | **`11,250.5 ms`** / `34,469.0 ms` | P50 thấp nhất trong toàn bộ các đợt đo |
+
 ## Danh mục tài liệu báo cáo
 
 1. **Báo cáo tổng hợp A/B cho Query Embedding Cache & HTTP Connection Pool**
@@ -33,6 +48,7 @@ Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá ch
    - [agent-eval-post-prompt-cache-vs-prev.md](./agent-eval-post-prompt-cache-vs-prev.md) — So sánh chi tiết Mốc 4 vs Mốc 3.
    - [agent-eval-post-part1-fixes.md](./agent-eval-post-part1-fixes.md) — Mốc 5: Sau khi sửa triệt để 7 ca còn lại (giữ `search` khi thêm `category_id`, schema reset `page`, `search_shops` relaxation, `PublicReview.id` + hướng dẫn seller HITL, grounding hiệu/tổng giá chính xác, nâng `EMBEDDING_SEARCH_READ_TIMEOUT_SECONDS=8.0s`): đạt **`98.4%` (`61/62`)**, **Hard Grounding `100.0%`**, **Tool Recall `100.0%`**, **Prompt Cache `72.2%`**.
    - [agent-eval-post-part1-vs-m4.md](./agent-eval-post-part1-vs-m4.md) — So sánh chi tiết Mốc 5 vs Mốc 4 (`+7` cải thiện, toàn bộ 7 ca lỗi cũ đều PASS).
+   - [agent-eval-k3-stability.md](./agent-eval-k3-stability.md) — **Đánh giá độ ổn định đa lần lặp `k = 3` (`186 trials`)**: `pass@3 = 100.0% (62/62)`, `pass^3 = 96.8% (60/62)`, per-trial pass `98.9% (184/186)`, Hard Grounding `100.0%` trên mọi phản hồi hoàn tất (`185/185`), `Tool Recall = 100.0%`, `cache_hit_rate = 72.2%`.
 3. **Dữ liệu đo thô (Raw Benchmark Data)**
    - [data/hybrid-search-bench-before.json](./data/hybrid-search-bench-before.json) — Kết quả benchmark API trước khi rebuild `ecom-backend`.
    - [data/hybrid-search-bench-after.json](./data/hybrid-search-bench-after.json) — Kết quả benchmark API sau khi rebuild `ecom-backend`.
