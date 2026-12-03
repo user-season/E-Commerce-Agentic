@@ -25,6 +25,37 @@ _SELLER_ACTION_TYPES = frozenset({
     "adjust_variant_stock",
 })
 
+_SHARED_GATEWAY_CLIENT: httpx.AsyncClient | None = None
+_SHARED_GATEWAY_TIMEOUT: float | None = None
+
+
+def get_shared_gateway_client(timeout: float) -> httpx.AsyncClient:
+    """Return a shared pooled AsyncClient for proxying requests to ecom-agent."""
+    global _SHARED_GATEWAY_CLIENT, _SHARED_GATEWAY_TIMEOUT
+    if (
+        _SHARED_GATEWAY_CLIENT is None
+        or _SHARED_GATEWAY_CLIENT.is_closed
+        or _SHARED_GATEWAY_TIMEOUT != timeout
+    ):
+        limits = httpx.Limits(
+            max_connections=50,
+            max_keepalive_connections=20,
+            keepalive_expiry=30.0,
+        )
+        _SHARED_GATEWAY_CLIENT = httpx.AsyncClient(timeout=timeout, limits=limits)
+        _SHARED_GATEWAY_TIMEOUT = timeout
+    return _SHARED_GATEWAY_CLIENT
+
+
+async def close_shared_gateway_client() -> None:
+    """Close the shared AsyncClient cleanly during FastAPI lifespan shutdown."""
+    global _SHARED_GATEWAY_CLIENT, _SHARED_GATEWAY_TIMEOUT
+    client = _SHARED_GATEWAY_CLIENT
+    _SHARED_GATEWAY_CLIENT = None
+    _SHARED_GATEWAY_TIMEOUT = None
+    if client is not None and not client.is_closed:
+        await client.aclose()
+
 
 def _agent_base_url() -> str:
     return get_settings().AGENT_BASE_URL.rstrip("/")
@@ -72,14 +103,14 @@ async def _proxy_json(
     timeout = get_settings().AGENT_TIMEOUT_SECONDS
     url = f"{_agent_base_url()}/api/v1{path}"
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            upstream = await client.request(
-                method,
-                url,
-                headers=_forward_headers(request, include_auth=include_auth),
-                json=json_body,
-                params=params,
-            )
+        client = get_shared_gateway_client(timeout)
+        upstream = await client.request(
+            method,
+            url,
+            headers=_forward_headers(request, include_auth=include_auth),
+            json=json_body,
+            params=params,
+        )
     except httpx.HTTPError as exc:
         logger.warning("Agent gateway request failed (%s %s): %s", method, path, exc)
         raise HTTPException(status_code=503, detail="Assistant service is temporarily unavailable") from None
@@ -106,19 +137,19 @@ async def _proxy_sse(
 
     async def _stream():
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                async with client.stream("POST", url, headers=headers, json=json_body) as upstream:
-                    if upstream.status_code >= 400:
-                        detail = (await upstream.aread()).decode("utf-8", errors="ignore")
-                        err_json = json.dumps(
-                            {"status": upstream.status_code, "detail": detail or "Assistant request failed"},
-                            ensure_ascii=False,
-                        )
-                        yield f"event: error\ndata: {err_json}\n\n".encode("utf-8")
-                        return
-                    async for chunk in upstream.aiter_bytes():
-                        if chunk:
-                            yield chunk
+            client = get_shared_gateway_client(timeout)
+            async with client.stream("POST", url, headers=headers, json=json_body) as upstream:
+                if upstream.status_code >= 400:
+                    detail = (await upstream.aread()).decode("utf-8", errors="ignore")
+                    err_json = json.dumps(
+                        {"status": upstream.status_code, "detail": detail or "Assistant request failed"},
+                        ensure_ascii=False,
+                    )
+                    yield f"event: error\ndata: {err_json}\n\n".encode("utf-8")
+                    return
+                async for chunk in upstream.aiter_bytes():
+                    if chunk:
+                        yield chunk
         except httpx.HTTPError as exc:
             logger.warning("Agent SSE gateway failed (%s): %s", path, exc)
             yield b'event: error\ndata: {"status": 503, "detail": "Assistant service is temporarily unavailable"}\n\n'

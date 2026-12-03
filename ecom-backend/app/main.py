@@ -1,14 +1,36 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from app.db.session import SessionLocal
 
 from app.api.router import api_router
 from app.core.config import get_settings
+from app.db.session import SessionLocal
+from app.modules.assistant.gateway_router import close_shared_gateway_client
+from app.modules.catalog.embedding_cache import reset_query_embedding_cache
+from app.modules.catalog.embedding_client import close_shared_embedding_http_client
 
 settings = get_settings()
-app = FastAPI(title=settings.APP_NAME, version="0.1.0", description="NAOH Marketplace REST API")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        yield
+    finally:
+        close_shared_embedding_http_client()
+        reset_query_embedding_cache()
+        await close_shared_gateway_client()
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version="0.1.0",
+    description="NAOH Marketplace REST API",
+    lifespan=lifespan,
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,

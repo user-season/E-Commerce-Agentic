@@ -141,22 +141,25 @@ def run_worker_loop(
     )
     ticks = 0
     error_backoff = 0.0
-    while not stop_requested:
-        ticks += 1
-        try:
-            with SessionLocal() as db:
-                embedded = process_embedding_tick(db, embedder=embedder, batch_size=batch_size)
-            if embedded > 0:
-                logger.info("Embedded %d approved product(s) using %s", embedded, embedder.model)
-            error_backoff = 0.0
-        except Exception as exc:
-            error_backoff = min(30.0, max(2.0, error_backoff * 2.0 or 2.0))
-            logger.warning("Embedding tick failed (%s); retrying in %.1fs", exc, error_backoff)
+    try:
+        while not stop_requested:
+            ticks += 1
+            try:
+                with SessionLocal() as db:
+                    embedded = process_embedding_tick(db, embedder=embedder, batch_size=batch_size)
+                if embedded > 0:
+                    logger.info("Embedded %d approved product(s) using %s", embedded, embedder.model)
+                error_backoff = 0.0
+            except Exception as exc:
+                error_backoff = min(30.0, max(2.0, error_backoff * 2.0 or 2.0))
+                logger.warning("Embedding tick failed (%s); retrying in %.1fs", exc, error_backoff)
 
-        if max_ticks is not None and ticks >= max_ticks:
-            break
-        sleep_seconds = error_backoff if error_backoff > 0 else max(0.2, poll_interval)
-        time.sleep(sleep_seconds)
+            if max_ticks is not None and ticks >= max_ticks:
+                break
+            sleep_seconds = error_backoff if error_backoff > 0 else max(0.2, poll_interval)
+            time.sleep(sleep_seconds)
+    finally:
+        embedder.close()
 
     logger.info("Embedding worker stopped.")
 

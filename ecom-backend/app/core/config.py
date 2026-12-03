@@ -84,6 +84,30 @@ class Settings(BaseSettings):
         default=30.0, gt=0, le=120,
         validation_alias=AliasChoices("EMBEDDING_TIMEOUT_SECONDS"),
     )
+    EMBEDDING_SEARCH_READ_TIMEOUT_SECONDS: float = Field(
+        default=5.0, gt=0, le=60,
+        validation_alias=AliasChoices("EMBEDDING_SEARCH_READ_TIMEOUT_SECONDS"),
+    )
+    EMBEDDING_CACHE_MAX_ENTRIES: int = Field(
+        default=2048, ge=0, le=50_000,
+        validation_alias=AliasChoices("EMBEDDING_CACHE_MAX_ENTRIES"),
+    )
+    EMBEDDING_CACHE_TTL_SECONDS: float = Field(
+        default=3600.0, ge=0, le=86_400,
+        validation_alias=AliasChoices("EMBEDDING_CACHE_TTL_SECONDS"),
+    )
+    EMBEDDING_POOL_MAX_CONNECTIONS: int = Field(
+        default=30, ge=1, le=200,
+        validation_alias=AliasChoices("EMBEDDING_POOL_MAX_CONNECTIONS"),
+    )
+    EMBEDDING_POOL_MAX_KEEPALIVE: int = Field(
+        default=15, ge=0, le=100,
+        validation_alias=AliasChoices("EMBEDDING_POOL_MAX_KEEPALIVE"),
+    )
+    EMBEDDING_POOL_KEEPALIVE_EXPIRY: float = Field(
+        default=30.0, gt=0, le=300,
+        validation_alias=AliasChoices("EMBEDDING_POOL_KEEPALIVE_EXPIRY"),
+    )
 
 
 @lru_cache

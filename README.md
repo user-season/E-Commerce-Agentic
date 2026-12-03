@@ -278,10 +278,24 @@ COD là phương thức checkout hiện có (`FREE_SHIPPING`, chưa tính phí v
 
 ## Tài liệu tham khảo
 
+### Kiến trúc Agent, Prompt Caching & Evaluation
 - OpenAI — Prompt Caching (tối ưu tiền tố tĩnh và giảm chi phí/độ trễ token): [Prompt Caching Guide](https://platform.openai.com/docs/guides/prompt-caching)
 - OpenAI — Structured Outputs (ép schema JSON nghiêm ngặt cho phản hồi và tool calling): [Structured Outputs Guide](https://platform.openai.com/docs/guides/structured-outputs)
 - Anthropic Engineering — Thiết kế kiến trúc Agent & tối ưu công cụ (Agent-Computer Interface): [Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents)
 - Anthropic Engineering — Khung đánh giá Agent đa tầng (`pass@k` / `pass^k`, hybrid graders, transcript review): [Demystifying Evals for AI Agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)
+
+### Hybrid Search, Query Embedding Caching & Concurrency
+- Baeza-Yates, Gionis, Junqueira, Murdock, Plachouras & Silvestri (SIGIR 2007) — *The Impact of Caching on Search Engines* (phân phối Zipf của truy vấn và hiệu quả caching tầng trung gian trong công cụ tìm kiếm).
+- Cormack, Clarke & Büttcher (SIGIR 2009) — *Reciprocal Rank Fusion outperforms Condorcet and Individual Rank Learning Methods* (nền tảng thuật toán RRF với $k=60$ trong tìm kiếm lai).
+- Fu Bang (ACL NLP-OSS 2023) — *GPTCache: An Open-Source Semantic Cache for LLM Applications Enabling Faster Answers and Cost Savings* ([ACL Anthology](https://aclanthology.org/2023.nlposs-1.24/)).
+- Waris Gill, Ali Anwar & Muhammad Ali Gulzar (2024, IEEE IPDPS) — *MeanCache: User-Centric Semantic Cache for Large Language Model Based Web Services* ([arXiv:2403.02694](https://arxiv.org/abs/2403.02694)).
+- Jin et al. (2024) — *RAGCache: Efficient Knowledge Caching for Retrieval-Augmented Generation* ([arXiv:2404.12457](https://arxiv.org/abs/2404.12457)).
+- Proximity (2025) — *Leveraging Approximate Caching for Faster Retrieval-Augmented Generation* ([arXiv:2503.05530](https://arxiv.org/abs/2503.05530)).
+- Vattani, Chierichetti & Lowenstein (VLDB 2015) — *Optimal Probabilistic Cache Stampede Prevention* (thuật toán XFetch & bài toán Cache Stampede / Thundering Herd).
+
+### HTTP Connection Pooling & Vòng đời Dịch vụ
+- HTTPX Official Documentation — Tái sử dụng kết nối TCP/TLS và cấu hình `httpx.Limits`: [Clients](https://www.python-httpx.org/advanced/clients/), [Resource Limits](https://www.python-httpx.org/advanced/resource-limits/)
+- FastAPI Official Documentation — Quản lý tài nguyên dùng chung theo vòng đời ứng dụng: [Lifespan Events](https://fastapi.tiangolo.com/advanced/events/)
 
 https://sreference.com/latency-percentiles/
 https://arxiv.org/pdf/2411.15594
