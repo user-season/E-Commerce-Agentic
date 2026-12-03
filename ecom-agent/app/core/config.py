@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     METADATA_CACHE_TTL_SECONDS: float = Field(default=300, ge=0, le=3600)
     TURN_TIMEOUT_SECONDS: float = Field(default=90, gt=0, le=300)
     PROMPT_VERSION: str = "v2.0"
+    ENABLE_INTENT_ROUTING: bool = False
 
     MAX_TOOL_ROUNDS: int = Field(default=5, ge=1, le=8)
     MAX_HISTORY_MESSAGES: int = Field(default=12, ge=2, le=40)

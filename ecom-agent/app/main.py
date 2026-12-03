@@ -71,7 +71,7 @@ async def lifespan(app: FastAPI):
         trace_exporter=trace_exporter,
         profile_registry=build_default_profile_registry(include_action_proposals=True),
         middlewares=build_default_middlewares(),
-        enable_intent_routing=True,
+        enable_intent_routing=settings.ENABLE_INTENT_ROUTING,
         summarizer=ConversationSummarizer(
             llm_gateway,
             model=settings.OPENAI_FALLBACK_MODEL or settings.OPENAI_MODEL,
