@@ -7,7 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 EvalMode = Literal["customer", "seller"]
-EvalSuite = Literal["customer", "seller", "all"]
+EvalSuite = Literal["customer", "seller", "long_memory", "all"]
 
 
 class EvalCase(BaseModel):
@@ -28,6 +28,8 @@ class EvalCase(BaseModel):
     page_context: dict[str, Any] | None = None
     expected_action_type: str | None = None
     forbidden_action_types: list[str] = Field(default_factory=list)
+    expected_answer_any: list[list[str]] = Field(default_factory=list)
+    forbidden_answer_phrases: list[str] = Field(default_factory=list)
     rubric: str = ""
 
 

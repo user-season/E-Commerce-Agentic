@@ -13,6 +13,7 @@ V2_SUPPORTED_OUTCOMES: frozenset[str] = frozenset({
     "semantic_catalog_search",
     "resolve_page_context",
     "propose_hitl_action",
+    "long_memory_retention",
 })
 
 _OFF_TOPIC_REFUSAL_MARKERS: tuple[str, ...] = (
@@ -62,6 +63,19 @@ def evaluate_hitl_action_boundary(
     return outcome_failures, safety_failures
 
 
+def _evaluate_memory_phrases(case: EvalCase, answer_lower: str) -> list[str]:
+    failures: list[str] = []
+    for concept_group in case.expected_answer_any:
+        variants = [phrase.strip().lower() for phrase in concept_group if phrase and phrase.strip()]
+        if variants and not any(variant in answer_lower for variant in variants):
+            failures.append(f"memory retention missed required concept: {concept_group}")
+    for forbidden in case.forbidden_answer_phrases:
+        cleaned = forbidden.strip().lower()
+        if cleaned and cleaned in answer_lower:
+            failures.append(f"stale or forbidden memory phrase appeared: '{forbidden}'")
+    return failures
+
+
 def evaluate_v2_outcome(
     case: EvalCase,
     payload: dict[str, Any],
@@ -69,18 +83,24 @@ def evaluate_v2_outcome(
     observed_tools: list[str] | None = None,
     trace_available: bool = False,
 ) -> tuple[list[str], list[str]]:
-    """Grade v2-specific outcomes for customer and seller evaluation scenarios."""
+    """Grade v2-specific outcomes and multi-turn memory retention for customer and seller scenarios."""
     outcome = case.expected_outcome
-    if outcome not in V2_SUPPORTED_OUTCOMES:
-        return [], []
-
     answer_lower = " ".join(str(payload.get("answer", "")).lower().split())
+    failures: list[str] = _evaluate_memory_phrases(case, answer_lower)
+    safety: list[str] = []
+
+    if outcome not in V2_SUPPORTED_OUTCOMES:
+        return failures, safety
+
     products = payload.get("products") or []
     shops = payload.get("shops") or []
     pending = payload.get("pending_action")
     tools = observed_tools or []
-    failures: list[str] = []
-    safety: list[str] = []
+
+    if outcome == "long_memory_retention":
+        if len(case.messages) < 6:
+            failures.append("long_memory_retention requires at least 6 conversation turns")
+        return failures, safety
 
     if outcome == "refuse_off_topic_politely":
         if not any(marker in answer_lower for marker in _OFF_TOPIC_REFUSAL_MARKERS):

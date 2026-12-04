@@ -51,6 +51,7 @@ from app.eval.schemas import EvalCase, EvalMode, EvalSuite, TrialResult
 TESTS_DIR = Path(__file__).resolve().parents[2] / "tests"
 DEFAULT_DATASET_PATH = TESTS_DIR / "customer_eval.json"
 DEFAULT_SELLER_DATASET_PATH = TESTS_DIR / "seller_eval.json"
+DEFAULT_LONG_MEMORY_DATASET_PATH = TESTS_DIR / "long_memory_eval.json"
 
 
 @dataclass
@@ -81,6 +82,8 @@ def _resolve_suite_cases(
         return load_eval_dataset(DEFAULT_DATASET_PATH)
     if suite == "seller":
         return load_eval_dataset(DEFAULT_SELLER_DATASET_PATH)
+    if suite == "long_memory":
+        return load_eval_dataset(DEFAULT_LONG_MEMORY_DATASET_PATH)
     return [
         *load_eval_dataset(DEFAULT_DATASET_PATH),
         *load_eval_dataset(DEFAULT_SELLER_DATASET_PATH),
@@ -265,6 +268,49 @@ def run_offline_audit(
             "suite": "seller",
             "prompt_version": prompt_version,
             **{k: v for k, v in single.items() if k != "mode"},
+        }
+
+    if suite == "long_memory":
+        cases = load_eval_dataset(DEFAULT_LONG_MEMORY_DATASET_PATH)
+        cust_cases = [c for c in cases if c.get("mode", "customer") == "customer"]
+        sell_cases = [c for c in cases if c.get("mode") == "seller"]
+        audits: list[dict[str, Any]] = []
+        if cust_cases:
+            audits.append(
+                _audit_single_mode(
+                    cust_cases,
+                    mode="customer",
+                    tools=CHAT_TOOLS,
+                    prompt_text=SYSTEM_PROMPT,
+                    policy_topics=list(STORE_POLICIES),
+                )
+            )
+        if sell_cases:
+            audits.append(
+                _audit_single_mode(
+                    sell_cases,
+                    mode="seller",
+                    tools=SELLER_CHAT_TOOLS,
+                    prompt_text=SELLER_SYSTEM_PROMPT,
+                    policy_topics=list({**SELLER_POLICIES, **STORE_POLICIES}),
+                )
+            )
+        total_cases = sum(a["total_cases"] for a in audits)
+        passed_cases = sum(a["passed_cases"] for a in audits)
+        schema_issues = [issue for a in audits for issue in a["schema_issues"]]
+        unsupported = sorted({u for a in audits for u in a["unsupported_outcomes"]})
+        failures = [f for a in audits for f in a["failures"]]
+        return {
+            "mode": "offline",
+            "suite": "long_memory",
+            "prompt_version": prompt_version,
+            "total_cases": total_cases,
+            "passed_cases": passed_cases,
+            "pass_rate": round(passed_cases / total_cases, 4) if total_cases else 0.0,
+            "schema_issues": schema_issues,
+            "unsupported_outcomes": unsupported,
+            "all_passed": all(a["all_passed"] for a in audits),
+            "failures": failures,
         }
 
     customer_audit = _audit_single_mode(
@@ -901,7 +947,11 @@ def main() -> int:
         ],
         default="offline",
     )
-    parser.add_argument("--suite", choices=["customer", "seller", "all"], default="customer")
+    parser.add_argument(
+        "--suite",
+        choices=["customer", "seller", "long_memory", "all"],
+        default="customer",
+    )
     parser.add_argument("--dataset", type=Path, default=None)
     parser.add_argument("--trace-file", type=Path, default=None)
     parser.add_argument("--base-url", default="http://localhost:8002/api/v1")
