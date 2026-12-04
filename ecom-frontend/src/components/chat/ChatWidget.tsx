@@ -34,8 +34,10 @@ import "../../styles/chat-actions.css";
 
 export function ChatWidget({
   onActionSuccess,
+  defaultMode,
 }: {
   onActionSuccess?: (actionType: string) => void;
+  defaultMode?: ChatMode;
 } = {}) {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -56,7 +58,7 @@ export function ChatWidget({
   const [isExpanded, setIsExpanded] = useState(false);
   const [selectedMode, setSelectedMode] = useState<ChatMode | null>(null);
 
-  const chatMode: ChatMode = resolveActiveChatMode(selectedMode, allowedModes);
+  const chatMode: ChatMode = resolveActiveChatMode(selectedMode ?? defaultMode ?? null, allowedModes);
   const meta = getModeMeta(chatMode);
 
   const requestVersion = useRef(0);

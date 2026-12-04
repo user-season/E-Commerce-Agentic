@@ -10,6 +10,7 @@ const seam = vi.hoisted(() => ({
 
 vi.mock("../src/app/providers/AuthProvider", () => ({
   useAuth: () => ({
+    isAuthenticated: true,
     user: {
       id: "admin-1",
       name: "Admin NAOH",
@@ -52,6 +53,7 @@ describe("AdminLayout and AdminUi", () => {
     expect(html).toContain("admin@naoh.shop");
     expect(html).toContain("Kiểm duyệt sản phẩm");
     expect(html).toContain("Moderation Body");
+    expect(html).toContain("Mở trợ lý quản trị");
   });
 
   it("renders active admin toast notifications inside the admin shell", () => {

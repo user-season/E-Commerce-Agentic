@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../../app/providers/AuthProvider";
 import { useShop } from "../../../app/providers/ShopProvider";
+import { ChatWidget } from "../../../components/chat/ChatWidget";
 import { ToastViewport } from "../../../components/ui/ToastViewport";
 import { toast } from "../../../lib/toast";
 import { initials } from "./AdminUi";
@@ -226,6 +227,8 @@ export function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      <ChatWidget key={auth.user?.id ?? "anonymous"} defaultMode="admin" />
 
       <ToastViewport
         legacyMessage={shop.toast}
