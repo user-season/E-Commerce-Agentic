@@ -56,7 +56,7 @@ export function StorefrontLayout() {
       <Footer />
       <CartDrawer open={open} onClose={() => setOpen(false)} />
       <ChatWidget
-        key={auth.user?.id ?? "guest"}
+        key={auth.user?.id ?? "anonymous"}
         onActionSuccess={(actionType) => {
           if (actionType === "add_to_cart") {
             void shop.refreshCart?.();

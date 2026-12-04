@@ -1,4 +1,4 @@
-"""Customer, seller, guest, admin, and HITL proposal tool registries."""
+"""Customer, seller, admin, and HITL proposal tool registries."""
 
 from app.application.actions.proposals import (
     CUSTOMER_PROPOSAL_REGISTRY,

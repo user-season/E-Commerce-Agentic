@@ -706,7 +706,7 @@
           "opt [người dùng xác nhận đề xuất]"
         ]
       ],
-      "note": "Hủy đề xuất không gửi cập nhật. Hội thoại xác thực được lưu khi lượt hoàn tất; khách vãng lai dùng lịch sử tạm thời.",
+      "note": "Hủy đề xuất không gửi cập nhật. Hội thoại xác thực được lưu khi lượt hoàn tất.",
       "width": 1100,
       "height": 1587,
       "font_size": 24,

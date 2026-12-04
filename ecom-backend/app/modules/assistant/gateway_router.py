@@ -78,12 +78,11 @@ def _ensure_action_allowed(db: DB, user_id: UUID, action_type: str) -> None:
             raise HTTPException(status_code=403, detail="Seller role required for this action")
 
 
-def _forward_headers(request: Request, *, include_auth: bool = True) -> dict[str, str]:
+def _forward_headers(request: Request) -> dict[str, str]:
     headers: dict[str, str] = {}
-    if include_auth:
-        auth = request.headers.get("authorization")
-        if auth:
-            headers["Authorization"] = auth
+    auth = request.headers.get("authorization")
+    if auth:
+        headers["Authorization"] = auth
     forwarded = request.headers.get("x-forwarded-for")
     client_ip = forwarded or (request.client.host if request.client else "")
     if client_ip:
@@ -98,7 +97,6 @@ async def _proxy_json(
     *,
     json_body: dict[str, Any] | None = None,
     params: dict[str, Any] | None = None,
-    include_auth: bool = True,
 ) -> Response:
     timeout = get_settings().AGENT_TIMEOUT_SECONDS
     url = f"{_agent_base_url()}/api/v1{path}"
@@ -107,7 +105,7 @@ async def _proxy_json(
         upstream = await client.request(
             method,
             url,
-            headers=_forward_headers(request, include_auth=include_auth),
+            headers=_forward_headers(request),
             json=json_body,
             params=params,
         )
@@ -129,11 +127,10 @@ async def _proxy_sse(
     request: Request,
     *,
     json_body: dict[str, Any],
-    include_auth: bool = True,
 ) -> StreamingResponse:
     timeout = get_settings().AGENT_TIMEOUT_SECONDS
     url = f"{_agent_base_url()}/api/v1{path}"
-    headers = {**_forward_headers(request, include_auth=include_auth), "Accept": "text/event-stream"}
+    headers = {**_forward_headers(request), "Accept": "text/event-stream"}
 
     async def _stream():
         try:

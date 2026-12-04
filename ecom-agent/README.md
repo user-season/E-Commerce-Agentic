@@ -34,7 +34,7 @@ ecom-agent (FastAPI :8002)
    |      * HistoryCompactorMiddleware -> bơm running_summary/pinned_facts, cắt lịch sử cũ
    |      * PageContextMiddleware -> bơm pathname/product_id/shop_id/order_id đang xem
    |      * GuardrailsMiddleware.before_turn() -> nhắc nhở phòng chống prompt injection
-   |-- Dynamic Intent Router (enable_intent_routing=True) -> thu hẹp tool cho customer khi rõ ý định
+   |-- Dynamic Intent Router (mặc định ENABLE_INTENT_ROUTING=False để cố định Prompt Cache prefix; có thể bật tùy chọn)
    |
    +--> Vòng lặp LLM (TurnRunner -> OpenAIResponsesGateway -> responses.stream, tối đa MAX_TOOL_ROUNDS)
    |       |-- Retry backoff cho lỗi tạm thời & fallback sang OPENAI_FALLBACK_MODEL (trước khi stream)
@@ -417,7 +417,7 @@ python -m app.eval.runner --mode calibration-score --input ./eval_reports/v2.jso
 ## Giới hạn hiện tại
 
 - **Phạm vi hành động ghi có kiểm soát (HITL):** Chỉ hỗ trợ 8 hành động có xác nhận cho `customer` và `seller` (chưa hỗ trợ checkout tự động, đổi địa chỉ hay hành động ghi ở chế độ `admin`).
-- **Yêu cầu đăng nhập:** Mọi endpoint chat/action/feedback yêu cầu access token hợp lệ; chưa hỗ trợ phiên chat cho khách (guest).
+- **Yêu cầu đăng nhập:** Mọi endpoint chat/action/feedback chỉ hỗ trợ người dùng đã đăng nhập (`customer`, `seller`, `admin`) với access token hợp lệ (không hỗ trợ chatbot cho khách chưa đăng nhập).
 - **Rate limiter & conversation lock trong bộ nhớ:** `UserRateLimiter` và `InMemoryConversationLockManager` lưu theo process, chưa chia sẻ qua Redis khi chạy nhiều replica.
 - **Chính sách lưu tĩnh & không có Text-to-SQL:** Mọi truy vấn dữ liệu đi qua REST API đã định nghĩa sẵn của `ecom-backend`; chính sách được lưu tĩnh trong `app/domain/policies.py` thay vì hệ thống RAG/CMS động.
 - **Yêu cầu OpenAI Responses API:** `OpenAIResponsesGateway` gọi `client.responses.stream(...)`; provider LLM cần hỗ trợ Responses API và strict JSON Schema.

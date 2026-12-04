@@ -517,7 +517,7 @@ Phiên bản hiện tại phục vụ trình diễn và nghiên cứu khóa lu�
 - **Xác thực & quản trị nâng cao:** Đã có đăng nhập mật khẩu và Google OAuth, nhưng chưa có OTP điện thoại, gửi email xác minh thực, quên/đặt lại mật khẩu, 2FA, đăng nhập rate-limit riêng hay phân quyền động chi tiết cho nhân viên shop, KYC và quy trình khiếu nại/đổi trả hoàn tiền phía backend.
 - **Giao tiếp thời gian thực & media:** Tin nhắn shop–khách đang dùng REST (chưa có WebSocket push), thông báo mới ở dạng in-app (chưa gửi email/push ngoài), chưa có API upload ảnh sản phẩm/đánh giá lên S3/MinIO và chưa có đồng bộ giỏ hàng cho guest.
 - **AI Assistant & tìm kiếm:**
-  - Chế độ chat yêu cầu người dùng đã đăng nhập (chưa hỗ trợ guest chat); HITL hiện hỗ trợ 8 hành động có xác nhận cho `customer`/`seller` (chưa có checkout tự động hay thao tác ghi cho `admin`).
+  - Trợ lý AI chỉ hỗ trợ người dùng đã đăng nhập (`customer`, `seller`, `admin`); HITL hiện hỗ trợ 8 hành động có xác nhận cho `customer`/`seller` (chưa có checkout tự động hay thao tác ghi cho `admin`).
   - Chính sách sàn lưu tĩnh trong `ecom-agent/app/domain/policies.py` thay vì RAG/CMS động.
   - `QueryEmbeddingCache`, `UserRateLimiter` và `InMemoryConversationLockManager` đang lưu trong bộ nhớ tiến trình — cần chuyển sang **Redis** khi triển khai nhiều replica.
   - `EMBEDDING_SEARCH_READ_TIMEOUT_SECONDS` mặc định `5.0s` có thể cân nhắc nâng lên ~`8.0s` để giảm tỷ lệ fallback khi cold miss trên upstream OpenRouter.

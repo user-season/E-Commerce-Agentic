@@ -55,13 +55,12 @@ _SELLER_HITL_BOUNDARY = (
 
 @dataclass(frozen=True)
 class AgentProfile:
-    """Declarative configuration for a single assistant mode (customer, seller, admin, guest)."""
+    """Declarative configuration for a single authenticated assistant mode (customer, seller, admin)."""
 
     mode: str
     system_prompt: str
     tool_registry: ToolRegistry
     response_format: dict[str, Any] = field(default_factory=lambda: FINAL_RESPONSE_FORMAT)
-    requires_auth: bool = True
     max_tool_rounds: int | None = None
 
 
@@ -97,7 +96,7 @@ def build_default_profile_registry(
     seller_tools: ToolRegistry | None = None,
     include_action_proposals: bool = False,
 ) -> AgentProfileRegistry:
-    """Build the registry containing `customer`, `seller`, `admin`, and `guest` profiles."""
+    """Build the registry containing `customer`, `seller`, and `admin` profiles."""
     resolved_customer_tools = customer_tools or (
         CUSTOMER_ACTION_TOOL_REGISTRY if include_action_proposals else DEFAULT_TOOL_REGISTRY
     )

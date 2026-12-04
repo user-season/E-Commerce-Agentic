@@ -1,4 +1,4 @@
-"""Unit tests for v2 Agent features: middlewares, HITL actions, search fallback, guest & admin modes."""
+"""Unit tests for v2 Agent features: middlewares, HITL actions, search fallback, and admin mode."""
 
 from __future__ import annotations
 

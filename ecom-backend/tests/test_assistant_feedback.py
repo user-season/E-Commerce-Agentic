@@ -98,7 +98,7 @@ def test_backend_gateway_enforces_roles_before_forwarding_to_agent(client, db, m
 
     forwarded: list[tuple[str, str]] = []
 
-    async def _fake_proxy(method, path, request, *, json_body=None, params=None, include_auth=True):
+    async def _fake_proxy(method, path, request, *, json_body=None, params=None):
         forwarded.append((method, path))
         return Response(content='{"ok": true}', status_code=200, media_type="application/json")
 
