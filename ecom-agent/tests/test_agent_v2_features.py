@@ -166,6 +166,54 @@ def test_hitl_proposal_records_pending_action_and_executor_runs_it():
     assert len(calls) == 1
 
 
+def test_seller_hitl_actions_use_backend_routes_and_shop_id():
+    import httpx
+
+    from app.infrastructure.backend.actions import BackendActionsClient
+
+    shop_id = uuid4()
+    order_id = uuid4()
+    review_id = uuid4()
+    conv_id = uuid4()
+    seen: list[tuple[str, str, dict | None]] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode()) if request.content else None
+        seen.append((request.method, request.url.path, body))
+        return httpx.Response(200, json={"ok": True})
+
+    async def scenario():
+        ctx = ToolContext(catalog=SimpleNamespace(), state=ConversationState())
+        proposed = await SELLER_PROPOSAL_REGISTRY.dispatch(
+            "propose_reply_review",
+            json.dumps({"shop_id": str(shop_id), "review_id": str(review_id), "reply": "Cảm ơn bạn!"}),
+            ctx,
+        )
+        assert not proposed.had_error
+        assert ctx.pending_action is not None
+        assert ctx.pending_action.payload["shop_id"] == str(shop_id)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            executor = ActionExecutor(BackendActionsClient(http, "http://backend.test/api/v1"))
+            for action_type, payload in [
+                ("advance_shop_order", {"shop_order_id": str(order_id)}),
+                ("reply_review", ctx.pending_action.payload),
+                ("send_conversation_reply", {"conversation_id": str(conv_id), "body": "Shop hỗ trợ ngay"}),
+            ]:
+                res = await executor.execute(
+                    request=ActionExecuteRequest(action_id=uuid4(), action_type=action_type, payload=payload),
+                    access_token="tok",
+                )
+                assert res.success is True, res.message
+
+    asyncio.run(scenario())
+    assert seen == [
+        ("POST", f"/api/v1/seller/shop-orders/{order_id}/advance", None),
+        ("POST", f"/api/v1/seller/shops/{shop_id}/reviews/{review_id}/reply", {"reply": "Cảm ơn bạn!"}),
+        ("POST", f"/api/v1/messages/conversations/{conv_id}/messages", {"body": "Shop hỗ trợ ngay"}),
+    ]
+
+
 def test_profile_registry_includes_authenticated_modes_only():
     registry = build_default_profile_registry(include_action_proposals=True)
     assert registry.get("guest") is None

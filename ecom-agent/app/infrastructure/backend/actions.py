@@ -83,14 +83,20 @@ class BackendActionsClient:
     async def advance_shop_order(self, access_token: str, shop_order_id: UUID) -> dict[str, Any]:
         return await self._request(
             "POST",
-            f"/seller/orders/{shop_order_id}/advance",
+            f"/seller/shop-orders/{shop_order_id}/advance",
             access_token=access_token,
         )
 
-    async def reply_review(self, access_token: str, review_id: UUID, reply: str) -> dict[str, Any]:
+    async def reply_review(
+        self,
+        access_token: str,
+        shop_id: UUID,
+        review_id: UUID,
+        reply: str,
+    ) -> dict[str, Any]:
         return await self._request(
             "POST",
-            f"/seller/reviews/{review_id}/reply",
+            f"/seller/shops/{shop_id}/reviews/{review_id}/reply",
             access_token=access_token,
             json_body={"reply": reply},
         )
@@ -103,7 +109,7 @@ class BackendActionsClient:
     ) -> dict[str, Any]:
         return await self._request(
             "POST",
-            f"/conversations/{conversation_id}/messages",
+            f"/messages/conversations/{conversation_id}/messages",
             access_token=access_token,
             json_body={"body": body},
         )

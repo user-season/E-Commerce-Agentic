@@ -88,11 +88,12 @@ class ActionExecutor:
             return data, "Đã chuyển trạng thái đơn hàng thành công."
 
         if action_type == "reply_review":
+            shop_id = _require_uuid(payload, "shop_id")
             review_id = _require_uuid(payload, "review_id")
             reply = str(payload.get("reply", "")).strip()
             if len(reply) < 2:
                 raise CatalogRequestError("Nội dung phản hồi đánh giá quá ngắn.")
-            data = await self._backend.reply_review(access_token, review_id, reply)
+            data = await self._backend.reply_review(access_token, shop_id, review_id, reply)
             return data, "Đã gửi phản hồi đánh giá cho khách hàng."
 
         if action_type == "send_conversation_reply":

@@ -47,6 +47,7 @@ class _AdvanceOrderArgs(BaseModel):
 
 class _ReplyReviewArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    shop_id: UUID
     review_id: UUID
     reply: str = Field(min_length=2, max_length=1000)
 
@@ -135,7 +136,11 @@ async def _propose_reply_review(arguments: dict[str, Any], ctx: ToolContext) -> 
         action_type="reply_review",
         title="Gửi phản hồi đánh giá",
         summary=f"Phản hồi đánh giá: \"{args.reply[:180]}\"",
-        payload={"review_id": str(args.review_id), "reply": args.reply},
+        payload={
+            "shop_id": str(args.shop_id),
+            "review_id": str(args.review_id),
+            "reply": args.reply,
+        },
     ))
 
 
