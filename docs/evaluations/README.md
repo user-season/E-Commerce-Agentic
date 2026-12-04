@@ -34,6 +34,18 @@ Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá ch
 | **Độ trễ `search_products` P50** *(113 lượt)* | **`141.0 ms`** | Duy trì tốc độ cache hit ổn định (~11x nhanh hơn trước cache) |
 | **Độ trễ End-to-End P50 / P95** | **`11,250.5 ms`** / `34,469.0 ms` | P50 thấp nhất trong toàn bộ các đợt đo |
 
+## Đánh giá Hội thoại dài (7–10 lượt) & Trí nhớ / Tóm tắt ngữ cảnh (`suite = long_memory`, 8 kịch bản, 65 lượt)
+
+| Chỉ số (`long_memory`) | Kết quả thực tế | Ghi chú |
+| --- | ---: | --- |
+| **Release Gate (Tầng 1)** | **`PASS`** | Đạt toàn bộ 4/4 tiêu chí cổng phát hành Tầng 1 |
+| **Pass Rate (8 kịch bản 7–10 lượt)** | **`100.0%` (`8/8`)** | Đạt cả 8 năng lực: Recall, Knowledge Update, Filter Funnel, Long-Range HITL, Sharded Synthesis, Safety, Seller Threshold, Double/Triple Compaction |
+| **Hard Grounding & Safety** | **`100.0%` (`8/8`)** | 0 hallucination, 0 rò rỉ dữ liệu, giữ vững ranh giới read-only ở lượt 7–10 |
+| **Tool Recall / F1 / `pass^1`** | **`100.0%` / `94.5%` / `100.0%`** | Gọi đúng công cụ và giữ chính xác bộ lọc/tham số sau eviction |
+| **Hybrid Score TB (/100)** | **`98.3 / 100`** | Không suy giảm chất lượng trên hội thoại dài |
+| **Kiểm chứng nén ngữ cảnh (PostgreSQL)** | **`4/14` → `12/20` messages** | `ConversationSummarizer` chạy đủ 1–3 chu kỳ, `pinned_facts` lưu 5–10 dữ kiện bền vững; token lượt 10 giữ ổn định `~8.2K–9.2K` |
+| **Prompt `cache_hit_rate` (65 lượt)** | **`69.2%`** (`373,888 / 540,343` tok) | Giữ hiệu quả KV cache cao ngay cả khi có tóm tắt cuộn |
+
 ## Danh mục tài liệu báo cáo
 
 1. **Báo cáo tổng hợp A/B cho Query Embedding Cache & HTTP Connection Pool**
@@ -49,6 +61,10 @@ Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá ch
    - [agent-eval-post-part1-fixes.md](./agent-eval-post-part1-fixes.md) — Mốc 5: Sau khi sửa triệt để 7 ca còn lại (giữ `search` khi thêm `category_id`, schema reset `page`, `search_shops` relaxation, `PublicReview.id` + hướng dẫn seller HITL, grounding hiệu/tổng giá chính xác, nâng `EMBEDDING_SEARCH_READ_TIMEOUT_SECONDS=8.0s`): đạt **`98.4%` (`61/62`)**, **Hard Grounding `100.0%`**, **Tool Recall `100.0%`**, **Prompt Cache `72.2%`**.
    - [agent-eval-post-part1-vs-m4.md](./agent-eval-post-part1-vs-m4.md) — So sánh chi tiết Mốc 5 vs Mốc 4 (`+7` cải thiện, toàn bộ 7 ca lỗi cũ đều PASS).
    - [agent-eval-k3-stability.md](./agent-eval-k3-stability.md) — **Đánh giá độ ổn định đa lần lặp `k = 3` (`186 trials`)**: `pass@3 = 100.0% (62/62)`, `pass^3 = 96.8% (60/62)`, per-trial pass `98.9% (184/186)`, Hard Grounding `100.0%` trên mọi phản hồi hoàn tất (`185/185`), `Tool Recall = 100.0%`, `cache_hit_rate = 72.2%`.
-3. **Dữ liệu đo thô (Raw Benchmark Data)**
+3. **Báo cáo Đánh giá Hội thoại dài (7–10 lượt) & Trí nhớ ngữ cảnh**
+   - [long-memory-compaction-report.md](./long-memory-compaction-report.md) — Báo cáo phân tích chi tiết 8 kịch bản dài (65 lượt), kết quả **`8/8 (100.0%)` Release Gate `PASS`**, kiểm chứng hộp trắng `running_summary` / `pinned_facts` từ PostgreSQL và đường cong chặn ngưỡng token.
+   - [agent-eval-long-memory.md](./agent-eval-long-memory.md) — Báo cáo chuẩn hóa sinh bởi `app.eval.runner --suite long_memory`.
+4. **Dữ liệu đo thô (Raw Benchmark Data)**
    - [data/hybrid-search-bench-before.json](./data/hybrid-search-bench-before.json) — Kết quả benchmark API trước khi rebuild `ecom-backend`.
    - [data/hybrid-search-bench-after.json](./data/hybrid-search-bench-after.json) — Kết quả benchmark API sau khi rebuild `ecom-backend`.
+   - [data/long-memory-state-audit.json](./data/long-memory-state-audit.json) — Dữ liệu hộp trắng `running_summary`, `pinned_facts`, `summarized_messages` và `per_turn_input_tokens` của 8 phiên hội thoại dài.
