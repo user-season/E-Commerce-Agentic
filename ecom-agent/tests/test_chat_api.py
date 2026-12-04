@@ -12,11 +12,14 @@ from app.core.config import Settings, get_settings
 from app.domain.chat import ChatResponse
 from app.representation.api.v1.v1_routes import router
 
+TEST_AGENT_KEY = "test-agent-gateway-key-32-bytes-long"
+
 
 def _make_app(service, **setting_overrides):
     settings = Settings(**{
         "OPENAI_API_KEY": "test-key",
         "JWT_SECRET": "test-secret-with-at-least-32-bytes-long",
+        "AGENT_API_KEY": TEST_AGENT_KEY,
         **setting_overrides,
     })
     app = FastAPI()
@@ -24,6 +27,13 @@ def _make_app(service, **setting_overrides):
     app.dependency_overrides[get_settings] = lambda: settings
     app.state.chat_service = service
     return app, settings.JWT_SECRET.get_secret_value()
+
+
+def _auth_headers(token: str, agent_key: str | None = TEST_AGENT_KEY) -> dict[str, str]:
+    headers = {"Authorization": f"Bearer {token}"}
+    if agent_key is not None:
+        headers["X-Agent-API-Key"] = agent_key
+    return headers
 
 
 def _access_token(secret: str, user_id=None, token_type: str = "access") -> str:
@@ -38,16 +48,45 @@ def _access_token(secret: str, user_id=None, token_type: str = "access") -> str:
     )
 
 
+def test_chat_endpoint_requires_valid_agent_api_key():
+    app, secret = _make_app(SimpleNamespace())
+    token = _access_token(secret)
+
+    with TestClient(app) as client:
+        assert client.post(
+            "/api/v1/chat/messages",
+            json={"message": "hi"},
+            headers={"Authorization": f"Bearer {token}"},
+        ).status_code == 401
+        assert client.post(
+            "/api/v1/chat/messages",
+            json={"message": "hi"},
+            headers=_auth_headers(token, agent_key="wrong-key"),
+        ).status_code == 401
+
+    unconfigured_app, unconfigured_secret = _make_app(SimpleNamespace(), AGENT_API_KEY="")
+    with TestClient(unconfigured_app) as client:
+        assert client.post(
+            "/api/v1/chat/messages",
+            json={"message": "hi"},
+            headers=_auth_headers(_access_token(unconfigured_secret)),
+        ).status_code == 503
+
+
 def test_chat_endpoint_requires_valid_backend_access_token():
     app, secret = _make_app(SimpleNamespace())
 
     with TestClient(app) as client:
-        assert client.post("/api/v1/chat/messages", json={"message": "hi"}).status_code == 401
+        assert client.post(
+            "/api/v1/chat/messages",
+            json={"message": "hi"},
+            headers={"X-Agent-API-Key": TEST_AGENT_KEY},
+        ).status_code == 401
         token = _access_token(secret, token_type="refresh")
         response = client.post(
             "/api/v1/chat/messages",
             json={"message": "hi"},
-            headers={"Authorization": f"Bearer {token}"},
+            headers=_auth_headers(token),
         )
     assert response.status_code == 401
 
@@ -60,7 +99,7 @@ def test_chat_endpoint_rejects_unconfigured_jwt_secret():
         response = client.post(
             "/api/v1/chat/messages",
             json={"message": "hi"},
-            headers={"Authorization": f"Bearer {token}"},
+            headers=_auth_headers(token),
         )
     assert response.status_code == 503
 
@@ -84,7 +123,7 @@ def test_chat_endpoint_passes_authenticated_request_to_service():
         response = client.post(
             "/api/v1/chat/messages",
             json={"message": "Xin chào", "conversation_id": str(conversation_id)},
-            headers={"Authorization": f"Bearer {token}"},
+            headers=_auth_headers(token),
         )
 
     assert response.status_code == 200
@@ -119,7 +158,7 @@ def test_chat_endpoint_maps_unfinished_response_to_service_unavailable(caplog):
         response = client.post(
             "/api/v1/chat/messages",
             json={"message": "Xin chào"},
-            headers={"Authorization": f"Bearer {token}"},
+            headers=_auth_headers(token),
         )
 
     assert response.status_code == 503
@@ -140,7 +179,7 @@ def test_chat_endpoint_logs_traceback_for_internal_502_type_error(caplog):
         response = client.post(
             "/api/v1/chat/messages",
             json={"message": "Xin chào"},
-            headers={"Authorization": f"Bearer {token}"},
+            headers=_auth_headers(token),
         )
 
     assert response.status_code == 502
@@ -159,6 +198,6 @@ def test_chat_endpoint_enforces_per_user_rate_limit():
     token = _access_token(secret, user_id=uuid4())
 
     with TestClient(app) as client:
-        headers = {"Authorization": f"Bearer {token}"}
+        headers = _auth_headers(token)
         assert client.post("/api/v1/chat/messages", json={"message": "1"}, headers=headers).status_code == 200
         assert client.post("/api/v1/chat/messages", json={"message": "2"}, headers=headers).status_code == 429

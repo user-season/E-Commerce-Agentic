@@ -80,3 +80,4 @@ coverage.out
 # Rust
 
 *.license
+.repo-pattern-runtime/

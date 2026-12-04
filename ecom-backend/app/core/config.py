@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "NAOH API"
     APP_ENV: Literal["development", "test", "production"] = "development"
     DATABASE_URL: str = ""
-    JWT_SECRET: str = " "
+    JWT_SECRET: str = ""
     JWT_EXPIRE_MINUTES: int = Field(default=60, ge=1, le=10080)
     AUTH_COOKIE_SECURE: bool | None = None
     GOOGLE_CLIENT_ID: str = ""
@@ -110,16 +110,22 @@ class Settings(BaseSettings):
     )
 
 
+_PLACEHOLDER_PREFIXES = ("local-only", "replace-with", "test-only")
+
+
 @lru_cache
 def get_settings() -> Settings:
     settings = Settings()
+    jwt_secret = settings.JWT_SECRET.strip()
+    if settings.APP_ENV != "test" and len(jwt_secret) < 32:
+        raise RuntimeError("Set a JWT_SECRET of at least 32 characters")
     if settings.APP_ENV == "production":
-        if len(settings.JWT_SECRET) < 32 or settings.JWT_SECRET.startswith(
-            ("local-only", "replace-with", "test-only")
-        ):
+        if jwt_secret.startswith(_PLACEHOLDER_PREFIXES):
             raise RuntimeError("Set a strong JWT_SECRET before starting production")
-        if not settings.RECOMMENDATION_API_KEY.get_secret_value():
-            raise RuntimeError("Set RECOMMENDATION_API_KEY before starting production")
-        if not settings.AGENT_API_KEY.get_secret_value():
-            raise RuntimeError("Set AGENT_API_KEY before starting production")
+        rec_key = settings.RECOMMENDATION_API_KEY.get_secret_value().strip()
+        if len(rec_key) < 32 or rec_key.startswith(_PLACEHOLDER_PREFIXES):
+            raise RuntimeError("Set a strong RECOMMENDATION_API_KEY before starting production")
+        agent_key = settings.AGENT_API_KEY.get_secret_value().strip()
+        if len(agent_key) < 32 or agent_key.startswith(_PLACEHOLDER_PREFIXES):
+            raise RuntimeError("Set a strong AGENT_API_KEY before starting production")
     return settings

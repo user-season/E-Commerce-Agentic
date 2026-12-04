@@ -52,6 +52,7 @@ def _settings(tmp_path: Path) -> Settings:
         OPENAI_MODEL="gpt-test",
         BACKEND_API_URL="http://backend.test/api/v1",
         JWT_SECRET="test-secret-key-for-seller-agent-1234",
+        AGENT_API_KEY="test-agent-gateway-key-32-bytes-long",
     )
 
 
@@ -480,7 +481,10 @@ def test_route_messages_separates_customer_and_seller_endpoints_and_streaming(tm
     from app.core.config import get_settings
     app.dependency_overrides[get_settings] = lambda: settings
     app.state.chat_service = service
-    headers = {"Authorization": f"Bearer {_token(settings.JWT_SECRET.get_secret_value(), user_id)}"}
+    headers = {
+        "Authorization": f"Bearer {_token(settings.JWT_SECRET.get_secret_value(), user_id)}",
+        "X-Agent-API-Key": settings.AGENT_API_KEY.get_secret_value(),
+    }
     try:
         client = TestClient(app)
         stream_res = client.post(

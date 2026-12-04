@@ -153,6 +153,7 @@ def _settings(**overrides):
         OPENAI_API_KEY="test-key",
         OPENAI_MODEL="test-model",
         JWT_SECRET="test-secret-with-at-least-32-bytes-long",
+        AGENT_API_KEY="test-agent-gateway-key-32-bytes-long",
         **overrides,
     )
 
@@ -409,8 +410,9 @@ def test_conversation_history_and_sse_stream_endpoints(tmp_path):
     owner_id = uuid4()
     other_id = uuid4()
     secret = settings.JWT_SECRET.get_secret_value()
-    owner_headers = {"Authorization": f"Bearer {_access_token(secret, owner_id)}"}
-    other_headers = {"Authorization": f"Bearer {_access_token(secret, other_id)}"}
+    agent_key = settings.AGENT_API_KEY.get_secret_value()
+    owner_headers = {"Authorization": f"Bearer {_access_token(secret, owner_id)}", "X-Agent-API-Key": agent_key}
+    other_headers = {"Authorization": f"Bearer {_access_token(secret, other_id)}", "X-Agent-API-Key": agent_key}
 
     with TestClient(app) as client:
         stream_resp = client.post(

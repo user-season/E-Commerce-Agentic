@@ -61,7 +61,7 @@ def _agent_base_url() -> str:
     return get_settings().AGENT_BASE_URL.rstrip("/")
 
 
-def _ensure_mode_allowed(db: DB, user_id: UUID, mode: str) -> None:
+def ensure_mode_allowed(db: DB, user_id: UUID, mode: str) -> None:
     if mode not in ("customer", "seller", "admin"):
         raise HTTPException(status_code=422, detail="Unsupported assistant mode")
     roles = {role.upper() for role in get_user_roles(db, user_id)}
@@ -69,6 +69,9 @@ def _ensure_mode_allowed(db: DB, user_id: UUID, mode: str) -> None:
         raise HTTPException(status_code=403, detail="Admin role required for admin assistant mode")
     if mode == "seller" and "SELLER" not in roles:
         raise HTTPException(status_code=403, detail="Seller role required for seller assistant mode")
+
+
+_ensure_mode_allowed = ensure_mode_allowed
 
 
 def _ensure_action_allowed(db: DB, user_id: UUID, action_type: str) -> None:
@@ -79,7 +82,10 @@ def _ensure_action_allowed(db: DB, user_id: UUID, action_type: str) -> None:
 
 
 def _forward_headers(request: Request) -> dict[str, str]:
-    headers: dict[str, str] = {}
+    agent_key = get_settings().AGENT_API_KEY.get_secret_value().strip()
+    if not agent_key:
+        raise HTTPException(status_code=503, detail="Assistant service is not configured")
+    headers: dict[str, str] = {"X-Agent-API-Key": agent_key}
     auth = request.headers.get("authorization")
     if auth:
         headers["Authorization"] = auth

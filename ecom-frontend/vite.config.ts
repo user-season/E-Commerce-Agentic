@@ -1,18 +1,6 @@
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '');
-  return {
-    plugins: [react()],
-    server: {
-      proxy: {
-        '/agent': {
-          target: env.AGENT_PROXY_TARGET || 'http://localhost:8002',
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/agent/, ''),
-        },
-      },
-    },
-  };
+export default defineConfig({
+  plugins: [react()],
 });

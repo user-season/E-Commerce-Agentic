@@ -21,10 +21,14 @@ def accounts_and_agent(client, db, monkeypatch):
         admin_id, admin_headers = register_and_login(client, "ai-admin@example.com")
         cust_id, cust_headers = register_and_login(client, "ai-customer@example.com")
         seller_id, seller_headers = register_and_login(client, "ai-seller@example.com")
-        role = Role(code="ADMIN", name="Admin")
-        db.add(role)
+        admin_role = Role(code="ADMIN", name="Admin")
+        seller_role = Role(code="SELLER", name="Seller")
+        db.add_all([admin_role, seller_role])
         db.flush()
-        db.add(UserRole(user_id=UUID(admin_id), role_id=role.id))
+        db.add_all([
+            UserRole(user_id=UUID(admin_id), role_id=admin_role.id),
+            UserRole(user_id=UUID(seller_id), role_id=seller_role.id),
+        ])
         db.commit()
         yield {
             "admin_id": admin_id,

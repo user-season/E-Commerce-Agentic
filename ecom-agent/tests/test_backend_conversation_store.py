@@ -262,7 +262,10 @@ def test_agent_conversation_routes_forward_user_token_and_map_store_503():
     owner_id = uuid4()
     settings = _make_settings()
     token = _access_token(settings.JWT_SECRET.get_secret_value(), owner_id)
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "X-Agent-API-Key": settings.AGENT_API_KEY.get_secret_value(),
+    }
 
     seen_tokens: list[str | None] = []
 

@@ -1,11 +1,12 @@
 """Integration tests for AI assistant conversation persistence endpoints."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import func, select
 
 from app.core.config import get_settings
+from app.modules.access.models import Role, UserRole
 from app.modules.assistant.models import AssistantMessage
 from tests.test_marketplace_flow import register_and_login
 
@@ -80,7 +81,7 @@ def test_internal_endpoints_require_configured_and_valid_agent_api_key(client, m
 
 
 def test_turn_persistence_context_listing_detail_and_cascade_delete(client, db, configured_agent_key):
-    _, owner_headers = register_and_login(client, "assistant-owner@example.com")
+    owner_id, owner_headers = register_and_login(client, "assistant-owner@example.com")
     _, other_headers = register_and_login(client, "assistant-other@example.com")
     conv_id = uuid4()
 
@@ -164,6 +165,36 @@ def test_turn_persistence_context_listing_detail_and_cascade_delete(client, db, 
     assert listed.json()[0]["id"] == str(conv_id)
     assert listed.json()[0]["title"] == "Tìm tai nghe dưới 2 triệu"
     assert listed.json()[0]["message_count"] == 4
+    # Plain customer is forbidden from seller/admin modes; seller role still enforces mode isolation
+    assert client.get(
+        "/api/v1/assistant/conversations",
+        params={"mode": "seller"},
+        headers=owner_headers,
+    ).status_code == 403
+    assert client.get(
+        "/api/v1/assistant/conversations",
+        params={"mode": "admin"},
+        headers=owner_headers,
+    ).status_code == 403
+    assert client.post(
+        f"/api/v1/assistant/conversations/{uuid4()}/turns",
+        headers=_agent_headers(owner_headers, configured_agent_key),
+        json={"mode": "admin", "user_message": "x", "assistant_message": "y", "state": {}},
+    ).status_code == 403
+    assert client.post(
+        "/api/v1/assistant/telemetry/turns",
+        headers=_agent_headers(owner_headers, configured_agent_key),
+        json={"trace_id": "forbid-admin-1", "mode": "admin", "status": "ok"},
+    ).status_code == 403
+
+    seller_role = db.scalar(select(Role).where(Role.code == "SELLER"))
+    if seller_role is None:
+        seller_role = Role(code="SELLER", name="Seller")
+        db.add(seller_role)
+        db.flush()
+    db.add(UserRole(user_id=UUID(owner_id), role_id=seller_role.id))
+    db.commit()
+
     assert client.get(
         "/api/v1/assistant/conversations",
         params={"mode": "seller"},

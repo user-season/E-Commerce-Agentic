@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import hmac
 from typing import Annotated
 from uuid import UUID
 
 import jwt
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.application.actions.executor import ActionExecutor
@@ -16,6 +17,20 @@ from app.infrastructure.feedback_client import BackendFeedbackClient
 from app.infrastructure.rate_limiter import RateLimiter, UserRateLimiter
 
 bearer = HTTPBearer(auto_error=False)
+
+
+def require_agent_api_key(
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_agent_api_key: Annotated[str | None, Header(alias="X-Agent-API-Key")] = None,
+) -> None:
+    expected = settings.AGENT_API_KEY.get_secret_value().strip()
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="Agent gateway authentication is not configured",
+        )
+    if not x_agent_api_key or not hmac.compare_digest(x_agent_api_key, expected):
+        raise HTTPException(status_code=401, detail="Invalid agent API key")
 
 
 def authenticated_user(

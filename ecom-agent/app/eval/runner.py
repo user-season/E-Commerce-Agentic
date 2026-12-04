@@ -416,6 +416,9 @@ async def _execute_trial(
     trial_index: int,
 ) -> dict[str, Any]:
     headers = {"Authorization": f"Bearer {token}"}
+    agent_key = get_settings().AGENT_API_KEY.get_secret_value().strip()
+    if agent_key:
+        headers["X-Agent-API-Key"] = agent_key
     conversation_id: str | None = None
     turn_payloads: list[dict[str, Any]] = []
     request_failures: list[str] = []

@@ -140,3 +140,53 @@ def test_backend_gateway_enforces_roles_before_forwarding_to_agent(client, db, m
         headers=admin_headers,
     ).status_code == 200
     assert forwarded == [("POST", "/chat/messages"), ("POST", "/chat/messages")]
+
+
+def test_gateway_forward_headers_includes_agent_api_key_and_fails_closed(monkeypatch):
+    from fastapi import HTTPException
+    from starlette.requests import Request
+
+    from app.core.config import get_settings
+    from app.modules.assistant.gateway_router import _forward_headers
+
+    req = Request({"type": "http", "headers": [(b"authorization", b"Bearer tok")], "client": ("127.0.0.1", 1234)})
+
+    monkeypatch.setenv("AGENT_API_KEY", "")
+    get_settings.cache_clear()
+    try:
+        try:
+            _forward_headers(req)
+            raise AssertionError("Expected HTTPException(503)")
+        except HTTPException as exc:
+            assert exc.status_code == 503
+
+        monkeypatch.setenv("AGENT_API_KEY", "gateway-secret-key-at-least-32-chars")
+        get_settings.cache_clear()
+        headers = _forward_headers(req)
+        assert headers["X-Agent-API-Key"] == "gateway-secret-key-at-least-32-chars"
+        assert headers["Authorization"] == "Bearer tok"
+    finally:
+        get_settings.cache_clear()
+
+
+def test_settings_rejects_short_jwt_outside_test_and_weak_prod_keys(monkeypatch):
+    import pytest
+
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("JWT_SECRET", "short")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="JWT_SECRET"):
+            get_settings()
+
+        monkeypatch.setenv("APP_ENV", "production")
+        monkeypatch.setenv("JWT_SECRET", "a" * 32)
+        monkeypatch.setenv("RECOMMENDATION_API_KEY", "b" * 32)
+        monkeypatch.setenv("AGENT_API_KEY", "short-key")
+        get_settings.cache_clear()
+        with pytest.raises(RuntimeError, match="AGENT_API_KEY"):
+            get_settings()
+    finally:
+        get_settings.cache_clear()

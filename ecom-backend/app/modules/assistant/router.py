@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from app.api.deps import DB, CurrentUser
 from app.core.config import get_settings
 from app.modules.assistant import feedback_service, service
+from app.modules.assistant.gateway_router import ensure_mode_allowed
 from app.modules.assistant.schemas import (
     AssistantConversationContext,
     AssistantConversationDetail,
@@ -51,6 +52,7 @@ def list_conversations(
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     mode: Annotated[AssistantMode, Query()] = "customer",
 ) -> list[AssistantConversationSummary]:
+    ensure_mode_allowed(db, user.id, mode)
     return service.list_conversations(db, user.id, mode=mode, limit=limit)
 
 
@@ -62,6 +64,7 @@ def get_conversation(
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
     mode: Annotated[AssistantMode, Query()] = "customer",
 ) -> AssistantConversationDetail:
+    ensure_mode_allowed(db, user.id, mode)
     return service.get_conversation_detail(
         db,
         conversation_id,
@@ -78,6 +81,7 @@ def delete_conversation(
     user: CurrentUser,
     mode: Annotated[AssistantMode, Query()] = "customer",
 ) -> Response:
+    ensure_mode_allowed(db, user.id, mode)
     service.delete_conversation(db, conversation_id, user.id, mode=mode)
     return Response(status_code=204)
 
@@ -91,6 +95,7 @@ def get_conversation_context(
     limit: Annotated[int, Query(ge=1, le=200)] = 12,
     mode: Annotated[AssistantMode, Query()] = "customer",
 ) -> AssistantConversationContext:
+    ensure_mode_allowed(db, user.id, mode)
     return service.get_conversation_context(
         db,
         conversation_id,
@@ -108,6 +113,7 @@ def save_conversation_turn(
     user: CurrentUser,
     _: AgentAuth,
 ) -> AssistantTurnRead:
+    ensure_mode_allowed(db, user.id, payload.mode)
     return service.save_turn(db, conversation_id, user.id, payload)
 
 
@@ -118,6 +124,7 @@ def record_turn_telemetry(
     user: CurrentUser,
     _: AgentAuth,
 ) -> AssistantTelemetryAck:
+    ensure_mode_allowed(db, user.id, payload.mode)
     return service.record_turn_telemetry(db, user.id, payload)
 
 
