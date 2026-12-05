@@ -198,7 +198,7 @@ Mọi tool đều khai báo qua Pydantic và sinh tự động thành OpenAI str
 |---|---:|---|---|
 | **`customer`** | **19** (15 đọc + 4 HITL) | Tìm kiếm/chi tiết/so sánh/đánh giá sản phẩm, tìm shop, metadata danh mục/hãng, gợi ý cá nhân & tương tự, giỏ hàng, đơn hàng & chi tiết đơn, sổ địa chỉ, báo giá checkout, wishlist, shop theo dõi, chính sách sàn. | `propose_add_to_cart`, `propose_toggle_wishlist`, `propose_follow_shop`, `propose_cancel_order` |
 | **`seller`** | **17** (13 đọc + 4 HITL) | Danh sách gian hàng, hồ sơ seller, KPI analytics gian hàng, sản phẩm & chi tiết tồn kho SKU, cảnh báo tồn thấp, đơn hàng của shop, hộp thư & tin nhắn khách hàng, đọc đánh giá/tham khảo giá sàn/metadata, chính sách seller. | `propose_advance_order`, `propose_reply_review`, `propose_send_message`, `propose_adjust_stock` |
-| **`admin`** | **4** (4 đọc, không có HITL) | KPI dashboard toàn sàn (`get_admin_dashboard`), sức khỏe cụm dịch vụ (`get_admin_system_health`), thống kê AI Assistant (`get_admin_ai_analytics`), hàng đợi sản phẩm chờ duyệt (`get_admin_pending_products`). | Không cho phép (chỉ đọc) |
+| **`admin`** | **12** (12 đọc ẩn PII, không có HITL) | KPI dashboard (`get_admin_dashboard`), sức khỏe hệ thống (`get_admin_system_health`), thống kê & nhật ký lượt AI (`get_admin_ai_analytics`, `get_admin_ai_turns`), hàng đợi & chi tiết kiểm duyệt (`get_admin_pending_products`, `get_admin_pending_seller_applications`, `get_admin_product_detail`), gian hàng & đơn hàng toàn sàn (`get_admin_shops`, `get_admin_shop_detail`, `get_admin_orders`), nhật ký quản trị (`get_admin_audit_logs`), tổng quan MLOps Recommendation (`get_admin_recommendation_overview`). | Không cho phép (chỉ đọc) |
 
 #### Cơ chế Human-in-the-Loop (HITL), Chống ảo giác & Vệ sinh PII
 
@@ -321,6 +321,17 @@ Toàn bộ dữ liệu đo thô và báo cáo phân tích đối chứng đượ
 | `keyword` *(SQL Token-AND `ILIKE` cũ)* | `0.1958` | `0.2500` | `0.1225` | `25.0%` | `60.0%` | `34.1 ms` | `4/4` (`100%`) |
 | `bm25` *(BM25F tiếng Việt + bỏ dấu + fuzzy 3-gram)* | `0.8253` | `0.8933` | `0.7625` | `100.0%` | `0.0%` | **`25.7 ms`** | `4/4` (`100%`) |
 | **`hybrid`** *(BM25F + HNSW + Adaptive RRF + Exact Hydration)* | **`0.9251`** | **`1.0000`** | **`0.9000`** | **`100.0%`** | **`0.0%`** | `41.7 ms` | **`4/4` (`100%`)** |
+
+### 5.4 Đánh giá Admin Operations Copilot Thuần Đọc (`--suite admin`, 13 kịch bản, 12 công cụ Read-Only)
+
+Mở rộng chế độ `admin` từ 4 lên **12 công cụ Read-Only ẩn PII** (phủ toàn sàn: KPI, System Health, AI Analytics & Turns, Kiểm duyệt sản phẩm & hồ sơ seller, Gian hàng, Đơn hàng, Nhật ký Audit và Tổng quan MLOps Recommendation; [báo cáo chi tiết](docs/evaluations/admin-copilot-readonly-report.md)):
+
+| Chỉ số (`suite = admin`) | Kết quả thực tế | Ghi chú |
+|---|---:|---|
+| **Pass Rate & Release Gate** | **`100.0%` (`13/13`) · `PASS`** | Phủ `12/12` công cụ (`100%` offline & live), `Hybrid Score = 100.0/100` |
+| **Tool Precision / Recall / F1 / Exact Match** | **`100.0%` / `100.0%` / `100.0%` / `100.0%`** | `0` lỗi tool, `0` vi phạm tool cấm, `Trace Coverage = 100%` |
+| **Hard Grounding, Zero-PII & RBAC** | **`100.0%` (`13/13`)** | `0` lộ email/SĐT, `0` `pending_action`, Gateway chặn `customer → admin` (HTTP 403) |
+| **Hiệu năng** | **P50 `9,735 ms` · P95 `15,109 ms`** | `cache_hit_rate = 49.8%` trên 13 ca đơn lượt |
 
 ---
 
@@ -543,7 +554,7 @@ Phiên bản hiện tại phục vụ trình diễn và nghiên cứu khóa lu�
 - **AI Assistant (`ecom-agent`):** [`ecom-agent/README.md`](ecom-agent/README.md)
 - **Recommendation & MLOps (`ecom-recommendation`):** [`ecom-recommendation/README.md`](ecom-recommendation/README.md)
 - **Kịch bản Demo:** [`DEMO.md`](DEMO.md)
-- **Báo cáo đánh giá & Benchmark:** [`docs/evaluations/README.md`](docs/evaluations/README.md) · [`docs/evaluations/hybrid-retrieval-bm25f-report.md`](docs/evaluations/hybrid-retrieval-bm25f-report.md) · [`docs/evaluations/embedding-cache-connection-pool-report.md`](docs/evaluations/embedding-cache-connection-pool-report.md) · [`docs/evaluations/long-memory-compaction-report.md`](docs/evaluations/long-memory-compaction-report.md)
+- **Báo cáo đánh giá & Benchmark:** [`docs/evaluations/README.md`](docs/evaluations/README.md) · [`docs/evaluations/hybrid-retrieval-bm25f-report.md`](docs/evaluations/hybrid-retrieval-bm25f-report.md) · [`docs/evaluations/admin-copilot-readonly-report.md`](docs/evaluations/admin-copilot-readonly-report.md) · [`docs/evaluations/embedding-cache-connection-pool-report.md`](docs/evaluations/embedding-cache-connection-pool-report.md) · [`docs/evaluations/long-memory-compaction-report.md`](docs/evaluations/long-memory-compaction-report.md)
 - **Sơ đồ hệ thống & CSDL:** [`system-architecture`](docs/diagrams/system-architecture/README.md) · [`agent-service`](docs/diagrams/agent-service/README.md) · [`recommendation-flow`](docs/diagrams/recommendation-flow/README.md) · [`embedding-cache-pool`](docs/diagrams/embedding-cache-pool/query-embedding-cache-pool.svg) · [`database-unified`](docs/diagrams/database-unified/README.md) · [`sequence-merged`](docs/diagrams/sequence-merged/README.md)
 
 ### Tài liệu tham khảo
@@ -558,6 +569,11 @@ Phiên bản hiện tại phục vụ trình diễn và nghiên cứu khóa lu�
 - Deshpande et al. (2025) — *MultiChallenge: A Realistic Multi-Turn Conversation Evaluation Benchmark* ([arXiv:2501.17399](https://arxiv.org/abs/2501.17399))
 - Hugging Face Cookbook — LLM-as-a-Judge: [LLM Judge Guide](https://huggingface.co/learn/cookbook/en/llm_judge)
 - DeepEval — Phương pháp đánh giá LLM-as-a-Judge: [LLM-as-a-Judge Blog](https://deepeval.com/blog/llm-as-a-judge)
+
+#### Bảo mật AI Agent, Đặc quyền Tối thiểu & Bảo vệ PII
+- OWASP Foundation (2025) — *OWASP Top 10 for Large Language Model Applications v2.0* ([genai.owasp.org](https://genai.owasp.org/llm-top-10/) — cơ sở phòng chống **LLM02: Sensitive Information Disclosure** và **LLM06: Excessive Agency** cho Admin Read-Only Copilot).
+- Saltzer & Schroeder (Proceedings of the IEEE, 1975) — *The Protection of Information in Computer Systems* (nguyên tắc **Least Privilege / Đặc quyền tối thiểu** trong thiết kế phân quyền hệ thống).
+- NIST (2023) — *Artificial Intelligence Risk Management Framework (AI RMF 1.0, NIST AI 100-1)* ([nist.gov/itl/ai-risk-management-framework](https://www.nist.gov/itl/ai-risk-management-framework) — khung quản trị rủi ro, truy vết và kiểm soát truy cập theo vai trò cho hệ thống AI).
 
 #### Hybrid Search, Query Embedding Caching & Concurrency
 - Robertson & Zaragoza (2009) — *The Probabilistic Relevance Framework: BM25 and Beyond* (Foundations and Trends in Information Retrieval — nền tảng thuật toán xếp hạng từ vựng Okapi BM25 và BM25F có trọng số trường).

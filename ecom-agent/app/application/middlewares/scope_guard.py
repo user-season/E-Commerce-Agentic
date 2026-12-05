@@ -20,7 +20,7 @@ OFF_TOPIC_REFUSALS: dict[str, str] = {
     ),
     "admin": (
         "Xin lỗi, tôi là trợ lý quản trị của NAOH Shop nên chỉ hỗ trợ giám sát vận hành, "
-        "kiểm tra sức khỏe dịch vụ, thống kê AI và kiểm duyệt sản phẩm. "
+        "kiểm tra sức khỏe dịch vụ, thống kê AI, hệ gợi ý MLOps, nhật ký quản trị và kiểm duyệt toàn sàn. "
         "Tôi không thể thực hiện các yêu cầu ngoài phạm vi này."
     ),
 }
@@ -30,6 +30,7 @@ _DOMAIN_SIGNALS = re.compile(
     r"sku|biến thể|vận chuyển|phí ship|giao hàng|đổi trả|hoàn tiền|bảo hành|thanh toán|"
     r"cod|đánh giá|review|yêu thích|wishlist|theo dõi|follow|chính sách|hộp thư|doanh thu|"
     r"kiểm duyệt|hệ thống|admin|seller|naoh|tài khoản|địa chỉ|voucher|mã giảm giá|"
+    r"mlops|recommendation|gợi ý|model|dataset|audit|nhật ký|dashboard|hồ sơ|latency|token|"
     r"sách|điện thoại|laptop|tai nghe|áo|quần|giày|mỹ phẩm|đồ gia dụng|thiết bị)\b",
     re.IGNORECASE,
 )

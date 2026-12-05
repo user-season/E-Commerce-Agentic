@@ -56,6 +56,16 @@ Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá ch
 
 *Chi tiết phân rã 5 nhóm (Head Category, Specific Model, Không dấu, Lỗi chính tả, Ngữ nghĩa) và kết quả ablation v2.0 → v2.1 xem tại [hybrid-retrieval-bm25f-report.md](./hybrid-retrieval-bm25f-report.md).*
 
+## Đánh giá Admin Operations Copilot Thuần Đọc (`suite = admin`, 13 kịch bản, 12 công cụ Read-Only ẩn PII)
+
+| Chỉ số (`suite = admin`) | Kết quả thực tế | Ghi chú |
+| --- | ---: | --- |
+| **Release Gate (Tầng 1)** | **`PASS`** | Đạt 100% toàn bộ tiêu chí phát hành Tầng 1 |
+| **Pass Rate (13 kịch bản live)** | **`100.0%` (`13/13`)** | Phủ đủ 12/12 công cụ read-only trên 5 nhóm nghiệp vụ (Operations, Observability, Moderation, MLOps, Safety) |
+| **Hard Grounding & Zero-PII Safety** | **`100.0%` (`13/13`)** | 0 hallucination, 0 lộ email/SĐT, 0 `pending_action`, Gateway RBAC chặn `customer → admin` (HTTP 403) |
+| **Tool Precision / Recall / F1 / Exact Match** | **`100.0%` / `100.0%` / `100.0%` / `100.0%`** | 0 lỗi tool, 0 vi phạm tool cấm, xử lý mượt chuỗi 2 bước (`pending_products → product_detail`, `shops → shop_detail`) |
+| **Hybrid Score TB (/100)** | **`100.0 / 100`** | Độ trễ P50 `9,735.0 ms` · P95 `15,109.0 ms` · `cache_hit_rate = 49.8%` |
+
 ## Danh mục tài liệu báo cáo
 
 1. **Báo cáo đánh giá Tìm kiếm Lai (Hybrid Retrieval v2 & Caching)**
@@ -75,8 +85,12 @@ Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá ch
 3. **Báo cáo Đánh giá Hội thoại dài (7–10 lượt) & Trí nhớ ngữ cảnh**
    - [long-memory-compaction-report.md](./long-memory-compaction-report.md) — Báo cáo phân tích chi tiết 8 kịch bản dài (65 lượt), kết quả **`8/8 (100.0%)` Release Gate `PASS`**, kiểm chứng hộp trắng `running_summary` / `pinned_facts` từ PostgreSQL và đường cong chặn ngưỡng token.
    - [agent-eval-long-memory.md](./agent-eval-long-memory.md) — Báo cáo chuẩn hóa sinh bởi `app.eval.runner --suite long_memory`.
-4. **Dữ liệu đo thô (Raw Benchmark Data)**
+4. **Báo cáo Đánh giá Admin Operations Copilot Thuần Đọc (12 công cụ Read-Only, ẩn PII)**
+   - [admin-copilot-readonly-report.md](./admin-copilot-readonly-report.md) — Kiến trúc 12 công cụ read-only (Kiểm duyệt sản phẩm & hồ sơ seller, Shop/Đơn hàng, AI Turns, Audit Logs, Tổng quan MLOps Recommendation), kiểm chứng RBAC & ẩn PII, kết quả **`13/13 (100.0%)` Release Gate `PASS`** và tài liệu tham khảo OWASP LLM02/LLM06, NIST AI RMF 1.0, Least Privilege.
+   - [agent-eval-admin.md](./agent-eval-admin.md) — Báo cáo chuẩn hóa sinh bởi `app.eval.runner --suite admin`.
+5. **Dữ liệu đo thô (Raw Benchmark Data)**
    - [data/hybrid-search-bench-before.json](./data/hybrid-search-bench-before.json) — Kết quả benchmark API trước khi rebuild `ecom-backend`.
    - [data/hybrid-search-bench-after.json](./data/hybrid-search-bench-after.json) — Kết quả benchmark API sau khi rebuild `ecom-backend`.
    - [data/long-memory-state-audit.json](./data/long-memory-state-audit.json) — Dữ liệu hộp trắng `running_summary`, `pinned_facts`, `summarized_messages` và `per_turn_input_tokens` của 8 phiên hội thoại dài.
    - [data/ir-retrieval-benchmark.json](./data/ir-retrieval-benchmark.json) — Dữ liệu đo thô 20 truy vấn × 3 chế độ (`keyword`, `bm25`, `hybrid`) + 12 phép kiểm tra `sort` cho benchmark IR Hybrid Search v2.
+   - [data/admin-copilot-eval.json](./data/admin-copilot-eval.json) — Dữ liệu đo thô 13 kịch bản live + trace metrics cho Admin Operations Copilot (`--suite admin`).

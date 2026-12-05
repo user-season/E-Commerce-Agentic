@@ -6,8 +6,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-EvalMode = Literal["customer", "seller"]
-EvalSuite = Literal["customer", "seller", "long_memory", "all"]
+EvalMode = Literal["customer", "seller", "admin"]
+EvalSuite = Literal["customer", "seller", "admin", "long_memory", "all"]
 
 
 class EvalCase(BaseModel):

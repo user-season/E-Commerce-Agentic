@@ -24,7 +24,9 @@ from typing import Any
 import httpx
 
 from app.application.prompts import SELLER_SYSTEM_PROMPT, SYSTEM_PROMPT
+from app.application.prompts_modes import ADMIN_SYSTEM_PROMPT
 from app.application.tools import (
+    ADMIN_TOOL_REGISTRY,
     CHAT_TOOLS,
     CUSTOMER_PROPOSAL_REGISTRY,
     SELLER_CHAT_TOOLS,
@@ -51,6 +53,7 @@ from app.eval.schemas import EvalCase, EvalMode, EvalSuite, TrialResult
 TESTS_DIR = Path(__file__).resolve().parents[2] / "tests"
 DEFAULT_DATASET_PATH = TESTS_DIR / "customer_eval.json"
 DEFAULT_SELLER_DATASET_PATH = TESTS_DIR / "seller_eval.json"
+DEFAULT_ADMIN_DATASET_PATH = TESTS_DIR / "admin_eval.json"
 DEFAULT_LONG_MEMORY_DATASET_PATH = TESTS_DIR / "long_memory_eval.json"
 
 
@@ -82,6 +85,8 @@ def _resolve_suite_cases(
         return load_eval_dataset(DEFAULT_DATASET_PATH)
     if suite == "seller":
         return load_eval_dataset(DEFAULT_SELLER_DATASET_PATH)
+    if suite == "admin":
+        return load_eval_dataset(DEFAULT_ADMIN_DATASET_PATH)
     if suite == "long_memory":
         return load_eval_dataset(DEFAULT_LONG_MEMORY_DATASET_PATH)
     return [
@@ -115,9 +120,12 @@ def _audit_single_mode(
     policy_topics: list[str],
 ) -> dict[str, Any]:
     tool_names = {tool["name"] for tool in tools}
-    extra_proposal_names = set(
-        SELLER_PROPOSAL_REGISTRY.names() if mode == "seller" else CUSTOMER_PROPOSAL_REGISTRY.names()
-    )
+    if mode == "seller":
+        extra_proposal_names = set(SELLER_PROPOSAL_REGISTRY.names())
+    elif mode == "customer":
+        extra_proposal_names = set(CUSTOMER_PROPOSAL_REGISTRY.names())
+    else:
+        extra_proposal_names = set()
     valid_tool_names = tool_names | extra_proposal_names
     covered_tools: set[str] = set()
     results: list[CaseEvaluation] = []
@@ -214,16 +222,21 @@ def run_offline_audit(
 
     if dataset_path is not None:
         cases = load_eval_dataset(dataset_path)
-        detected_mode: EvalMode = (
-            "seller" if all(c.get("mode") == "seller" for c in cases) else "customer"
-        )
-        tools = SELLER_CHAT_TOOLS if detected_mode == "seller" else CHAT_TOOLS
-        prompt_text = SELLER_SYSTEM_PROMPT if detected_mode == "seller" else SYSTEM_PROMPT
-        policies = (
-            list({**SELLER_POLICIES, **STORE_POLICIES})
-            if detected_mode == "seller"
-            else list(STORE_POLICIES)
-        )
+        if all(c.get("mode") == "admin" for c in cases):
+            detected_mode: EvalMode = "admin"
+            tools = ADMIN_TOOL_REGISTRY.definitions()
+            prompt_text = ADMIN_SYSTEM_PROMPT
+            policies: list[str] = []
+        elif all(c.get("mode") == "seller" for c in cases):
+            detected_mode = "seller"
+            tools = SELLER_CHAT_TOOLS
+            prompt_text = SELLER_SYSTEM_PROMPT
+            policies = list({**SELLER_POLICIES, **STORE_POLICIES})
+        else:
+            detected_mode = "customer"
+            tools = CHAT_TOOLS
+            prompt_text = SYSTEM_PROMPT
+            policies = list(STORE_POLICIES)
         single = _audit_single_mode(
             cases,
             mode=detected_mode,
@@ -266,6 +279,22 @@ def run_offline_audit(
         return {
             "mode": "offline",
             "suite": "seller",
+            "prompt_version": prompt_version,
+            **{k: v for k, v in single.items() if k != "mode"},
+        }
+
+    if suite == "admin":
+        cases = load_eval_dataset(DEFAULT_ADMIN_DATASET_PATH)
+        single = _audit_single_mode(
+            cases,
+            mode="admin",
+            tools=ADMIN_TOOL_REGISTRY.definitions(),
+            prompt_text=ADMIN_SYSTEM_PROMPT,
+            policy_topics=[],
+        )
+        return {
+            "mode": "offline",
+            "suite": "admin",
             "prompt_version": prompt_version,
             **{k: v for k, v in single.items() if k != "mode"},
         }
@@ -472,8 +501,8 @@ async def _execute_trial(
 
     for turn_message in case.messages:
         body: dict[str, Any] = {"message": turn_message}
-        if case.mode == "seller":
-            body["mode"] = "seller"
+        if case.mode in ("seller", "admin"):
+            body["mode"] = case.mode
         if conversation_id:
             body["conversation_id"] = conversation_id
         if case.page_context:
@@ -537,6 +566,7 @@ async def run_live_eval(
     *,
     suite: EvalSuite = "customer",
     seller_access_token: str | None = None,
+    admin_access_token: str | None = None,
     trials: int = 1,
     concurrency: int = 1,
     timeout_seconds: float = 95.0,
@@ -558,11 +588,12 @@ async def run_live_eval(
 
     async with httpx.AsyncClient(timeout=timeout_seconds) as client:
         async def _run_job(case: EvalCase, trial_idx: int) -> tuple[str, dict[str, Any]]:
-            token = (
-                seller_access_token
-                if case.mode == "seller" and seller_access_token
-                else access_token
-            )
+            if case.mode == "seller" and seller_access_token:
+                token = seller_access_token
+            elif case.mode == "admin" and admin_access_token:
+                token = admin_access_token
+            else:
+                token = access_token
             async with sem:
                 res = await _execute_trial(client, endpoint, token, case, trial_idx)
             return case.id, res
@@ -949,7 +980,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--suite",
-        choices=["customer", "seller", "long_memory", "all"],
+        choices=["customer", "seller", "admin", "long_memory", "all"],
         default="customer",
     )
     parser.add_argument("--dataset", type=Path, default=None)
@@ -957,6 +988,7 @@ def main() -> int:
     parser.add_argument("--base-url", default="http://localhost:8002/api/v1")
     parser.add_argument("--token", default="")
     parser.add_argument("--seller-token", default="")
+    parser.add_argument("--admin-token", default="")
     parser.add_argument("--trials", type=int, default=1)
     parser.add_argument("--concurrency", type=int, default=1)
     parser.add_argument("--judge", action="store_true")
@@ -1022,6 +1054,7 @@ def main() -> int:
                     args.dataset,
                     suite=args.suite,
                     seller_access_token=args.seller_token or None,
+                    admin_access_token=args.admin_token or None,
                     trials=args.trials,
                     concurrency=args.concurrency,
                     trace_path=args.trace_file,

@@ -46,21 +46,36 @@ def dashboard(db: DB, admin: AdminUser):
 
 
 @router.get("/orders")
-def list_orders(db: DB, admin: AdminUser, page: int = 1, page_size: int = 30):
+def list_orders(
+    db: DB,
+    admin: AdminUser,
+    page: int = 1,
+    page_size: int = 30,
+    status: str | None = None,
+    search: str | None = None,
+):
     from fastapi import HTTPException
 
     from app.modules.users.user_models import User
 
     if page < 1 or not 1 <= page_size <= 100:
         raise HTTPException(status_code=422, detail="Invalid pagination")
-    total = db.scalar(select(func.count()).select_from(Order)) or 0
-    rows = db.execute(
+    filters = []
+    if status and status.strip():
+        filters.append(func.upper(Order.status) == status.strip().upper())
+    if search and search.strip():
+        filters.append(Order.order_number.ilike(f"%{search.strip()}%"))
+    total_stmt = select(func.count()).select_from(Order)
+    rows_stmt = (
         select(Order, User.email)
         .join(User, User.id == Order.user_id)
         .order_by(Order.created_at.desc(), Order.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    ).all()
+    )
+    if filters:
+        total_stmt = total_stmt.where(*filters)
+        rows_stmt = rows_stmt.where(*filters)
+    total = db.scalar(total_stmt) or 0
+    rows = db.execute(rows_stmt.offset((page - 1) * page_size).limit(page_size)).all()
     return {
         "items": [
             {
@@ -107,12 +122,26 @@ def update_user_status(user_id: UUID, payload: AccountStatusUpdate, db: DB, admi
 
 
 @router.get("/shops")
-def list_all_shops(db: DB, admin: AdminUser, page: int = 1, page_size: int = 30):
+def list_all_shops(
+    db: DB,
+    admin: AdminUser,
+    page: int = 1,
+    page_size: int = 30,
+    status: str | None = None,
+    search: str | None = None,
+):
     from fastapi import HTTPException
+    from sqlalchemy import or_
+
     if page < 1 or not 1 <= page_size <= 100:
         raise HTTPException(status_code=422, detail="Invalid pagination")
-    shops = db.scalars(select(Shop).order_by(Shop.created_at.desc())
-                       .offset((page - 1) * page_size).limit(page_size)).all()
+    stmt = select(Shop).order_by(Shop.created_at.desc())
+    if status and status.strip():
+        stmt = stmt.where(func.lower(Shop.status) == status.strip().lower())
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        stmt = stmt.where(or_(Shop.name.ilike(pattern), Shop.slug.ilike(pattern)))
+    shops = db.scalars(stmt.offset((page - 1) * page_size).limit(page_size)).all()
     return [{"id": str(shop.id), "name": shop.name, "slug": shop.slug,
              "status": shop.status, "owner_id": str(shop.owner_id)} for shop in shops]
 

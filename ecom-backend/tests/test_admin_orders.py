@@ -56,3 +56,41 @@ def test_admin_orders_are_admin_only_and_paginated(client, admin_order_records):
 def test_admin_orders_reject_invalid_pagination(client, admin_order_records, params):
     response = client.get("/api/v1/admin/orders", headers=admin_order_records["admin"], params=params)
     assert response.status_code == 422
+
+
+def test_admin_orders_and_shops_support_status_and_search_filters(client, db, admin_order_records):
+    from app.modules.sellers.seller_models import Shop
+
+    customer = db.scalar(select(User).where(User.email == "orders-customer@example.com"))
+    db.add(
+        Order(
+            order_number="ORD-DELIV-99",
+            user_id=customer.id,
+            status="DELIVERED",
+            total_amount=999,
+            shipping_address_snapshot={},
+        )
+    )
+    db.add_all([
+        Shop(owner_id=customer.id, name="Alpha Active Shop", slug="alpha-active", status="active"),
+        Shop(owner_id=customer.id, name="Beta Suspended Shop", slug="beta-suspended", status="suspended"),
+    ])
+    db.commit()
+
+    deliv = client.get(
+        "/api/v1/admin/orders",
+        headers=admin_order_records["admin"],
+        params={"status": "delivered", "search": "DELIV-99"},
+    )
+    assert deliv.status_code == 200
+    assert deliv.json()["total"] == 1
+    assert deliv.json()["items"][0]["order_number"] == "ORD-DELIV-99"
+
+    susp = client.get(
+        "/api/v1/admin/shops",
+        headers=admin_order_records["admin"],
+        params={"status": "suspended", "search": "Beta"},
+    )
+    assert susp.status_code == 200
+    assert len(susp.json()) == 1
+    assert susp.json()[0]["slug"] == "beta-suspended"

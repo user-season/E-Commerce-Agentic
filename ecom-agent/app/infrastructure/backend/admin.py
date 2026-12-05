@@ -62,3 +62,114 @@ class BackendAdminClient:
     async def list_pending_products(self, access_token: str) -> list[dict[str, Any]]:
         data = await self._get("/admin/products/pending", access_token=access_token)
         return data if isinstance(data, list) else []
+
+    async def list_pending_seller_applications(self, access_token: str) -> list[dict[str, Any]]:
+        data = await self._get("/admin/seller-applications", access_token=access_token)
+        return data if isinstance(data, list) else []
+
+    async def get_product_detail(self, access_token: str, product_id: str) -> dict[str, Any]:
+        return await self._get(f"/admin/products/{product_id}", access_token=access_token)
+
+    async def list_shops(
+        self,
+        access_token: str,
+        *,
+        page: int = 1,
+        page_size: int = 20,
+        status: str | None = None,
+        search: str | None = None,
+    ) -> list[dict[str, Any]]:
+        params: dict[str, Any] = {"page": page, "page_size": page_size}
+        if status and status != "all":
+            params["status"] = status
+        if search and search.strip():
+            params["search"] = search.strip()
+        data = await self._get("/admin/shops", access_token=access_token, params=params)
+        return data if isinstance(data, list) else []
+
+    async def get_shop_detail(self, access_token: str, shop_id: str) -> dict[str, Any]:
+        return await self._get(f"/admin/shops/{shop_id}", access_token=access_token)
+
+    async def list_orders(
+        self,
+        access_token: str,
+        *,
+        page: int = 1,
+        page_size: int = 20,
+        status: str | None = None,
+        search: str | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {"page": page, "page_size": page_size}
+        if status and status != "all":
+            params["status"] = status
+        if search and search.strip():
+            params["search"] = search.strip()
+        return await self._get("/admin/orders", access_token=access_token, params=params)
+
+    async def list_ai_turns(
+        self,
+        access_token: str,
+        *,
+        page: int = 1,
+        page_size: int = 20,
+        mode: str = "all",
+        status: str = "all",
+        error_type: str | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {
+            "page": page,
+            "page_size": page_size,
+            "mode": mode,
+            "status": status,
+        }
+        if error_type and error_type.strip():
+            params["error_type"] = error_type.strip()
+        return await self._get("/admin/ai/turns", access_token=access_token, params=params)
+
+    async def list_audit_logs(
+        self,
+        access_token: str,
+        *,
+        page: int = 1,
+        page_size: int = 20,
+        action: str | None = None,
+        entity_type: str | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {"page": page, "page_size": page_size}
+        if action and action.strip():
+            params["action"] = action.strip()
+        if entity_type and entity_type.strip():
+            params["entity_type"] = entity_type.strip()
+        return await self._get("/admin/audit-logs", access_token=access_token, params=params)
+
+    async def get_active_recommendation_model(self, access_token: str) -> dict[str, Any] | None:
+        try:
+            return await self._get(
+                "/admin/recommendation/deployments/active", access_token=access_token
+            )
+        except CatalogNotFound:
+            return None
+
+    async def list_recommendation_models(self, access_token: str) -> list[dict[str, Any]]:
+        data = await self._get("/admin/recommendation/models", access_token=access_token)
+        return data if isinstance(data, list) else []
+
+    async def list_recommendation_training_jobs(
+        self, access_token: str, *, limit: int = 5
+    ) -> list[dict[str, Any]]:
+        data = await self._get(
+            "/admin/recommendation/training-jobs",
+            access_token=access_token,
+            params={"limit": limit},
+        )
+        return data if isinstance(data, list) else []
+
+    async def list_recommendation_extraction_jobs(
+        self, access_token: str, *, limit: int = 5
+    ) -> list[dict[str, Any]]:
+        data = await self._get(
+            "/admin/recommendation/dataset-extractions",
+            access_token=access_token,
+            params={"limit": limit},
+        )
+        return data if isinstance(data, list) else []
