@@ -312,6 +312,16 @@ Toàn bộ dữ liệu đo thô và báo cáo phân tích đối chứng đượ
 | **Biến thể tiếng Việt (NFD / hoa-thường / khoảng trắng)** | Mean `2,302.7 ms` · P50 `1,731.8 ms` · P95 `4,998.7 ms` | Mean **`117.4 ms`** · P50 **`118.6 ms`** · P95 **`134.9 ms`** | **-94.9% mean (`19.6×`)**, **-97.3% P95** |
 | **Burst 8 request đồng thời chưa cache (Singleflight)** | Wall `26,193.3 ms` · P95 `26,188.1 ms` | Wall **`5,154.7 ms`** · P95 **`5,138.4 ms`** *(8 req gom thành 1 call)* | **-80.3% wall-clock (`5.1×`)** |
 
+### 5.3 Benchmark Information Retrieval cho Hybrid Search v2 (`BM25F + pgvector HNSW + Adaptive Weighted RRF`)
+
+Đo trực tiếp 20 truy vấn 5 nhóm (Head Category, Specific Model, Tiếng Việt không dấu, Lỗi chính tả, Ngữ nghĩa tự nhiên) trên toàn bộ 1.298 sản phẩm công khai ([báo cáo chi tiết](docs/evaluations/hybrid-retrieval-bm25f-report.md)):
+
+| Chế độ (`search_mode`) | NDCG@5 | MRR@5 | Recall@5 (capped) | Hit@5 | Zero-Result | Warm P50 | Tuân thủ `sort` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `keyword` *(SQL Token-AND `ILIKE` cũ)* | `0.1958` | `0.2500` | `0.1225` | `25.0%` | `60.0%` | `34.1 ms` | `4/4` (`100%`) |
+| `bm25` *(BM25F tiếng Việt + bỏ dấu + fuzzy 3-gram)* | `0.8253` | `0.8933` | `0.7625` | `100.0%` | `0.0%` | **`25.7 ms`** | `4/4` (`100%`) |
+| **`hybrid`** *(BM25F + HNSW + Adaptive RRF + Exact Hydration)* | **`0.9251`** | **`1.0000`** | **`0.9000`** | **`100.0%`** | **`0.0%`** | `41.7 ms` | **`4/4` (`100%`)** |
+
 ---
 
 ## 6. Công nghệ sử dụng
@@ -320,7 +330,7 @@ Toàn bộ dữ liệu đo thô và báo cáo phân tích đối chứng đượ
 |---|---|
 | **Frontend** | React 19, TypeScript ~5.7, Vite 6, React Router 7, `lucide-react`, `react-markdown`, `remark-gfm`, Vitest 5, Node.js 22 trong CI/Compose. |
 | **Commerce Backend** | Python 3.12 (yêu cầu `>=3.11`), FastAPI, Uvicorn, Pydantic 2, SQLAlchemy 2.x (sync), Alembic (14 revisions), PostgreSQL 15 + `pgvector` (HNSW), PyArrow, PyJWT, Argon2id (`argon2-cffi`), Google OAuth ID token, `httpx` connection pooling. |
-| **Hybrid Search & Embedding** | `pgvector` cosine distance (`<=>`), Reciprocal Rank Fusion ($k=60$), OpenAI-compatible Embedding API (mặc định `qwen/qwen3-embedding-8b`, 1536 chiều), TTL-LRU + Unicode NFC + Singleflight cache, background `embedding-worker`. |
+| **Hybrid Search & Embedding** | BM25F tiếng Việt có trọng số trường (bỏ dấu `đ→d` + fuzzy 3-gram), `pgvector` HNSW cosine (`<=>`), Adaptive Weighted RRF ($k=60$), Exact `product_ids` hydration & bảo toàn `sort`, OpenAI-compatible Embedding API (`qwen/qwen3-embedding-8b`, 1536 chiều), TTL-LRU + NFC + Singleflight cache, background `embedding-worker`. |
 | **AI Agent** | Python 3.12, FastAPI, OpenAI Responses API (`responses.stream`, retry backoff & fallback model), strict JSON Schema tool calling, SSE streaming, HITL action proposals, middleware pipeline, rolling summary, `httpx` async client, Hybrid 3-tier eval runner. |
 | **Recommendation & MLOps** | Python 3.12, FastAPI, SQLAlchemy, PostgreSQL 15 (metadata), scikit-learn (TF-IDF / Cosine), PyArrow (Parquet staging), MinIO / S3-compatible object storage, `recommendation-worker` độc lập. |
 | **Kiểm thử & CI/CD** | Ruff, Pytest, SQLite migration smoke check (`upgrade head` / `downgrade base`), `npm run typecheck`, Vitest, Vite build; GitHub Actions tại [`.github/workflows/ci.yml`](.github/workflows/ci.yml). |
@@ -533,7 +543,7 @@ Phiên bản hiện tại phục vụ trình diễn và nghiên cứu khóa lu�
 - **AI Assistant (`ecom-agent`):** [`ecom-agent/README.md`](ecom-agent/README.md)
 - **Recommendation & MLOps (`ecom-recommendation`):** [`ecom-recommendation/README.md`](ecom-recommendation/README.md)
 - **Kịch bản Demo:** [`DEMO.md`](DEMO.md)
-- **Báo cáo đánh giá & Benchmark:** [`docs/evaluations/README.md`](docs/evaluations/README.md) · [`docs/evaluations/embedding-cache-connection-pool-report.md`](docs/evaluations/embedding-cache-connection-pool-report.md) · [`docs/evaluations/long-memory-compaction-report.md`](docs/evaluations/long-memory-compaction-report.md)
+- **Báo cáo đánh giá & Benchmark:** [`docs/evaluations/README.md`](docs/evaluations/README.md) · [`docs/evaluations/hybrid-retrieval-bm25f-report.md`](docs/evaluations/hybrid-retrieval-bm25f-report.md) · [`docs/evaluations/embedding-cache-connection-pool-report.md`](docs/evaluations/embedding-cache-connection-pool-report.md) · [`docs/evaluations/long-memory-compaction-report.md`](docs/evaluations/long-memory-compaction-report.md)
 - **Sơ đồ hệ thống & CSDL:** [`system-architecture`](docs/diagrams/system-architecture/README.md) · [`agent-service`](docs/diagrams/agent-service/README.md) · [`recommendation-flow`](docs/diagrams/recommendation-flow/README.md) · [`embedding-cache-pool`](docs/diagrams/embedding-cache-pool/query-embedding-cache-pool.svg) · [`database-unified`](docs/diagrams/database-unified/README.md) · [`sequence-merged`](docs/diagrams/sequence-merged/README.md)
 
 ### Tài liệu tham khảo
@@ -550,6 +560,10 @@ Phiên bản hiện tại phục vụ trình diễn và nghiên cứu khóa lu�
 - DeepEval — Phương pháp đánh giá LLM-as-a-Judge: [LLM-as-a-Judge Blog](https://deepeval.com/blog/llm-as-a-judge)
 
 #### Hybrid Search, Query Embedding Caching & Concurrency
+- Robertson & Zaragoza (2009) — *The Probabilistic Relevance Framework: BM25 and Beyond* (Foundations and Trends in Information Retrieval — nền tảng thuật toán xếp hạng từ vựng Okapi BM25 và BM25F có trọng số trường).
+- Malkov & Yashunin (IEEE TPAMI 2018) — *Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs* ([arXiv:1603.09320](https://arxiv.org/abs/1603.09320) — nền tảng chỉ mục đồ thị HNSW trong `pgvector`).
+- Kusupati et al. (NeurIPS 2022) — *Matryoshka Representation Learning* ([arXiv:2205.13147](https://arxiv.org/abs/2205.13147) — kỹ thuật cắt chiều embedding linh hoạt `dimensions=1536` trên mô hình embedding hiện đại).
+- Bruch, Gai & Ingber (ACM TOIS 2023) — *An Analysis of Fusion Functions for Hybrid Retrieval* ([arXiv:2210.11934](https://arxiv.org/abs/2210.11934) — phân tích hàm hợp nhất có trọng số giữa tìm kiếm từ vựng BM25 và tìm kiếm vector dense).
 - Baeza-Yates, Gionis, Junqueira, Murdock, Plachouras & Silvestri (SIGIR 2007) — *The Impact of Caching on Search Engines* (phân phối Zipf của truy vấn và hiệu quả caching tầng trung gian trong công cụ tìm kiếm).
 - Cormack, Clarke & Büttcher (SIGIR 2009) — *Reciprocal Rank Fusion outperforms Condorcet and Individual Rank Learning Methods* (nền tảng thuật toán RRF với $k=60$ trong tìm kiếm lai).
 - Fu Bang (ACL NLP-OSS 2023) — *GPTCache: An Open-Source Semantic Cache for LLM Applications Enabling Faster Answers and Cost Savings* ([ACL Anthology](https://aclanthology.org/2023.nlposs-1.24/)).

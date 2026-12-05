@@ -66,7 +66,7 @@ def list_products(
     attributes: str | None = Query(default=None, max_length=2048),
     in_stock: bool | None = None,
     shop_id: UUID | None = None,
-    search_mode: str = Query(default="hybrid", pattern="^(hybrid|keyword)$"),
+    search_mode: str = Query(default="hybrid", pattern="^(hybrid|keyword|bm25)$"),
 ):
     if min_price is not None and max_price is not None and min_price > max_price:
         raise HTTPException(status_code=422, detail="min_price must be less than or equal to max_price")

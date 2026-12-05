@@ -46,9 +46,20 @@ Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá ch
 | **Kiểm chứng nén ngữ cảnh (PostgreSQL)** | **`4/14` → `12/20` messages** | `ConversationSummarizer` chạy đủ 1–3 chu kỳ, `pinned_facts` lưu 5–10 dữ kiện bền vững; token lượt 10 giữ ổn định `~8.2K–9.2K` |
 | **Prompt `cache_hit_rate` (65 lượt)** | **`69.2%`** (`373,888 / 540,343` tok) | Giữ hiệu quả KV cache cao ngay cả khi có tóm tắt cuộn |
 
+## Đánh giá Information Retrieval cho Hybrid Search v2 (`BM25F + pgvector HNSW + Adaptive RRF`, 20 truy vấn, 1.298 sản phẩm)
+
+| Chế độ tìm kiếm (`search_mode`) | NDCG@5 | MRR@5 | Recall@5 (capped) | Hit@5 | Zero-Result | Warm P50 | Tuân thủ `sort` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `keyword` *(SQL Token-AND `ILIKE` cũ)* | `0.1958` | `0.2500` | `0.1225` | `25.0%` | `60.0%` | `34.1 ms` | `4/4` (`100%`) |
+| `bm25` *(BM25F tiếng Việt + bỏ dấu + fuzzy 3-gram)* | `0.8253` | `0.8933` | `0.7625` | `100.0%` | `0.0%` | **`25.7 ms`** | `4/4` (`100%`) |
+| **`hybrid`** *(BM25F + HNSW + Adaptive RRF + Exact Hydration)* | **`0.9251`** | **`1.0000`** | **`0.9000`** | **`100.0%`** | **`0.0%`** | `41.7 ms` | **`4/4` (`100%`)** |
+
+*Chi tiết phân rã 5 nhóm (Head Category, Specific Model, Không dấu, Lỗi chính tả, Ngữ nghĩa) và kết quả ablation v2.0 → v2.1 xem tại [hybrid-retrieval-bm25f-report.md](./hybrid-retrieval-bm25f-report.md).*
+
 ## Danh mục tài liệu báo cáo
 
-1. **Báo cáo tổng hợp A/B cho Query Embedding Cache & HTTP Connection Pool**
+1. **Báo cáo đánh giá Tìm kiếm Lai (Hybrid Retrieval v2 & Caching)**
+   - [hybrid-retrieval-bm25f-report.md](./hybrid-retrieval-bm25f-report.md): Benchmark Information Retrieval đối chứng 3 chế độ (`keyword` ILIKE cũ vs `bm25` BM25F tiếng Việt + bỏ dấu + fuzzy 3-gram vs `hybrid` BM25F + pgvector HNSW + Adaptive Weighted RRF) trên 1.298 sản phẩm (`NDCG@5: 0.1958 → 0.9251`, `MRR@5: 0.2500 → 1.0000`, `Zero-Result: 60% → 0%`).
    - [embedding-cache-connection-pool-report.md](./embedding-cache-connection-pool-report.md): Phân tích đối chứng trực tiếp API `/api/v1/products?search_mode=hybrid` (Warm repeat, Filter refinement, Unicode NFD/hoa-thường, Burst 8 request Singleflight, Cold miss) và tác động lên toàn bộ bộ eval live 62 ca.
 2. **Báo cáo Live Eval 62 kịch bản theo từng mốc**
    - [agent-eval-baseline.md](./agent-eval-baseline.md) — Mốc 1: Trước sửa P0 (`41.9%`, 36 ca fail chủ yếu do cắt cụt tool output ở 4.000 ký tự và prompt cache miss).
@@ -68,3 +79,4 @@ Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá ch
    - [data/hybrid-search-bench-before.json](./data/hybrid-search-bench-before.json) — Kết quả benchmark API trước khi rebuild `ecom-backend`.
    - [data/hybrid-search-bench-after.json](./data/hybrid-search-bench-after.json) — Kết quả benchmark API sau khi rebuild `ecom-backend`.
    - [data/long-memory-state-audit.json](./data/long-memory-state-audit.json) — Dữ liệu hộp trắng `running_summary`, `pinned_facts`, `summarized_messages` và `per_turn_input_tokens` của 8 phiên hội thoại dài.
+   - [data/ir-retrieval-benchmark.json](./data/ir-retrieval-benchmark.json) — Dữ liệu đo thô 20 truy vấn × 3 chế độ (`keyword`, `bm25`, `hybrid`) + 12 phép kiểm tra `sort` cho benchmark IR Hybrid Search v2.

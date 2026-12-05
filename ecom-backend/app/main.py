@@ -9,6 +9,7 @@ from app.api.router import api_router
 from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.modules.assistant.gateway_router import close_shared_gateway_client
+from app.modules.catalog.bm25_search import clear_bm25f_index_cache
 from app.modules.catalog.embedding_cache import reset_query_embedding_cache
 from app.modules.catalog.embedding_client import close_shared_embedding_http_client
 
@@ -22,6 +23,7 @@ async def lifespan(_app: FastAPI):
     finally:
         close_shared_embedding_http_client()
         reset_query_embedding_cache()
+        clear_bm25f_index_cache()
         await close_shared_gateway_client()
 
 

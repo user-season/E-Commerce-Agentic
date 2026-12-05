@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -219,8 +220,14 @@ def public_products(
     min_rating: Decimal | None = None, min_sold: int | None = None,
     brand: str | None = None, attributes: dict[str, str] | None = None,
     in_stock: bool | None = None, shop_id: UUID | None = None,
+    *,
+    product_ids: Sequence[UUID] | None = None,
 ):
+    if product_ids is not None and not product_ids:
+        return {"items": [], "page": page, "page_size": page_size, "total": 0, "total_pages": 0}
     conditions = _public_product_conditions(category_id, search)
+    if product_ids is not None:
+        conditions.append(Product.id.in_(list(product_ids)))
     if shop_id is not None:
         conditions.append(Product.shop_id == shop_id)
     variant_filtering = brand is not None or bool(attributes) or in_stock is not None
