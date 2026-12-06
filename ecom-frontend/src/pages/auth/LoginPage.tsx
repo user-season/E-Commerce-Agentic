@@ -1,11 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
 import { AuthShell } from "../../features/auth/components/AuthShell";
 import { AuthField } from "../../features/auth/components/AuthField";
 import { GoogleAuthButton } from "../../features/auth/components/GoogleAuthButton";
 import { AuthenticatedNotice } from "../../features/auth/components/AuthenticatedNotice";
-import { AuthAlert } from "../../features/auth/components/AuthAlert";
 import { validateLogin } from "../../features/auth/utils/validation";
 import type {
   FieldErrors,
@@ -13,13 +12,15 @@ import type {
   AuthLocationState,
 } from "../../features/auth/types";
 import { useAuth } from "../../app/providers/AuthProvider";
+import { toast } from "../../lib/toast";
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const authState = location.state as AuthLocationState | null;
 
-  const { isAuthenticated, login, authError, clearAuthError } = useAuth();
+  const { isAuthenticated, login, loginWithGoogle, authError, clearAuthError } =
+    useAuth();
 
   const [fields, setFields] = useState<LoginFields>(() => ({
     email:
@@ -28,63 +29,88 @@ export default function LoginPage() {
         : "",
     password: "",
   }));
-  const [successNotice, setSuccessNotice] = useState<string | null>(() =>
-    typeof authState?.successMessage === "string"
-      ? authState.successMessage
-      : null,
-  );
   const [errors, setErrors] = useState<FieldErrors<LoginFields>>({});
   const [submitting, setSubmitting] = useState(false);
+  const toastedSuccessRef = useRef<string | null>(null);
 
   const hasRegisteredEmail = Boolean(authState?.registeredEmail);
+
+  useEffect(() => {
+    const message =
+      typeof authState?.successMessage === "string"
+        ? authState.successMessage.trim()
+        : "";
+    if (!message || toastedSuccessRef.current === message) return;
+    toastedSuccessRef.current = message;
+    toast.success(message, { id: "auth-register-success" });
+  }, [authState?.successMessage]);
+
+  useEffect(() => {
+    if (!authError) return;
+    toast.error(authError, { id: "auth-login-error" });
+    clearAuthError();
+  }, [authError, clearAuthError]);
 
   const update = (key: keyof LoginFields, value: string) => {
     setFields((previous) => ({ ...previous, [key]: value }));
     setErrors((previous) => ({ ...previous, [key]: undefined }));
     clearAuthError();
-    if (successNotice) {
-      setSuccessNotice(null);
+  };
+
+  const redirectForUser = (loggedUser: { roles: string[] }) => {
+    const rawFrom: unknown = authState?.from;
+    const validFrom =
+      typeof rawFrom === "string" &&
+      rawFrom.startsWith("/") &&
+      !rawFrom.startsWith("//")
+        ? rawFrom
+        : null;
+
+    if (loggedUser.roles.includes("ADMIN")) {
+      return validFrom && validFrom.startsWith("/admin") ? validFrom : "/admin";
     }
+    if (loggedUser.roles.includes("SELLER")) {
+      return validFrom && validFrom.startsWith("/seller") ? validFrom : "/seller";
+    }
+    if (
+      validFrom &&
+      !validFrom.startsWith("/admin") &&
+      !validFrom.startsWith("/seller")
+    ) {
+      return validFrom;
+    }
+    return "/";
   };
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextErrors = validateLogin(fields);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length) return;
+    const firstError = Object.values(nextErrors).find(Boolean);
+    if (firstError) {
+      toast.warning(firstError, { id: "auth-login-validation" });
+      return;
+    }
     setSubmitting(true);
     try {
       const loggedUser = await login(fields.email, fields.password);
-      const rawFrom: unknown = authState?.from;
-      const validFrom =
-        typeof rawFrom === "string" &&
-        rawFrom.startsWith("/") &&
-        !rawFrom.startsWith("//")
-          ? rawFrom
-          : null;
-
-      let redirect = "/";
-      if (loggedUser.roles.includes("ADMIN")) {
-        redirect =
-          validFrom && validFrom.startsWith("/admin") ? validFrom : "/admin";
-      } else if (loggedUser.roles.includes("SELLER")) {
-        redirect =
-          validFrom && validFrom.startsWith("/seller") ? validFrom : "/seller";
-      } else {
-        // Customer
-        if (
-          validFrom &&
-          !validFrom.startsWith("/admin") &&
-          !validFrom.startsWith("/seller")
-        ) {
-          redirect = validFrom;
-        } else {
-          redirect = "/";
-        }
-      }
-      navigate(redirect, { replace: true });
+      toast.success("Đăng nhập thành công!");
+      navigate(redirectForUser(loggedUser), { replace: true });
     } catch {
-      // Lỗi đã được ghi vào authError bởi AuthProvider
+      // Lỗi đã được ghi vào authError bởi AuthProvider và hiển thị qua toast
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleCredential = async (credential: string) => {
+    setSubmitting(true);
+    try {
+      const loggedUser = await loginWithGoogle(credential);
+      toast.success("Đăng nhập bằng Google thành công!");
+      navigate(redirectForUser(loggedUser), { replace: true });
+    } catch {
+      // Lỗi đã được ghi vào authError bởi AuthProvider và hiển thị qua toast
     } finally {
       setSubmitting(false);
     }
@@ -101,26 +127,14 @@ export default function LoginPage() {
         <AuthenticatedNotice />
       ) : (
         <>
-          <GoogleAuthButton onDemoClick={() => alert("Coming soon.")} />
+          <GoogleAuthButton
+            disabled={submitting}
+            text="signin_with"
+            onCredential={handleGoogleCredential}
+          />
           <div className="auth-divider">
             <span>hoặc đăng nhập bằng email</span>
           </div>
-
-          {successNotice && (
-            <AuthAlert
-              type="success"
-              message={successNotice}
-              onClose={() => setSuccessNotice(null)}
-            />
-          )}
-
-          {authError && (
-            <AuthAlert
-              type="error"
-              message={authError}
-              onClose={clearAuthError}
-            />
-          )}
 
           <form className="auth-form" onSubmit={onSubmit} noValidate>
             <AuthField
@@ -151,7 +165,6 @@ export default function LoginPage() {
             />
             <div className="auth-form-row">
               <span className="auth-form-tip">Phiên đăng nhập trong tab</span>
-              <Link to="/auth/forgot-password">Quên mật khẩu?</Link>
             </div>
             <button className="auth-submit" type="submit" disabled={submitting}>
               {submitting ? (

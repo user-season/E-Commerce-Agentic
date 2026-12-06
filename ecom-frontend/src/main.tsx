@@ -13,6 +13,7 @@ import "./styles/product-detail.css";
 import "./styles/cart-page.css";
 import "./styles/checkout-page.css";
 import "./styles/auth.css";
+import "./styles/chat-widget.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <AuthProvider>

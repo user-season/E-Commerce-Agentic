@@ -1,43 +1,253 @@
 services:
   postgres:
-    image: postgres:15
+    image: pgvector/pgvector:pg15
     container_name: ecommerce-db
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-ecommerce_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mysecretpassword}
       POSTGRES_DB: ${POSTGRES_DB:-ecommerce_db}
       POSTGRES_HOST: ${POSTGRES_HOST:-localhost}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-
     ports:
-      - "${POSTGRES_PORT:-5432}:${POSTGRES_PORT:-5432}"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - ecommerce_data:/var/lib/postgresql/data
-      - ./ecom-backend/init-db:/docker-entrypoint-initdb.d
 
-  api:
-    build: .
+  recommendation-postgres:
+    image: postgres:15
+    container_name: ecommerce-recommendation-db
+    restart: unless-stopped
     environment:
-      APP_ENV: development
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://ecommerce_user:mysecretpassword@postgres:5432/ecommerce_db}
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-      CORS_ORIGINS: '["http://localhost:5173","http://localhost:3000"]'
+      POSTGRES_USER: ${RECOMMENDATION_POSTGRES_USER:-recommendation_user}
+      POSTGRES_PASSWORD: ${RECOMMENDATION_POSTGRES_PASSWORD}
+      POSTGRES_DB: ${RECOMMENDATION_POSTGRES_DB:-recommendation_db}
     ports:
-      - "127.0.0.1:${API_PORT:-8000}:${API_PORT:-8000}"
+      - "127.0.0.1:${RECOMMENDATION_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - recommendation_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: quay.io/minio/aistor/minio:RELEASE.2026-09-19T17-05-25Z
+    restart: unless-stopped
+    command: >
+      server /data
+      --license /minio.license
+      --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+      - ./infra/minio/minio.license:/minio.license:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  minio-init:
+    image: quay.io/minio/aistor/mc:RELEASE.2026-09-19T15-24-59Z
+    restart: "no"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in .env}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
+      MINIO_BUCKET: ${MINIO_BUCKET:-recommendation-artifacts}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"
+        mc mb --ignore-existing "local/$${MINIO_BUCKET}"
+        cat > /tmp/recommendation-policy.json <<EOF
+        {"Version":"2012-10-17","Statement":[{"Action":["s3:GetBucketLocation","s3:ListBucket"],"Effect":"Allow","Resource":["arn:aws:s3:::$${MINIO_BUCKET}"]},{"Action":["s3:GetObject","s3:PutObject","s3:DeleteObject"],"Effect":"Allow","Resource":["arn:aws:s3:::$${MINIO_BUCKET}/*"]}]}
+        EOF
+        mc admin policy create local recommendation-artifact-rw /tmp/recommendation-policy.json
+        mc admin user add local "$${MINIO_ACCESS_KEY}" "$${MINIO_SECRET_KEY}"
+        mc admin policy attach local recommendation-artifact-rw --user "$${MINIO_ACCESS_KEY}"
     depends_on:
-      db:
+      minio:
         condition: service_healthy
 
-  # migrate:
-  #   build: .
-  #   command: ["alembic", "upgrade", "head"]
-  #   environment:
-  #     DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://ecommerce_user:mysecretpassword@postgres:5432/ecommerce_db}
-  #     JWT_SECRET: ${JWT_SECRET}
-  #   depends_on:
-  #     db:
-  #       condition: service_healthy
-  #   profiles: ["tools"]
+  recommendation:
+    build:
+      context: ./ecom-recommendation
+    restart: unless-stopped
+    env_file:
+      - ./ecom-recommendation/.env.recommendation
+    environment:
+      API_KEY: ${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}
+      STORAGE_BACKEND: minio
+      TRAINING_EXECUTION: worker
+      RECOMMENDATION_DATABASE_URL: postgresql+psycopg://${RECOMMENDATION_POSTGRES_USER:-recommendation_user}:${RECOMMENDATION_POSTGRES_PASSWORD}@recommendation-postgres:5432/${RECOMMENDATION_POSTGRES_DB:-recommendation_db}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in .env}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
+      MINIO_BUCKET: ${MINIO_BUCKET:-recommendation-artifacts}
+      MINIO_SECURE: "false"
+    depends_on:
+      recommendation-postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/v1/health/live', timeout=3).close()",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  recommendation-worker:
+    build:
+      context: ./ecom-recommendation
+    restart: unless-stopped
+    env_file:
+      - ./ecom-recommendation/.env.recommendation
+    environment:
+      API_KEY: ${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}
+      STORAGE_BACKEND: minio
+      TRAINING_EXECUTION: worker
+      RECOMMENDATION_DATABASE_URL: postgresql+psycopg://${RECOMMENDATION_POSTGRES_USER:-recommendation_user}:${RECOMMENDATION_POSTGRES_PASSWORD}@recommendation-postgres:5432/${RECOMMENDATION_POSTGRES_DB:-recommendation_db}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in .env}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
+      MINIO_BUCKET: ${MINIO_BUCKET:-recommendation-artifacts}
+      MINIO_SECURE: "false"
+    command: ["python", "-m", "app.infrastructure.worker"]
+    depends_on:
+      recommendation-postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    restart: unless-stopped
+    environment:
+      VITE_API_BASE_URL: http://localhost:${API_PORT:-8000}/api/v1
+      VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./ecom-frontend:/app
+      - /app/node_modules
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0 --port 5173 --strictPort"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+    depends_on:
+      agent:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: ./ecom-backend
+    restart: unless-stopped
+    environment:
+      APP_NAME: ${APP_NAME:-NAOH API}
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173","http://localhost:3000","http://127.0.0.1:3000"]}
+      AGENT_API_KEY: ${AGENT_API_KEY:?Set AGENT_API_KEY in .env}
+      AGENT_BASE_URL: http://agent:8002
+      RECOMMENDATION_BASE_URL: http://recommendation:8001
+      RECOMMENDATION_API_KEY: ${RECOMMENDATION_API_KEY:?Set RECOMMENDATION_API_KEY in .env}
+      EMBEDDING_API_BASE: ${EMBEDDING_API_BASE:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen/qwen3-embedding-8b}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
+    command: sh -c "python -m alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      recommendation:
+        condition: service_healthy
+
+  embedding-worker:
+    build:
+      context: ./ecom-backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      EMBEDDING_API_BASE: ${EMBEDDING_API_BASE:-https://openrouter.ai/api/v1}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen/qwen3-embedding-8b}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
+    command: ["python", "-m", "app.modules.catalog.embedding_worker", "--interval", "1"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  agent:
+    build:
+      context: ./ecom-agent
+    restart: unless-stopped
+    env_file:
+      - ./ecom-agent/.env.agent
+    environment:
+      BACKEND_API_URL: http://backend:8000/api/v1
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      AGENT_API_KEY: ${AGENT_API_KEY:?Set AGENT_API_KEY in .env}
+    ports:
+      - "127.0.0.1:8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    depends_on:
+      backend:
+        condition: service_healthy
+
 
 volumes:
   ecommerce_data:
+  recommendation_postgres_data:
+  minio_data:
+  agent_conversations:

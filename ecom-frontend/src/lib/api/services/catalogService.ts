@@ -29,6 +29,7 @@ export interface VariantRead {
   price: number;
   attributes: Record<string, string>;
   is_active: boolean;
+  available_quantity: number;
 }
 
 export interface ImageRead {
@@ -47,13 +48,47 @@ export interface PublicProductRead {
   slug: string;
   category_id: string;
   min_price: number;
+  average_rating: number;
+  review_count: number;
+  sold_count: number;
   thumbnail_url: string | null;
+  selected_variant: VariantRead;
+  created_at?: string | null;
+  variants?: VariantRead[];
+}
+
+export interface ProductPage {
+  items: PublicProductRead[];
+  page: number;
+  page_size: number;
+  total: number;
+  total_pages: number;
+}
+
+export interface PublicShopSummary {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  logo_url: string | null;
+  product_count: number;
+  average_rating: number;
+  review_count: number;
+  created_at: string | null;
 }
 
 export interface PublicProductDetail extends PublicProductRead {
   description: string | null;
   variants: VariantRead[];
   images: ImageRead[];
+  brand_id?: string | null;
+  brand_name?: string | null;
+  category_name?: string | null;
+  category_path?: string[];
+  published_at?: string | null;
+  max_price?: number | null;
+  total_stock?: number;
+  shop?: PublicShopSummary | null;
 }
 
 export interface ListProductsParams {
@@ -61,6 +96,12 @@ export interface ListProductsParams {
   search?: string;
   page?: number;
   page_size?: number;
+  sort?: 'newest' | 'price_asc' | 'price_desc';
+  min_price?: number;
+  max_price?: number;
+  min_rating?: number;
+  min_sold?: number;
+  shop_id?: string;
 }
 
 // ─── Service functions ───────────────────────────────────────────────────────
@@ -70,8 +111,8 @@ export interface ListProductsParams {
  */
 export async function listProducts(
   params?: ListProductsParams,
-): Promise<PublicProductRead[]> {
-  return apiGet<PublicProductRead[]>("/products", {
+): Promise<ProductPage> {
+  return apiGet<ProductPage>("/products", {
     params: params as Record<string, string | number | undefined>,
   });
 }

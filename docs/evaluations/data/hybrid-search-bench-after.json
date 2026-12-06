@@ -1,0 +1,133 @@
+{
+  "label": "after",
+  "cold_queries": [
+    {
+      "query": "tai nghe chống ồn",
+      "status": 200,
+      "elapsed_ms": 5433.5,
+      "total": 1,
+      "ids": [
+        "00000006-0000-0000-0007-000000000081"
+      ]
+    },
+    {
+      "query": "áo khoác nam mùa đông",
+      "status": 200,
+      "elapsed_ms": 2988.7,
+      "total": 0,
+      "ids": []
+    },
+    {
+      "query": "laptop văn phòng nhẹ",
+      "status": 200,
+      "elapsed_ms": 751.2,
+      "total": 1,
+      "ids": [
+        "00000006-0000-0000-0007-000000000047"
+      ]
+    },
+    {
+      "query": "quà sinh nhật cho mẹ",
+      "status": 200,
+      "elapsed_ms": 5048.5,
+      "total": 0,
+      "ids": []
+    },
+    {
+      "query": "giày chạy bộ êm chân",
+      "status": 200,
+      "elapsed_ms": 5545.4,
+      "total": 0,
+      "ids": []
+    }
+  ],
+  "cold_summary": {
+    "count": 5,
+    "mean_ms": 3953.5,
+    "p50_ms": 5048.5,
+    "p95_ms": 5545.4,
+    "min_ms": 751.2,
+    "max_ms": 5545.4
+  },
+  "cold_after_first_summary": {
+    "count": 4,
+    "mean_ms": 3583.4,
+    "p50_ms": 4018.6,
+    "p95_ms": 5545.4,
+    "min_ms": 751.2,
+    "max_ms": 5545.4
+  },
+  "warm_exact_summary": {
+    "count": 15,
+    "mean_ms": 480.1,
+    "p50_ms": 119.0,
+    "p95_ms": 1791.0,
+    "min_ms": 102.3,
+    "max_ms": 3248.6
+  },
+  "warm_ids_match_cold": false,
+  "filter_refinement_summary": {
+    "count": 5,
+    "mean_ms": 123.2,
+    "p50_ms": 122.7,
+    "p95_ms": 136.9,
+    "min_ms": 115.5,
+    "max_ms": 136.9
+  },
+  "variant_summary": {
+    "count": 5,
+    "mean_ms": 117.4,
+    "p50_ms": 118.6,
+    "p95_ms": 134.9,
+    "min_ms": 104.4,
+    "max_ms": 134.9
+  },
+  "variant_details": [
+    {
+      "variant": "nfd_accent",
+      "elapsed_ms": 108.6,
+      "ids": []
+    },
+    {
+      "variant": "upper_spaces",
+      "elapsed_ms": 104.4,
+      "ids": []
+    },
+    {
+      "variant": "mixed_case",
+      "elapsed_ms": 134.9,
+      "ids": [
+        "00000006-0000-0000-0007-000000000047"
+      ]
+    },
+    {
+      "variant": "nfd_upper",
+      "elapsed_ms": 120.5,
+      "ids": [
+        "00000000-0000-0000-0007-000000000389",
+        "00000000-0000-0000-0007-000000000384",
+        "00000000-0000-0000-0007-000000000364",
+        "00000000-0000-0000-0007-000000000374",
+        "00000000-0000-0000-0007-000000000369"
+      ]
+    },
+    {
+      "variant": "extra_ws",
+      "elapsed_ms": 118.6,
+      "ids": []
+    }
+  ],
+  "burst_8x": {
+    "wall_ms": 5154.7,
+    "per_request_summary": {
+      "count": 8,
+      "mean_ms": 5129.5,
+      "p50_ms": 5130.8,
+      "p95_ms": 5138.4,
+      "min_ms": 5113.9,
+      "max_ms": 5138.4
+    },
+    "all_same_ids": true,
+    "post_burst_warm_ms": 5324.7
+  }
+}

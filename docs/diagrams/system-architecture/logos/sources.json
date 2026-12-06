@@ -1,0 +1,44 @@
+{
+  "react": {
+    "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/react/react-original.svg",
+    "bytes": 2387,
+    "sha256": "5825b649c8c04dec13ecf01d0182401bd0ec71789d2fa06224866d882cd1515f",
+    "viewBox": "0 0 128 128"
+  },
+  "fastapi": {
+    "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/fastapi/fastapi-original.svg",
+    "bytes": 3065,
+    "sha256": "7ef41f6a363b00ff595e6d0b933c025c92cbfae29dc1df24b2f6eb8b476ee486",
+    "viewBox": "0 0 128 128"
+  },
+  "postgresql": {
+    "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/postgresql/postgresql-original.svg",
+    "bytes": 9178,
+    "sha256": "f220a436258ed014c512ba4f9c0de6b9e5c2c4b55331a0a29f8c7a1a12c36443",
+    "viewBox": "0 0 128 128"
+  },
+  "qwen": {
+    "url": "https://unpkg.com/@lobehub/icons-static-svg@1.91.0/icons/qwen-color.svg",
+    "bytes": 2044,
+    "sha256": "77f5768c66d08ce1d3d14e73373975c1bc0454be88c81523ddd0ffd7e2974029",
+    "viewBox": "0 0 24 24"
+  },
+  "docker": {
+    "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/docker/docker-original.svg",
+    "bytes": 4452,
+    "sha256": "3fd830ea69431ed7a0b8d068cd5b34ad3f00a1a78195d50f13ff56713f2462e1",
+    "viewBox": "0 0 128 128"
+  },
+  "openai": {
+    "url": "https://unpkg.com/@lobehub/icons-static-svg@1.91.0/icons/openai.svg",
+    "bytes": 1687,
+    "sha256": "a595df6b423920c67a7f8f73c063e4bfb72d415948097b6cac063a2366bb5186",
+    "viewBox": "0 0 24 24"
+  },
+  "minio": {
+    "url": "https://cdn.simpleicons.org/minio/C72E49",
+    "bytes": 724,
+    "sha256": "02b56d9139142b63226dac1e07064b56d4554b7c335a01931e9ebfa84d3dc812",
+    "viewBox": "0 0 24 24"
+  }
+}

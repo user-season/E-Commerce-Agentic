@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { ArrowLeft, ArrowUpRight, BadgeCheck, Gift, ShieldCheck, Sparkles } from 'lucide-react';
 
 type Props = {
-  type: 'login' | 'register' | 'forgot';
+  type: 'login' | 'register';
   eyebrow: string;
   title: string;
   description: string;
@@ -11,7 +11,7 @@ type Props = {
 };
 export function AuthShell({ type, eyebrow, title, description, children }: Props) {
   return <main className="auth-page">
-    <div className="container auth-breadcrumb"><Link to="/"><ArrowLeft size={15}/> Về trang chủ</Link><span>TÀI KHOẢN / {type === 'login' ? 'ĐĂNG NHẬP' : type === 'register' ? 'ĐĂNG KÝ' : 'KHÔI PHỤC'}</span></div>
+    <div className="container auth-breadcrumb"><Link to="/"><ArrowLeft size={15}/> Về trang chủ</Link><span>TÀI KHOẢN / {type === 'login' ? 'ĐĂNG NHẬP' : 'ĐĂNG KÝ'}</span></div>
     <div className="container auth-layout">
       <aside className="auth-story" aria-label="Thông điệp từ NAOH">
         <div className="auth-story-art"/>

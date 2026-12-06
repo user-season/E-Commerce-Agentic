@@ -1,21 +1,24 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, LayoutGrid } from "lucide-react";
 import { Link } from "react-router";
 import { useMarketplace } from "../../../app/providers/MarketplaceProvider";
 
-const DEFAULT_CATEGORY_IMG =
-  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="%23999" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
-
 export function CategoriesSection() {
-  const m = useMarketplace();
-  const entries = m.categories.map((name) => ({
-    id: name,
-    name,
-    image: DEFAULT_CATEGORY_IMG,
-  }));
+  const { categories, publicProducts } = useMarketplace();
 
-  if (entries.length === 0) {
+  if (categories.length === 0) {
     return null;
   }
+
+  const entries = categories.slice(0, 6).map((name) => {
+    const matching = publicProducts.filter((p) => p.category === name);
+    const sampleImage = matching.find((p) => Boolean(p.image))?.image ?? "";
+    return {
+      id: name,
+      name,
+      image: sampleImage,
+      count: matching.length,
+    };
+  });
 
   return (
     <section className="section container" id="categories">
@@ -23,12 +26,13 @@ export function CategoriesSection() {
         <div>
           <span className="eyebrow">DANH MỤC NỔI BẬT</span>
           <h2>Mua sắm theo danh mục</h2>
-          <p>Khám phá các sản phẩm phù hợp với nhu cầu của bạn.</p>
+          <p>Khám phá nhanh các nhóm sản phẩm được yêu thích nhất tại NAOH.</p>
         </div>
         <Link className="section-more" to="/products">
-          Tất cả sản phẩm <ArrowRight size={16} />
+          Tất cả sản phẩm <ArrowRight size={15} />
         </Link>
       </div>
+
       <div className="category-grid">
         {entries.map((cat) => (
           <Link
@@ -37,15 +41,22 @@ export function CategoriesSection() {
             key={cat.id}
           >
             <div className="category-image">
-              <img src={cat.image} alt={cat.name} loading="lazy" />
+              {cat.image ? (
+                <img src={cat.image} alt={cat.name} loading="lazy" />
+              ) : (
+                <LayoutGrid
+                  size={28}
+                  className="category-fallback-icon"
+                  aria-hidden="true"
+                />
+              )}
             </div>
             <h3>{cat.name}</h3>
-            <span>
-              {m.publicProducts.filter((p) => p.category === cat.name).length}{" "}
-              sản phẩm
-            </span>
-            <div className="cat-arrow">
-              <ArrowRight size={16} />
+            {cat.count > 0 && (
+              <span className="category-count">{cat.count} sản phẩm</span>
+            )}
+            <div className="cat-arrow" aria-hidden="true">
+              <ArrowRight size={15} />
             </div>
           </Link>
         ))}

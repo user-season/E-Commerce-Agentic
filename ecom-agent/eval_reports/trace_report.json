@@ -1,0 +1,61 @@
+{
+  "mode": "trace-report",
+  "trace_file": "data\\eval_traces.jsonl",
+  "total_turns": 83,
+  "ok_turns": 83,
+  "error_turns": 0,
+  "error_rate": 0.0,
+  "latency_avg_ms": 12271.1,
+  "latency_p50_ms": 11547.0,
+  "latency_p95_ms": 24797.0,
+  "avg_tool_rounds": 1.24,
+  "total_tool_calls": 119,
+  "total_tool_errors": 2,
+  "tool_error_rate": 0.0168,
+  "tool_usage": {
+    "search_products": 38,
+    "get_my_shops": 14,
+    "get_product_reviews": 10,
+    "get_product_detail": 6,
+    "propose_advance_order": 6,
+    "get_my_orders": 4,
+    "get_seller_orders": 4,
+    "get_catalog_metadata": 3,
+    "search_shops": 3,
+    "get_seller_products": 3,
+    "get_seller_low_stock": 3,
+    "get_seller_conversations": 3,
+    "get_seller_policy": 3,
+    "get_recommendations": 2,
+    "get_my_cart": 2,
+    "get_store_policy": 2,
+    "propose_add_to_cart": 2,
+    "get_seller_analytics": 2,
+    "compare_products": 1,
+    "get_my_addresses": 1,
+    "get_my_wishlist": 1,
+    "get_my_followed_shops": 1,
+    "get_order_detail": 1,
+    "get_my_seller_applications": 1,
+    "propose_toggle_wishlist": 1,
+    "get_seller_product_detail": 1,
+    "get_conversation_messages": 1
+  },
+  "tool_errors_by_name": {
+    "get_product_detail": 2
+  },
+  "tokens": {
+    "input_total": 678920,
+    "output_total": 30148,
+    "cached_total": 378240,
+    "cache_hit_rate": 0.5571,
+    "avg_input_per_turn": 8179.8,
+    "avg_output_per_turn": 363.2
+  },
+  "by_prompt_version": {
+    "v2.0": 83
+  },
+  "by_model": {
+    "cx/gpt-5.6-luna": 83
+  }
+}

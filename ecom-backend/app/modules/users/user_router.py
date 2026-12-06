@@ -1,14 +1,67 @@
 from uuid import UUID
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
+from fastapi.responses import Response as FastAPIResponse
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from app.api.deps import DB, CurrentUser
-from app.core.errors import not_found
-from app.modules.users.user_models import Address, FollowedShop, Wishlist
-from app.modules.users.user_schemas import AddressCreate, AddressRead
+from app.core.errors import conflict, not_found
+from app.modules.auth import auth_schemas, auth_service
+from app.modules.auth.auth_router import _clear_refresh_cookie
+from app.modules.users.user_models import Address, FollowedShop, User, Wishlist
+from app.modules.users.user_schemas import (
+    AddressCreate,
+    AddressRead,
+    DeleteAccountRequest,
+    ProfileUpdate,
+)
 from app.modules.catalog.models import Product
-from app.modules.sellers.models import Shop
+from app.modules.sellers.seller_models import Shop
 
 router = APIRouter(prefix="/users/me", tags=["Customer"])
+
+
+@router.patch("", response_model=auth_schemas.UserResponse)
+def update_profile(payload: ProfileUpdate, db: DB, user: CurrentUser):
+    if payload.phone is not None:
+        existing = db.scalar(
+            select(User.id).where(User.phone == payload.phone, User.id != user.id).limit(1)
+        )
+        if existing is not None:
+            raise conflict("Phone number already in use")
+    user.full_name = payload.full_name
+    user.phone = payload.phone
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise conflict("Phone number already in use") from exc
+    db.refresh(user)
+    return auth_schemas.UserResponse(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        phone=user.phone,
+        avatar_url=user.avatar_url,
+        status=user.status,
+        roles=auth_service.get_user_roles(db, user.id),
+    )
+
+
+@router.post(
+    "/delete",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=FastAPIResponse,
+)
+def delete_my_account(
+    payload: DeleteAccountRequest,
+    db: DB,
+    user: CurrentUser,
+    response: Response,
+):
+    auth_service.delete_account(db, user, payload.current_password, payload.confirmation)
+    _clear_refresh_cookie(response)
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
 
 
 @router.get("/addresses", response_model=list[AddressRead])
@@ -21,6 +74,7 @@ def add_address(payload: AddressCreate, db: DB, user: CurrentUser):
     if payload.is_default:
         for address in db.scalars(select(Address).where(Address.user_id == user.id)).all():
             address.is_default = False
+        db.flush()
     record = Address(user_id=user.id, **payload.model_dump())
     db.add(record)
     db.commit()

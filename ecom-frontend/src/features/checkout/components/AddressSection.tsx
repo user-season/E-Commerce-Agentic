@@ -1,18 +1,23 @@
 import { MapPin } from 'lucide-react';
 import { Link } from 'react-router';
-import { useMarketplace } from '../../../app/providers/MarketplaceProvider';
+import type { AddressRead } from '../../../lib/api/services/usersService';
 
-type Props = { selected: string; onChange: (id: string) => void };
+type Props = {
+  addresses: AddressRead[];
+  loading: boolean;
+  selected: string;
+  onChange: (id: string) => void;
+};
 
-export function AddressSection({ selected, onChange }: Props) {
-  const { addresses } = useMarketplace();
-
+export function AddressSection({ addresses, loading, selected, onChange }: Props) {
   return (
     <section className="checkout-card">
       <h2>
         <MapPin size={20} /> Địa chỉ nhận hàng
       </h2>
-      {addresses.length === 0 ? (
+      {loading ? (
+        <p role="status" style={{ color: 'var(--text-secondary)' }}>Đang tải địa chỉ...</p>
+      ) : addresses.length === 0 ? (
         <div style={{ padding: '12px 0' }}>
           <p style={{ color: 'var(--text-secondary)' }}>
             Bạn chưa có địa chỉ nhận hàng nào được lưu trong tài khoản.
@@ -37,12 +42,12 @@ export function AddressSection({ selected, onChange }: Props) {
               />
               <span>
                 <strong>
-                  {a.recipient} · {a.phone}
+                  {a.recipient_name} · {a.recipient_phone}
                 </strong>
                 <small>
-                  {a.line1}, {a.ward}, {a.city}
+                  {[a.address_line, a.ward, a.district, a.province].filter(Boolean).join(', ')}
                 </small>
-                {a.isDefault && <em>Mặc định</em>}
+                {a.is_default && <em>Mặc định</em>}
               </span>
             </label>
           ))}

@@ -1,0 +1,697 @@
+{
+  "key": "4.13",
+  "title": "Tuần tự làm mới phiên và đăng xuất",
+  "width": 1100,
+  "height": 1376,
+  "items": [
+    {
+      "kind": "frame",
+      "id": "frag-3-8",
+      "label": "opt [phiên refresh còn hợp lệ]",
+      "x": 15,
+      "y": 380,
+      "w": 1070,
+      "h": 511,
+      "fill": "#FFFFFF",
+      "size": 20,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "frame",
+      "id": "frag-9-12",
+      "label": "opt [người dùng đăng xuất]",
+      "x": 15,
+      "y": 891,
+      "w": 1070,
+      "h": 351,
+      "fill": "#FFFFFF",
+      "size": 20,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p0",
+      "label": "Người dùng",
+      "x": 3.0,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p1",
+      "label": "HTTP client",
+      "x": 240.5,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p2",
+      "label": "API nghiệp vụ",
+      "x": 478.0,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 23,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p3",
+      "label": "API xác thực",
+      "x": 715.5,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "box",
+      "id": "p4",
+      "label": "PostgreSQL",
+      "x": 953.0,
+      "y": 20,
+      "w": 144,
+      "h": 80,
+      "fill": "#EAF2FA",
+      "size": 24,
+      "bold": true,
+      "parent": null
+    },
+    {
+      "kind": "rect",
+      "id": "act0",
+      "label": "",
+      "x": 307.5,
+      "y": 213,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 87.0,
+      "y": 145.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "1. Thao tác cần đăng nhập",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act1",
+      "label": "",
+      "x": 545.0,
+      "y": 293,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 225.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "2. Yêu cầu với access token",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 305.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "3. 401 khi token hết hạn",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act3",
+      "label": "",
+      "x": 782.5,
+      "y": 466,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 427.0,
+      "w": 451.0,
+      "h": 29,
+      "label": "4. Refresh: cookie + Origin hợp lệ",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act4",
+      "label": "",
+      "x": 1020.0,
+      "y": 575,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 478.0,
+      "w": 213.5,
+      "h": 87,
+      "label": "5. Khóa phiên; kiểm tra và xoay token",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 587.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "6. Phiên mới đã lưu",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 667.0,
+      "w": 451.0,
+      "h": 29,
+      "label": "7. Access token và cookie mới",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act7",
+      "label": "",
+      "x": 545.0,
+      "y": 786,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 718.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "8. Gửi lại với token mới",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 798.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "9. Kết quả nghiệp vụ",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act9",
+      "label": "",
+      "x": 307.5,
+      "y": 1006,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 87.0,
+      "y": 938.0,
+      "w": 213.5,
+      "h": 58,
+      "label": "10. Chọn đăng xuất",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act10",
+      "label": "",
+      "x": 782.5,
+      "y": 1057,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 1018.0,
+      "w": 451.0,
+      "h": 29,
+      "label": "11. Yêu cầu thu hồi phiên",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "rect",
+      "id": "act11",
+      "label": "",
+      "x": 1020.0,
+      "y": 1166,
+      "w": 10,
+      "h": 12,
+      "fill": "#FFFFFF",
+      "size": 12,
+      "bold": false,
+      "parent": null
+    },
+    {
+      "kind": "text",
+      "x": 799.5,
+      "y": 1069.0,
+      "w": 213.5,
+      "h": 87,
+      "label": "12. Đánh dấu revoked_at nếu có phiên",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 324.5,
+      "y": 1178.0,
+      "w": 451.0,
+      "h": 29,
+      "label": "13. 204 và xóa cookie",
+      "size": 24,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    },
+    {
+      "kind": "text",
+      "x": 30,
+      "y": 1304.0,
+      "w": 1040,
+      "h": 54,
+      "label": "Refresh hết hạn hoặc đã thu hồi: từ chối làm mới và xóa cookie. Các yêu cầu đồng thời dùng chung một lần refresh.",
+      "size": 22,
+      "bold": false,
+      "align": "center",
+      "color": "#172D43"
+    }
+  ],
+  "links": [
+    {
+      "points": [
+        [
+          75.0,
+          100
+        ],
+        [
+          75.0,
+          1277
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          100
+        ],
+        [
+          312.5,
+          1277
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          550.0,
+          100
+        ],
+        [
+          550.0,
+          1277
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          100
+        ],
+        [
+          787.5,
+          1277
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          1025.0,
+          100
+        ],
+        [
+          1025.0,
+          1277
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": false,
+      "color": "#AAB8C6",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          75.0,
+          213
+        ],
+        [
+          312.5,
+          213
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          293
+        ],
+        [
+          550.0,
+          293
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          550.0,
+          373
+        ],
+        [
+          312.5,
+          373
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          466
+        ],
+        [
+          787.5,
+          466
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          575
+        ],
+        [
+          1025.0,
+          575
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          1025.0,
+          655
+        ],
+        [
+          787.5,
+          655
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          706
+        ],
+        [
+          312.5,
+          706
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          786
+        ],
+        [
+          550.0,
+          786
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          550.0,
+          866
+        ],
+        [
+          312.5,
+          866
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          75.0,
+          1006
+        ],
+        [
+          312.5,
+          1006
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          312.5,
+          1057
+        ],
+        [
+          787.5,
+          1057
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          1166
+        ],
+        [
+          1025.0,
+          1166
+        ]
+      ],
+      "label": "",
+      "dashed": false,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    },
+    {
+      "points": [
+        [
+          787.5,
+          1217
+        ],
+        [
+          312.5,
+          1217
+        ]
+      ],
+      "label": "",
+      "dashed": true,
+      "arrow": true,
+      "color": "#57738D",
+      "labelpos": null,
+      "cardinality": null
+    }
+  ]
+}

@@ -2,25 +2,50 @@
  * Users service – địa chỉ, wishlist, followed shops của user hiện tại.
  * Tương ứng backend prefix: /users/me
  */
-import { apiDelete, apiGet, apiPost } from "../client";
+import { apiDelete, apiGet, apiPatch, apiPost } from "../client";
+import type { UserResponse } from "./authService";
 
 // ─── Types khớp với backend schemas ─────────────────────────────────────────
+
+export interface ProfileUpdate {
+  full_name: string;
+  phone?: string | null;
+}
+
+export interface DeleteAccountPayload {
+  current_password?: string | null;
+  confirmation: string;
+}
 
 export interface AddressCreate {
   recipient_name: string;
   recipient_phone: string;
   province: string;
-  district: string;
-  ward: string;
+  district?: string;
+  ward?: string;
   address_line: string;
   is_default?: boolean;
 }
 
 export interface AddressRead extends AddressCreate {
   id: string;
+  district: string;
+  ward: string;
 }
 
 // ─── Service functions ───────────────────────────────────────────────────────
+
+// -- Hồ sơ & xóa tài khoản ---------------------------------------------------
+
+/** Cập nhật họ tên và số điện thoại tài khoản hiện tại. */
+export async function updateProfile(payload: ProfileUpdate): Promise<UserResponse> {
+  return apiPatch<UserResponse>("/users/me", payload);
+}
+
+/** Xóa tài khoản hiện tại trên máy chủ (thu hồi phiên và ẩn danh dữ liệu). */
+export async function deleteMyAccount(payload: DeleteAccountPayload): Promise<void> {
+  return apiPost<void>("/users/me/delete", payload);
+}
 
 // -- Địa chỉ giao hàng -------------------------------------------------------
 

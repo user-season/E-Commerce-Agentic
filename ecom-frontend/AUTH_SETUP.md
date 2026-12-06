@@ -1,41 +1,25 @@
-# NAOH — Authentication demo patch
+# NAOH — Xác thực & Phân quyền Frontend
 
-## Available URLs
+Xác thực trên `ecom-frontend` được kết nối trực tiếp với FastAPI backend (`ecom-backend/app/modules/auth/auth_router.py`), **không** dùng tài khoản demo hardcoded hay lưu mật khẩu trên trình duyệt.
 
-- `/auth/login` — Demo login with `demo@naoh.shop` / `Naoh12345!`
-- `/auth/register` — Validates form and creates a temporary browser-only profile.
-- `/auth/forgot-password` — UI preview only (does NOT send email).
-- `/checkout` — Requires a demo session; returns to checkout after signing in / signing up.
+## Các route xác thực hiện có
 
-## Important security notes
+- `/auth/login` — Đăng nhập bằng email và mật khẩu qua `POST /api/v1/auth/login`.
+- `/auth/register` — Đăng ký tài khoản mới qua `POST /api/v1/auth/register`.
+- `/forbidden` — Trang thông báo không đủ quyền truy cập khi user đăng nhập nhưng thiếu vai trò phù hợp.
+- `/account/security` — Đổi mật khẩu qua `POST /api/v1/auth/change-password` (sau khi đổi mật khẩu, cookie refresh bị xóa).
 
-These are **frontend demo pages, not a production authentication service**.
+> Các route `/auth/forgot-password` và `/auth/verify-email` hiện **không** được khai báo trong `src/app/router.tsx`.
 
-- Login accepts **only** the public demo credentials listed above.
-- Registration only creates a profile in `sessionStorage`; no real account or password is saved.
-- Google sign-in button displays a notice and does not authenticate via Google.
-- The forgot-password form does not send any email.
-- Email verification, phone OTP, user database, refresh tokens and FastAPI backend endpoints are not implemented.
-- Browser-side session checks do not protect APIs. Configure secure httpOnly cookie-based sessions / backend authorization before production.
+## Cơ chế phiên và bảo mật
 
-## Integration
+- **Access token trong bộ nhớ:** JWT access token được giữ trong `src/lib/api/tokenStore.ts` (RAM), không ghi vào `localStorage` hay `sessionStorage`.
+- **Refresh session qua `httpOnly` cookie:** Khi đăng nhập thành công, `ecom-backend` đặt cookie `refresh_token` (`HttpOnly`, `SameSite=Lax`). Khi tải lại trang hoặc access token hết hạn (`401`), `AuthProvider` / API client gọi `POST /api/v1/auth/refresh` (kèm `credentials: "include"`) để xoay vòng phiên và lấy access token mới.
+- **Đăng xuất:** Gọi `POST /api/v1/auth/logout` để thu hồi refresh session trong database và xóa cookie, đồng thời xóa token trong bộ nhớ.
+- **Phân quyền route:** Các guard `RequireCustomerAuth`, `RequireSellerAuth`, `RequireAdminAuth` kiểm tra trạng thái đăng nhập và mảng `roles` (`CUSTOMER`, `SELLER`, `ADMIN`) do backend trả về. Phân quyền dữ liệu cuối cùng luôn do backend kiểm soát trên từng API.
+- **Tạo tài khoản Admin:** Không có tài khoản admin mặc định trong repo; tạo bằng lệnh `python -m scripts.create_admin` trong `ecom-backend` (hoặc `docker compose exec backend python -m scripts.create_admin`).
 
-This package updates only these existing files:
+## Giới hạn hiện tại
 
-- `src/app/router.tsx`
-- `src/app/layouts/StorefrontLayout.tsx`
-- `src/components/layout/Header.tsx`
-- `src/main.tsx`
-
-All other files in this patch are newly added. Copy the `src` and `tests` folders into the NAOH project. Do not remove unchanged files.
-
-Run:
-
-```bash
-npm install
-npm run dev
-npm run typecheck
-npm test
-```
-
-No additional dependencies are necessary.
+- Chưa triển khai Google OAuth thật (nút đăng nhập Google chỉ là giao diện thông báo chưa hỗ trợ).
+- Chưa có xác minh email qua mail thật, OTP điện thoại, quên/đặt lại mật khẩu hay 2FA.

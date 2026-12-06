@@ -9,8 +9,8 @@ export default function ForbiddenPage() {
   const portalLink = isAdmin
     ? { to: "/admin", label: "Về trang Quản trị viên" }
     : isSeller
-    ? { to: "/seller", label: "Về Seller Center" }
-    : { to: "/account", label: "Về Tài khoản cá nhân" };
+      ? { to: "/seller", label: "Về Seller Center" }
+      : { to: "/account", label: "Về Tài khoản cá nhân" };
 
   return (
     <div className="not-found" style={{ minHeight: "65vh" }}>
@@ -30,12 +30,13 @@ export default function ForbiddenPage() {
       </div>
       <h1 style={{ fontSize: "28px" }}>403 - Quyền truy cập bị từ chối</h1>
       <p style={{ maxWidth: "480px", color: "#6b7280", lineHeight: "1.6" }}>
-        Bạn không có quyền truy cập vào khu vực này. Hệ thống NAOH bảo vệ nghiêm ngặt
-        phân quyền người dùng giữa Khách hàng, Người bán và Quản trị viên.
+        Bạn không có quyền truy cập vào khu vực này. Hệ thống NAOH bảo vệ nghiêm
+        ngặt phân quyền người dùng giữa Khách hàng, Người bán và Quản trị viên.
       </p>
       {user && (
         <small style={{ color: "#9ca3af", marginBottom: "8px" }}>
-          Tài khoản hiện tại: <strong>{user.email}</strong> (Vai trò: {user.roles.join(", ")})
+          Tài khoản hiện tại: <strong>{user.email}</strong> (Vai trò:{" "}
+          {user.roles.join(", ")})
         </small>
       )}
       <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
@@ -57,7 +58,12 @@ export default function ForbiddenPage() {
         <Link
           to="/"
           className="btn btn-white"
-          style={{ border: "1px solid #d1d5db", display: "inline-flex", alignItems: "center", gap: "8px" }}
+          style={{
+            border: "1px solid #d1d5db",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "8px",
+          }}
         >
           <Home size={16} /> Về trang chủ
         </Link>

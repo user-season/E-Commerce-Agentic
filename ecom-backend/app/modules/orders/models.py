@@ -1,13 +1,19 @@
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
-from sqlalchemy import DateTime, ForeignKey, Integer, JSON, Numeric, String, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, JSON, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, IdMixin, TimestampMixin
 
 
 class Order(Base, IdMixin, TimestampMixin):
     __tablename__ = "orders"
+    __table_args__ = (Index("uq_orders_user_checkout_key", "user_id", "idempotency_key", unique=True),)
+    # Nullable for orders created before checkout idempotency was introduced.
+    idempotency_key: Mapped[UUID | None] = mapped_column(nullable=True)
+    checkout_request_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    shipping_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), default=Decimal("0.00"), server_default="0")
+    shipping_policy: Mapped[str] = mapped_column(String(30), default="FREE_SHIPPING", server_default="FREE_SHIPPING")
     order_number: Mapped[str] = mapped_column(String(40), unique=True)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
     status: Mapped[str] = mapped_column(String(30), default="PENDING")

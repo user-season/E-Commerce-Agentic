@@ -9,7 +9,7 @@ from app.core.errors import forbidden
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.modules.access.models import Role, UserRole
-from app.modules.sellers.models import Shop, ShopMember
+from app.modules.sellers.seller_models import Shop, ShopMember
 from app.modules.users.user_models import User
 
 DB = Annotated[Session, Depends(get_db)]

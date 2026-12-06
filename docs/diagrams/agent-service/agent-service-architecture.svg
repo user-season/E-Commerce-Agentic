@@ -1,0 +1,195 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg aria-labelledby="svg-title svg-desc" xmlns="http://www.w3.org/2000/svg" width="1680" height="1240" viewBox="0 0 1680 1240" role="img">
+  <title id="svg-title">Kiến trúc tổng quát hệ thống Agent thương mại điện tử</title>
+  <desc id="svg-desc">Frontend gửi tin nhắn qua backend gateway. ChatService và TurnRunner xây dựng ngữ cảnh, gọi LLM, kiểm tra và thực thi tools theo vòng lặp. Thao tác ghi chỉ chạy qua ActionExecutor sau khi người dùng xác nhận. Hội thoại, trạng thái và telemetry được lưu qua backend trên PostgreSQL.</desc>
+  <rect width="1680" height="1240" fill="#FFFFFF" />
+  <rect stroke-width="1.3" x="330" y="30" width="720" height="700" rx="16" fill="#F0F2F5" stroke="#D4DAE2" />
+  <rect stroke-width="1.3" x="40" y="125" width="240" height="145" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="40" y="315" width="240" height="130" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="355" y="125" width="300" height="135" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="745" y="125" width="280" height="135" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="745" y="345" width="280" height="100" rx="10" fill="#FFF5ED" stroke="#B9602D" />
+  <rect stroke-width="1.3" x="745" y="575" width="280" height="100" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="355" y="575" width="300" height="100" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="1120" y="30" width="520" height="230" rx="16" fill="#F0F2F5" stroke="#D4DAE2" />
+  <rect stroke-width="1.3" x="1145" y="100" width="470" height="135" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="1120" y="295" width="520" height="435" rx="16" fill="#F0F2F5" stroke="#D4DAE2" />
+  <rect stroke-width="1.3" x="1145" y="360" width="470" height="230" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="1145" y="640" width="470" height="70" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="40" y="560" width="240" height="140" rx="10" fill="#FFF5ED" stroke="#B9602D" />
+  <rect stroke-width="1.3" x="330" y="770" width="720" height="220" rx="16" fill="#F0F2F5" stroke="#D4DAE2" />
+  <rect stroke-width="1.3" x="1120" y="770" width="520" height="220" rx="16" fill="#FFF5ED" stroke="#B9602D" />
+  <rect stroke-width="1.3" x="40" y="1040" width="1600" height="150" rx="16" fill="#F0F2F5" stroke="#D4DAE2" />
+  <rect stroke-width="1.3" x="350" y="834" width="212" height="100" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="584" y="834" width="212" height="100" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="818" y="834" width="212" height="100" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="60" y="1099" width="450" height="67" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="530" y="1099" width="580" height="67" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <rect stroke-width="1.3" x="1130" y="1099" width="490" height="67" rx="10" fill="#FFFFFF" stroke="#657181" />
+  <g id="user-api">
+    <polyline points="160,270 160,315" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="160,315 156.0,306.0 164.0,306.0" fill="#253142" />
+  </g>
+  <g id="api-context">
+    <polyline points="280,365 310,365 310,190 355,190" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="355,190 346.0,194.0 346.0,186.0" fill="#253142" />
+  </g>
+  <g id="context-model">
+    <polyline points="655,175 745,175" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="745,175 736.0,179.0 736.0,171.0" fill="#253142" />
+  </g>
+  <g id="model-provider">
+    <polyline points="1025,170 1145,170" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="1145,170 1136.0,174.0 1136.0,166.0" fill="#253142" />
+  </g>
+  <g id="provider-model">
+    <polyline points="1145,215 1025,215" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="1025,215 1034.0,211.0 1034.0,219.0" fill="#253142" />
+  </g>
+  <g id="model-validate">
+    <polyline points="885,260 885,345" fill="none" stroke="#256CC0" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="885,345 881.0,336.0 889.0,336.0" fill="#256CC0" />
+  </g>
+  <g id="validate-run">
+    <polyline points="885,445 885,575" fill="none" stroke="#256CC0" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="885,575 881.0,566.0 889.0,566.0" fill="#256CC0" />
+  </g>
+  <g id="tool-results">
+    <polyline points="745,610 710,610 710,235 745,235" fill="none" stroke="#256CC0" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="745,235 736.0,239.0 736.0,231.0" fill="#256CC0" />
+  </g>
+  <g id="model-final">
+    <polyline points="745,210 680,210 680,535 505,535 505,575" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="505,575 501.0,566.0 509.0,566.0" fill="#253142" />
+  </g>
+  <g id="run-registry">
+    <polyline points="1025,620 1090,620 1090,510 1145,510" fill="none" stroke="#256CC0" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="1145,510 1136.0,514.0 1136.0,506.0" fill="#256CC0" />
+    <polygon points="1025,620 1034.0,616.0 1034.0,624.0" fill="#256CC0" />
+  </g>
+  <g id="registry-backend">
+    <polyline points="1380,590 1380,640" fill="none" stroke="#256CC0" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="1380,640 1376.0,631.0 1384.0,631.0" fill="#256CC0" />
+  </g>
+  <g id="response">
+    <polyline points="355,610 310,610 310,420 280,420" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="280,420 289.0,416.0 289.0,424.0" fill="#253142" />
+  </g>
+  <g id="pending-action">
+    <polyline points="160,445 160,560" fill="none" stroke="#B9602D" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="160,560 156.0,551.0 164.0,551.0" fill="#B9602D" />
+  </g>
+  <g id="confirmation-execute">
+    <polyline points="40,650 10,650 10,425 40,425" fill="none" stroke="#B9602D" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="40,425 31.0,429.0 31.0,421.0" fill="#B9602D" />
+  </g>
+  <g id="execute-backend">
+    <polyline points="1510,770 1510,710" fill="none" stroke="#B9602D" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="1510,710 1514.0,719.0 1506.0,719.0" fill="#B9602D" />
+  </g>
+  <g id="persist">
+    <polyline points="690,990 690,1040" fill="none" stroke="#657181" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="6 5" />
+    <polygon points="690,1040 686.0,1031.0 694.0,1031.0" fill="#657181" />
+    <polygon points="690,990 694.0,999.0 686.0,999.0" fill="#657181" />
+  </g>
+  <g id="gateway-ui-response">
+    <polyline points="40,380 20,380 20,190 40,190" fill="none" stroke="#253142" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="40,190 31.0,194.0 31.0,186.0" fill="#253142" />
+  </g>
+  <g id="gateway-action-executor">
+    <polyline points="240,445 240,520 295,520 295,745 1090,745 1090,855 1120,855" fill="none" stroke="#B9602D" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="1120,855 1111.0,859.0 1111.0,851.0" fill="#B9602D" />
+  </g>
+  <text font-family="Arial, sans-serif" font-size="23" font-weight="700" x="350" y="70" fill="#253142">Bộ điều phối Agent</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="350" y="99" fill="#657181">ChatService + TurnRunner · khóa và xử lý từng hội thoại</text>
+  <text font-family="Arial, sans-serif" font-size="19" font-weight="700" x="58" y="161" fill="#253142">Người dùng / Web UI</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="58" y="192" fill="#657181">message · mode · hội thoại</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="58" y="217" fill="#657181">page_context (nếu có)</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="58" y="352" fill="#253142">Backend Gateway</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="58" y="383" fill="#657181">Kiểm tra JWT và vai trò</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="58" y="406" fill="#657181">Agent REST API :8002</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="58" y="429" fill="#657181">Validate + rate limit</text>
+  <text font-family="Arial, sans-serif" font-size="14" font-weight="400" x="174" y="295" fill="#657181">JSON + JWT</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="375" y="162" fill="#253142">1  Xây dựng ngữ cảnh</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="375" y="195" fill="#657181">Prompt + history + state</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="375" y="218" fill="#657181">Page context + guardrails</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="375" y="240" fill="#657181">Profile: customer / seller / admin</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="765" y="162" fill="#253142">2  Gọi mô hình</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="765" y="195" fill="#657181">LLM chọn tool hoặc trả lời</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="765" y="218" fill="#657181">Function calling</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="765" y="241" fill="#657181">Đầu ra theo JSON Schema</text>
+  <text font-family="Arial, sans-serif" font-size="19" font-weight="700" x="765" y="381" fill="#B9602D">3  Kiểm tra tool call</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="765" y="414" fill="#B9602D">Allowlist theo mode của Agent</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="765" y="437" fill="#B9602D">Parse JSON + kiểm tra schema</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="765" y="612" fill="#253142">4  Thực thi tools</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="765" y="644" fill="#657181">run_tool_batch + ToolRegistry</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="765" y="668" fill="#657181">Song song khi parallel_safe</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="375" y="612" fill="#253142">5  Dựng phản hồi</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="375" y="644" fill="#657181">Parse JSON, xác minh ID qua API</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="375" y="668" fill="#657181">Answer, cards, pending_action</text>
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="700" x="370" y="347" fill="#256CC0">Vòng lặp LLM – tool</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="370" y="381" fill="#657181">Đưa kết quả tool trở lại mô hình</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="370" y="409" fill="#657181">Dừng khi không còn tool call</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="370" y="437" fill="#657181">Giới hạn mặc định: 5 vòng tool</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="370" y="465" fill="#657181">Timeout khối LLM / tool: 90 giây</text>
+  <text font-family="Arial, sans-serif" font-size="23" font-weight="700" x="1140" y="70" fill="#253142">Lớp cung cấp mô hình</text>
+  <text font-family="Arial, sans-serif" font-size="21" font-weight="700" x="1165" y="138" fill="#253142">OpenAIResponsesGateway</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="1165" y="171" fill="#657181">OpenAI Responses API / endpoint tương thích</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="1165" y="196" fill="#657181">Retry + backoff, fallback model nếu cấu hình</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="1165" y="221" fill="#657181">Streaming và input / output / cached tokens</text>
+  <text font-family="Arial, sans-serif" font-size="23" font-weight="700" x="1140" y="335" fill="#253142">Công cụ và truy cập dữ liệu</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="1165" y="396" fill="#253142">ToolRegistry + backend clients</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="1165" y="431" fill="#253142">Customer: catalog, gợi ý, giỏ hàng, đơn hàng</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1165" y="462" fill="#253142">Seller: gian hàng, tồn kho, đơn, đánh giá, hộp thư</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1165" y="494" fill="#253142">Admin: dashboard, health, AI metrics, kiểm duyệt</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="700" x="1165" y="538" fill="#B9602D">propose_*: tạo đề xuất, chưa ghi dữ liệu</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1165" y="571" fill="#657181">CatalogClient gọi API nghiệp vụ bằng HTTP</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="1165" y="671" fill="#253142">Commerce Backend / PostgreSQL</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="1165" y="697" fill="#657181">Kiểm tra JWT, quyền và phạm vi dữ liệu</text>
+  <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="58" y="597" fill="#B9602D">Xác nhận trên UI</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="58" y="631" fill="#B9602D">Hiển thị pending_action</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="58" y="655" fill="#B9602D">Người dùng xác nhận / hủy</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="58" y="679" fill="#B9602D">Áp dụng cho thao tác ghi</text>
+  <text font-family="Arial, sans-serif" font-size="23" font-weight="700" x="350" y="811" fill="#253142">Quản lý ngữ cảnh hội thoại</text>
+  <text font-family="Arial, sans-serif" font-size="23" font-weight="700" x="1140" y="811" fill="#B9602D">Thực thi sau xác nhận</text>
+  <text font-family="Arial, sans-serif" font-size="18" font-weight="400" x="1140" y="847" fill="#B9602D">ActionExecutor + BackendActionsClient</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="1140" y="880" fill="#B9602D">Gọi API nghiệp vụ bằng JWT của người dùng</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="1140" y="914" fill="#B9602D">Backend kiểm tra quyền và điều kiện nghiệp vụ</text>
+  <text font-family="Arial, sans-serif" font-size="21" font-weight="700" x="60" y="1077" fill="#253142">Bộ nhớ và quan sát · BackendConversationStore / PostgreSQL</text>
+  <text font-family="Arial, sans-serif" font-size="15" font-weight="400" x="672" y="161" fill="#657181">input</text>
+  <text font-family="Arial, sans-serif" font-size="14" font-weight="400" x="1046" y="161" fill="#657181">request</text>
+  <text font-family="Arial, sans-serif" font-size="14" font-weight="400" x="1046" y="236" fill="#657181">response</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="899" y="308" fill="#256CC0">function_call</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="900" y="511" fill="#256CC0">hợp lệ</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="510" y="519" fill="#657181">câu trả lời cuối</text>
+  <text font-family="Arial, sans-serif" font-size="13" font-weight="400" x="40" y="294" fill="#657181">SSE / JSON</text>
+  <text font-family="Arial, sans-serif" font-size="12" font-weight="400" x="1045" y="647" fill="#256CC0">gọi / kết quả</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1400" y="618" fill="#256CC0">REST · JWT khi cần</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="355" y="734" fill="#B9602D">POST /chat/actions/execute · sau khi xác nhận</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1325" y="754" fill="#B9602D">API ghi dữ liệu</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="705" y="1021" fill="#657181">đọc / lưu qua backend</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="40" y="1223" fill="#256CC0">Xanh: gọi tool và kết quả</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="410" y="1223" fill="#B9602D">Cam: xác nhận và thao tác ghi</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="845" y="1223" fill="#657181">Nét đứt: đọc / lưu bộ nhớ</text>
+  <text font-family="Arial, sans-serif" font-size="15" font-weight="400" x="1240" y="1222" fill="#657181">Giá trị mặc định; có thể cấu hình.</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="1140" y="956" fill="#B9602D">Yêu cầu riêng, sau khi người dùng bấm Xác nhận</text>
+  <text font-family="Arial, sans-serif" font-size="14" font-weight="400" x="58" y="243" fill="#657181">Khách hàng / Người bán / Admin</text>
+  <text font-family="Arial, sans-serif" font-size="13" font-weight="400" x="48" y="480" fill="#657181">Phản hồi Agent</text>
+  <text font-family="Arial, sans-serif" font-size="14" font-weight="400" x="48" y="526" fill="#B9602D">pending_action</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="700" x="362" y="862" fill="#253142">Giữ tin gần nhất</text>
+  <text font-family="Arial, sans-serif" font-size="15" font-weight="400" x="362" y="893" fill="#657181">HistoryCompactor</text>
+  <text font-family="Arial, sans-serif" font-size="15" font-weight="400" x="362" y="917" fill="#657181">8 tin trước + tin mới</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="700" x="596" y="862" fill="#253142">Tóm tắt phần cũ</text>
+  <text font-family="Arial, sans-serif" font-size="15" font-weight="400" x="596" y="893" fill="#657181">ConversationSummarizer</text>
+  <text font-family="Arial, sans-serif" font-size="15" font-weight="400" x="596" y="917" fill="#657181">Theo lô khi đủ ngưỡng</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="700" x="830" y="862" fill="#253142">Ghi nhớ ngữ cảnh</text>
+  <text font-family="Arial, sans-serif" font-size="15" font-weight="400" x="830" y="893" fill="#657181">running_summary</text>
+  <text font-family="Arial, sans-serif" font-size="15" font-weight="400" x="830" y="917" fill="#657181">pinned_facts + state</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="350" y="968" fill="#657181">Trước lượt: ghép bộ nhớ vào prompt. Sau lượt: cập nhật summary và lưu turn.</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="700" x="75" y="1125" fill="#253142">Lịch sử hội thoại</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="75" y="1153" fill="#657181">assistant_messages</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="700" x="545" y="1125" fill="#253142">Trạng thái và tóm tắt</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="545" y="1153" fill="#657181">assistant_conversations</text>
+  <text font-family="Arial, sans-serif" font-size="17" font-weight="700" x="1145" y="1125" fill="#253142">Số đo từng lượt xử lý</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1145" y="1153" fill="#657181">assistant_turn_metrics</text>
+</svg>

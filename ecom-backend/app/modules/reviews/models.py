@@ -1,5 +1,6 @@
+from datetime import datetime
 from uuid import UUID
-from sqlalchemy import CheckConstraint, ForeignKey, Integer, String, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, IdMixin, TimestampMixin
 
@@ -13,3 +14,8 @@ class ProductReview(Base, IdMixin, TimestampMixin):
     rating: Mapped[int] = mapped_column(Integer)
     comment: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="visible")
+    seller_reply: Mapped[str | None] = mapped_column(Text, nullable=True)
+    seller_replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    seller_replied_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )

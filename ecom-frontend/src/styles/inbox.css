@@ -1,0 +1,137 @@
+/* Master-detail 2-column Inbox layout for Customer & Seller Messages */
+
+.inbox-shell {
+  display: grid;
+  grid-template-columns: minmax(250px, 310px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.inbox-sidebar {
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border-color, #e8e5df);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.inbox-sidebar-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-color, #e8e5df);
+  font-size: 14px;
+}
+
+.inbox-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 540px;
+  overflow-y: auto;
+}
+
+.inbox-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  border-bottom: 1px solid rgba(24, 28, 32, 0.06);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.inbox-item:hover {
+  background: rgba(24, 28, 32, 0.03);
+}
+
+.inbox-item.is-active {
+  background: rgba(217, 98, 66, 0.09);
+  border-left: 3px solid var(--brand, #d96242);
+  padding-left: 11px;
+}
+
+.inbox-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #272e36 0%, #3d4652 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.inbox-item.is-active .inbox-avatar {
+  background: linear-gradient(135deg, #e07254 0%, #c85435 100%);
+}
+
+.inbox-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.inbox-item-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inbox-item-name {
+  font-size: 13.5px;
+  color: var(--ink, #181c20);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-item-time {
+  font-size: 11px;
+  color: var(--ink-muted, #6f6a63);
+  flex: none;
+}
+
+.inbox-item-sub {
+  font-size: 11.5px;
+  color: var(--ink-muted, #6f6a63);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-item-preview {
+  font-size: 12.5px;
+  color: var(--ink-muted, #5c574f);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-detail-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-color, #e8e5df);
+}
+
+.inbox-detail-header h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.inbox-detail-header small {
+  color: var(--ink-muted, #6f6a63);
+}
+
+@media (max-width: 768px) {
+  .inbox-shell {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -19,3 +20,16 @@ class StockRead(BaseModel):
     variant_id: UUID
     quantity_on_hand: int
     quantity_reserved: int
+
+
+class LowStockItemRead(BaseModel):
+    product_id: UUID
+    product_name: str
+    product_status: str
+    variant_id: UUID
+    sku: str
+    attributes: dict[str, str] = Field(default_factory=dict)
+    price: Decimal
+    quantity_on_hand: int
+    quantity_reserved: int
+    available_quantity: int

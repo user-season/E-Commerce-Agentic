@@ -7,7 +7,6 @@ from app.db.base import Base, IdMixin, TimestampMixin
 
 class User(Base, IdMixin, TimestampMixin):
     __tablename__ = "users"
-    id: Mapped[UUID]
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     full_name: Mapped[str] = mapped_column(String(150), nullable=False)

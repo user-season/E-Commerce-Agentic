@@ -23,6 +23,8 @@ export type Product = {
   highlights: string[];
   specifications: { label: string; value: string }[];
   variants: Variant[];
+  /** Product loaded from a listing summary; variants must be fetched on the detail page. */
+  summaryOnly?: boolean;
 };
 export type Category = { id: string; name: string; image: string };
 

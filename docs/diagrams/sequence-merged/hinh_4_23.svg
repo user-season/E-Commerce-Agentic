@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1338" viewBox="0 0 1100 1338">
+<rect width="100%" height="100%" fill="white"/>
+<polyline points="75.0,100 75.0,1266" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="312.5,100 312.5,1266" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="550.0,100 550.0,1266" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="787.5,100 787.5,1266" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polyline points="1025.0,100 1025.0,1266" fill="none" stroke="#AAB8C6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="312.5,213 301.44726807196537,217.6730201077038 301.44726807196537,208.3269798922962" fill="#57738D"/>
+<polyline points="75.0,213 312.5,213" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="550.0,293 538.9472680719654,297.6730201077038 538.9472680719654,288.3269798922962" fill="#57738D"/>
+<polyline points="312.5,293 550.0,293" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="787.5,402 776.4472680719654,406.6730201077038 776.4472680719654,397.3269798922962" fill="#57738D"/>
+<polyline points="550.0,402 787.5,402" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="312.5,482 323.55273192803463,477.3269798922962 323.55273192803463,486.6730201077038" fill="#57738D"/>
+<polyline points="550.0,482 312.5,482" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="312.5,562 301.44726807196537,566.6730201077038 301.44726807196537,557.3269798922962" fill="#57738D"/>
+<polyline points="75.0,562 312.5,562" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="550.0,642 538.9472680719654,646.6730201077038 538.9472680719654,637.3269798922962" fill="#57738D"/>
+<polyline points="312.5,642 550.0,642" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="787.5,751 776.4472680719654,755.6730201077038 776.4472680719654,746.3269798922962" fill="#57738D"/>
+<polyline points="550.0,751 787.5,751" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="312.5,802 323.55273192803463,797.3269798922962 323.55273192803463,806.6730201077038" fill="#57738D"/>
+<polyline points="550.0,802 312.5,802" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="550.0,853 561.0527319280346,848.3269798922962 561.0527319280346,857.6730201077038" fill="#57738D"/>
+<polyline points="1025.0,853 550.0,853" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="787.5,962 776.4472680719654,966.6730201077038 776.4472680719654,957.3269798922962" fill="#57738D"/>
+<polyline points="550.0,962 787.5,962" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="1025.0,1013 1013.9472680719654,1017.6730201077038 1013.9472680719654,1008.3269798922962" fill="#57738D"/>
+<polyline points="550.0,1013 1025.0,1013" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<polygon points="550.0,1064 561.0527319280346,1059.326979892296 561.0527319280346,1068.673020107704" fill="#57738D"/>
+<polyline points="1025.0,1064 550.0,1064" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="787.5,1173 776.4472680719654,1177.673020107704 776.4472680719654,1168.326979892296" fill="#57738D"/>
+<polyline points="550.0,1173 787.5,1173" fill="none" stroke="#57738D" stroke-width="1.5"/>
+<polygon points="1025.0,1224 1013.9472680719654,1228.673020107704 1013.9472680719654,1219.326979892296" fill="#57738D"/>
+<polyline points="550.0,1224 1025.0,1224" fill="none" stroke="#57738D" stroke-width="1.5" stroke-dasharray="6 6"/>
+<rect x="3.0" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="75.0" y="55.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">Khách</text>
+<text x="75.0" y="84.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">hàng</text>
+<rect x="240.5" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="312.5" y="69.5" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">Giao diện</text>
+<rect x="478.0" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="550.0" y="55.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">Nhắn tin</text>
+<text x="550.0" y="84.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">API</text>
+<rect x="715.5" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="787.5" y="69.5" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">PostgreSQL</text>
+<rect x="953.0" y="20" width="144" height="80" rx="4" fill="#EAF2FA" stroke="#57738D" stroke-width="1.5"/>
+<text x="1025.0" y="55.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">Người</text>
+<text x="1025.0" y="84.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#172D43">bán</text>
+<rect x="307.5" y="213" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="193.75" y="169.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">1. Liên hệ một</text>
+<text x="193.75" y="198.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">gian hàng</text>
+<rect x="545.0" y="293" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="431.25" y="249.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">2. Tìm / tạo hội</text>
+<text x="431.25" y="278.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">thoại theo quyền</text>
+<rect x="782.5" y="402" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="668.75" y="329.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">3. Xác minh shop;</text>
+<text x="668.75" y="358.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">duy nhất</text>
+<text x="668.75" y="387.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">khách–shop</text>
+<text x="431.25" y="438.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">4. Mã hội thoại +</text>
+<text x="431.25" y="467.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">lịch sử giới hạn</text>
+<rect x="307.5" y="562" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="193.75" y="518.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">5. Soạn và gửi nội</text>
+<text x="193.75" y="547.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">dung</text>
+<rect x="545.0" y="642" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="431.25" y="598.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">6. Gửi tin vào hội</text>
+<text x="431.25" y="627.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">thoại</text>
+<rect x="782.5" y="751" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="668.75" y="678.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">7. Kiểm tra thành</text>
+<text x="668.75" y="707.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">viên; lưu tin,</text>
+<text x="668.75" y="736.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">commit</text>
+<text x="431.25" y="787.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">8. Tin đã được lưu</text>
+<rect x="545.0" y="853" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="787.5" y="838.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">9. Mở hộp thư shop theo quyền</text>
+<rect x="782.5" y="962" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="668.75" y="889.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">10. Đọc hội thoại,</text>
+<text x="668.75" y="918.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">tin trong phạm vi</text>
+<text x="668.75" y="947.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">quyền</text>
+<text x="787.5" y="998.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">11. Danh sách và lịch sử</text>
+<rect x="545.0" y="1064" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="787.5" y="1049.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">12. Gửi trả lời theo hội thoại</text>
+<rect x="782.5" y="1173" width="10" height="12" rx="0" fill="#FFFFFF" stroke="#57738D" stroke-width="1.5"/>
+<text x="668.75" y="1100.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">13. Kiểm tra</text>
+<text x="668.75" y="1129.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">quyền; lưu tin</text>
+<text x="668.75" y="1158.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">người bán</text>
+<text x="787.5" y="1209.0" text-anchor="middle" font-family="Arial" font-size="24" font-weight="normal" fill="#172D43">14. Kết quả gửi tin</text>
+<text x="550.0" y="1315.0" text-anchor="middle" font-family="Arial" font-size="22" font-weight="normal" fill="#172D43">Đọc / gửi qua HTTP. Hội thoại thương mại và hội thoại Agent sử dụng các bảng riêng.</text>
+</svg>

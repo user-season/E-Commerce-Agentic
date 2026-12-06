@@ -1,0 +1,229 @@
+{
+  "errors": [],
+  "warnings": [
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-5,rel-12",
+      "message": "edges 'rel-5' and 'rel-12' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-6,rel-13",
+      "message": "edges 'rel-6' and 'rel-13' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-6,rel-14",
+      "message": "edges 'rel-6' and 'rel-14' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-7,rel-15",
+      "message": "edges 'rel-7' and 'rel-15' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-7,rel-17",
+      "message": "edges 'rel-7' and 'rel-17' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-8,rel-13",
+      "message": "edges 'rel-8' and 'rel-13' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-9,rel-13",
+      "message": "edges 'rel-9' and 'rel-13' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-10,rel-15",
+      "message": "edges 'rel-10' and 'rel-15' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-13,rel-14",
+      "message": "edges 'rel-13' and 'rel-14' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-13,rel-16",
+      "message": "edges 'rel-13' and 'rel-16' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-13,rel-17",
+      "message": "edges 'rel-13' and 'rel-17' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-14,rel-16",
+      "message": "edges 'rel-14' and 'rel-16' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-14,rel-17",
+      "message": "edges 'rel-14' and 'rel-17' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-17,rel-18",
+      "message": "edges 'rel-17' and 'rel-18' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-1,rel-2",
+      "message": "edges 'rel-1' and 'rel-2' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-3,rel-4",
+      "message": "edges 'rel-3' and 'rel-4' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-2,rel-3",
+      "message": "edges 'rel-2' and 'rel-3' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-0,rel-4",
+      "message": "edges 'rel-0' and 'rel-4' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-2,rel-5",
+      "message": "edges 'rel-2' and 'rel-5' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-2,rel-6",
+      "message": "edges 'rel-2' and 'rel-6' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-5,rel-7",
+      "message": "edges 'rel-5' and 'rel-7' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-6,rel-7",
+      "message": "edges 'rel-6' and 'rel-7' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-0,rel-3",
+      "message": "edges 'rel-0' and 'rel-3' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-0,rel-4",
+      "message": "edges 'rel-0' and 'rel-4' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-1,rel-2",
+      "message": "edges 'rel-1' and 'rel-2' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-5,rel-7",
+      "message": "edges 'rel-5' and 'rel-7' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-0,rel-2",
+      "message": "edges 'rel-0' and 'rel-2' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-4,rel-5",
+      "message": "edges 'rel-4' and 'rel-5' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-1,rel-2",
+      "message": "edges 'rel-1' and 'rel-2' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-2,rel-3",
+      "message": "edges 'rel-2' and 'rel-3' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-0,rel-1",
+      "message": "edges 'rel-0' and 'rel-1' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    },
+    {
+      "code": "W-EDGE-CROSS",
+      "severity": "warning",
+      "subject": "rel-0,rel-1",
+      "message": "edges 'rel-0' and 'rel-1' cross",
+      "fix": "add waypoints to one edge or reroute it so the paths do not cross"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "tables": 45,
+  "columns": 309,
+  "foreign_keys": 57,
+  "logical_relations": 4,
+  "overlaps": 0,
+  "edges_through_tables": 0,
+  "canvas": [
+    3010,
+    2457
+  ],
+  "layout": "Graphviz osage (bundled Viz.js)",
+  "pages": 1,
+  "drawio_errors": 0,
+  "edge_crossing_warnings": 178,
+  "report_checked_pages": [
+    142,
+    143,
+    144,
+    145
+  ],
+  "report_erd_page": 143,
+  "report_numbered_erd_page": 121
+}

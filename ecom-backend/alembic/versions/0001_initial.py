@@ -437,8 +437,12 @@ def downgrade() -> None:
         op.drop_table('orders')
         op.drop_index(op.f('ix_carts_user_id'), table_name='carts')
         op.drop_table('carts')
-        op.drop_index(op.f('ix_auth_accounts_user_id'), table_name='auth_accounts')
-        op.drop_table('auth_accounts')
+        bind = op.get_bind()
+        inspector = sa.inspect(bind)
+        if inspector.has_table('auth_accounts'):
+            if any(idx['name'] == 'ix_auth_accounts_user_id' for idx in inspector.get_indexes('auth_accounts')):
+                op.drop_index(op.f('ix_auth_accounts_user_id'), table_name='auth_accounts')
+            op.drop_table('auth_accounts')
         op.drop_index(op.f('ix_audit_logs_actor_id'), table_name='audit_logs')
         op.drop_table('audit_logs')
         op.drop_index(op.f('ix_users_email'), table_name='users')
