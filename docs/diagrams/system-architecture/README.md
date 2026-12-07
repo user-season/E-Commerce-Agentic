@@ -4,7 +4,7 @@ Các bản xuất SVG, PNG và draw.io dùng cùng bố cục. Sơ đồ không 
 
 Bản logo bổ sung Docker ở nhãn mạng Compose; React cho Frontend; Qwen và OpenAI cho hai nhà cung cấp AI; PostgreSQL cho hai cơ sở dữ liệu; MinIO cho Object Storage; FastAPI cạnh tên framework của Backend, Agent và Recommendation API. Hai khối nhà cung cấp AI chỉ giữ logo và tên, đã bỏ mô tả endpoint cùng biến cấu hình.
 
-Toàn bộ 14 đường nối giữ nguyên so với bản trước. Bản này được xuất riêng, chưa thay ảnh trong báo cáo hoặc slide.
+Toàn bộ 14 đường nối giữ nguyên so với bản trước. Bản có logo được đồng bộ vào Hình 4.1 của `rp/KLTN_Report_chuan_mau.docx` ngày 05/12/2026.
 
 - `naoh-system-architecture.png`: 4200 × 2550 pixel.
 - `naoh-system-architecture-preview.png`: bản xem nhanh 2100 × 1275 pixel.

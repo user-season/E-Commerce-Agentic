@@ -295,7 +295,7 @@
         <mxCell id="seller-tools" value="Seller: gian hàng, tồn kho, đơn, đánh giá, hộp thư" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;overflow=visible;fontFamily=Arial;fontSize=16;fontColor=#253142;fontStyle=0;" vertex="1" parent="registry">
           <mxGeometry as="geometry" x="20" y="87" width="354" height="21" />
         </mxCell>
-        <mxCell id="admin-tools" value="Admin: dashboard, health, AI metrics, kiểm duyệt" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;overflow=visible;fontFamily=Arial;fontSize=16;fontColor=#253142;fontStyle=0;" vertex="1" parent="registry">
+        <mxCell id="admin-tools" value="Admin: 12 công cụ đọc cho vận hành, kiểm duyệt, MLOps" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;overflow=visible;fontFamily=Arial;fontSize=16;fontColor=#253142;fontStyle=0;" vertex="1" parent="registry">
           <mxGeometry as="geometry" x="20" y="119" width="348" height="21" />
         </mxCell>
         <mxCell id="proposal-tools" value="propose_*: tạo đề xuất, chưa ghi dữ liệu" style="text;html=1;convertToSvg=1;align=left;verticalAlign=top;spacing=0;whiteSpace=nowrap;overflow=visible;fontFamily=Arial;fontSize=17;fontColor=#B9602D;fontStyle=1;" vertex="1" parent="registry">

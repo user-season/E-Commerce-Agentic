@@ -141,7 +141,7 @@
   <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="1165" y="396" fill="#253142">ToolRegistry + backend clients</text>
   <text font-family="Arial, sans-serif" font-size="17" font-weight="400" x="1165" y="431" fill="#253142">Customer: catalog, gợi ý, giỏ hàng, đơn hàng</text>
   <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1165" y="462" fill="#253142">Seller: gian hàng, tồn kho, đơn, đánh giá, hộp thư</text>
-  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1165" y="494" fill="#253142">Admin: dashboard, health, AI metrics, kiểm duyệt</text>
+  <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1165" y="494" fill="#253142">Admin: 12 công cụ đọc cho vận hành, kiểm duyệt, MLOps</text>
   <text font-family="Arial, sans-serif" font-size="17" font-weight="700" x="1165" y="538" fill="#B9602D">propose_*: tạo đề xuất, chưa ghi dữ liệu</text>
   <text font-family="Arial, sans-serif" font-size="16" font-weight="400" x="1165" y="571" fill="#657181">CatalogClient gọi API nghiệp vụ bằng HTTP</text>
   <text font-family="Arial, sans-serif" font-size="20" font-weight="700" x="1165" y="671" fill="#253142">Commerce Backend / PostgreSQL</text>

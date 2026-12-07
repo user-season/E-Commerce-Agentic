@@ -1,6 +1,8 @@
 # Báo cáo Đánh giá Hệ thống AI Agent & Hybrid Search (`docs/evaluations`)
 
-Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá cho **NAOH Shop AI Assistant (`ecom-agent`)** và **Hybrid Search (`ecom-backend`)** qua 3 mốc cải tiến liên tiếp.
+> **Báo cáo Hợp nhất Duy nhất đưa vào Khóa luận (k = 3 đồng bộ toàn hệ thống + Cross-Model LLM-as-a-Judge `cx/gpt-6-sol`, đối chứng thuần theo phương pháp):** xem [**`final-comprehensive-evaluation-report.md`**](./final-comprehensive-evaluation-report.md) (4 dịch vụ `674/674`, 83 kịch bản × `k = 3` = `249` lượt thử / `481` lượt hội thoại, IR 3 chế độ `NDCG@5: 0,1958 → 0,8253 → 0,8947`, Cache/Pool HTTP và 4 chiến lược Recommendation).
+
+Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá cho **NAOH Shop AI Assistant (`ecom-agent`)** và **Hybrid Search (`ecom-backend`)** qua các mốc cải tiến liên tiếp.
 
 ## Tổng hợp tiến trình qua 5 mốc đánh giá (62 kịch bản live, `prompt v2.0`, `concurrency=4`)
 
@@ -88,9 +90,12 @@ Thư mục này lưu trữ toàn bộ kết quả thực nghiệm đánh giá ch
 4. **Báo cáo Đánh giá Admin Operations Copilot Thuần Đọc (12 công cụ Read-Only, ẩn PII)**
    - [admin-copilot-readonly-report.md](./admin-copilot-readonly-report.md) — Kiến trúc 12 công cụ read-only (Kiểm duyệt sản phẩm & hồ sơ seller, Shop/Đơn hàng, AI Turns, Audit Logs, Tổng quan MLOps Recommendation), kiểm chứng RBAC & ẩn PII, kết quả **`13/13 (100.0%)` Release Gate `PASS`** và tài liệu tham khảo OWASP LLM02/LLM06, NIST AI RMF 1.0, Least Privilege.
    - [agent-eval-admin.md](./agent-eval-admin.md) — Báo cáo chuẩn hóa sinh bởi `app.eval.runner --suite admin`.
-5. **Dữ liệu đo thô (Raw Benchmark Data)**
+5. **Đợt Đánh giá Hợp nhất Toàn Hệ thống sau Rebuild (`2026-12-06`)**
+   - [unified-full-reeval-2026-12-06.md](./unified-full-reeval-2026-12-06.md) — Chạy đồng bộ trên **cùng một phiên bản mã nguồn & cụm Docker Compose vừa rebuild**: kiểm thử 4 thành phần **`674/674 (100%)`**, bộ nền 62 ca `k = 1` (**`62/62 = 100%` Release Gate `PASS`**, `search_products P50 = 47,0 ms`), `k = 3` (**`186/186` Hard Grounding `100%`**, `pass@3 = 100%`, `pass^3 = 95,2%`, `cache_hit_rate = 79,3%`, `P95 = 25.000 ms`), Admin **`13/13 (100%)`**, Hội thoại dài **`7/8 (87,5%)`**, và benchmark IR **`hybrid NDCG@5 = 0,9027` (`Warm Mean = 41,96 ms`)**.
+6. **Dữ liệu đo thô (Raw Benchmark Data)**
    - [data/hybrid-search-bench-before.json](./data/hybrid-search-bench-before.json) — Kết quả benchmark API trước khi rebuild `ecom-backend`.
    - [data/hybrid-search-bench-after.json](./data/hybrid-search-bench-after.json) — Kết quả benchmark API sau khi rebuild `ecom-backend`.
    - [data/long-memory-state-audit.json](./data/long-memory-state-audit.json) — Dữ liệu hộp trắng `running_summary`, `pinned_facts`, `summarized_messages` và `per_turn_input_tokens` của 8 phiên hội thoại dài.
-   - [data/ir-retrieval-benchmark.json](./data/ir-retrieval-benchmark.json) — Dữ liệu đo thô 20 truy vấn × 3 chế độ (`keyword`, `bm25`, `hybrid`) + 12 phép kiểm tra `sort` cho benchmark IR Hybrid Search v2.
-   - [data/admin-copilot-eval.json](./data/admin-copilot-eval.json) — Dữ liệu đo thô 13 kịch bản live + trace metrics cho Admin Operations Copilot (`--suite admin`).
+   - [data/ir-retrieval-benchmark.json](./data/ir-retrieval-benchmark.json) — Dữ liệu đo thô đợt 05/12 cho benchmark IR Hybrid Search v2.
+   - [data/admin-copilot-eval.json](./data/admin-copilot-eval.json) — Dữ liệu đo thô đợt 05/12 cho Admin Operations Copilot (`--suite admin`).
+   - Dữ liệu đo thô đợt hợp nhất `06/12/2026`: [data/eval-20261206-all-k1.json](./data/eval-20261206-all-k1.json) · [data/eval-20261206-all-k3.json](./data/eval-20261206-all-k3.json) · [data/eval-20261206-admin.json](./data/eval-20261206-admin.json) · [data/eval-20261206-long-memory.json](./data/eval-20261206-long-memory.json) · [data/ir-retrieval-benchmark-20261206.json](./data/ir-retrieval-benchmark-20261206.json).

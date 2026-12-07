@@ -1,6 +1,6 @@
 # Sơ đồ Agent Service
 
-Bản vẽ theo bố cục tham chiếu của người dùng, không có tiêu đề chung và được xuất riêng, chưa chèn vào báo cáo hoặc slide.
+Bản vẽ theo bố cục tham chiếu của người dùng, không có tiêu đề chung. Bản cập nhật ngày 05/12/2026 được dùng tại Hình 4.4 của `rp/KLTN_Report_chuan_mau.docx`; nhãn Admin phản ánh 12 công cụ chỉ đọc.
 
 - `agent-service-architecture.png`: bản 4200 × 3100 pixel, 300 DPI.
 - `agent-service-architecture.svg`: bản vector, nhãn chữ có thể tìm kiếm.
@@ -30,4 +30,4 @@ Phản hồi JSON hoặc luồng SSE đi từ Agent qua Backend Gateway rồi m�
 - `ecom-backend/app/modules/assistant/gateway_router.py`: proxy JSON/SSE hai chiều giữa frontend và Agent.
 - `ecom-frontend/src/lib/api/services/chatService.ts`: gửi yêu cầu tới backend qua `/assistant/chat/*`.
 
-Đối chiếu trực tiếp tại HEAD `ffa82f0`, ngày 03/12/2026. GitNexus `E-Commerce-Agentic-Mlops` chậm 4 commit; truy vấn khái niệm bị lỗi FTS. Đã thử cập nhật index nhưng DB đang bị tiến trình khác giữ; sơ đồ dựa trên các tệp nguồn hiện tại. Chưa xác minh hành vi bằng chạy hệ thống. PNG và SVG xuất từ cùng scene với draw.io; máy không có bộ xuất native draw.io.
+Đối chiếu trực tiếp tại HEAD `db789aa`, ngày 05/12/2026. Luồng, vị trí các khối và đường nối được giữ nguyên; nhãn Admin đồng bộ giữa SVG, PNG và draw.io. Bản draw.io qua kiểm tra cấu trúc không có lỗi/cảnh báo; PNG được render từ SVG vì không có bộ xuất native draw.io. Chưa chạy lại kiểm thử hệ thống cho lần cập nhật hình.

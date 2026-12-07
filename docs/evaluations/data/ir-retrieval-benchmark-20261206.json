@@ -1,0 +1,2713 @@
+{
+  "catalog_size": 1298,
+  "timestamp_utc": "2026-12-06T06:17:02Z",
+  "modes": {
+    "keyword": {
+      "summary": {
+        "mode": "keyword",
+        "query_count": 20,
+        "ndcg@5": 0.1958,
+        "mrr@5": 0.25,
+        "mrr_any@5": 0.25,
+        "precision@5": 0.09,
+        "recall@5": 0.1225,
+        "recall_capped@5": 0.1225,
+        "hit_primary@5": 0.25,
+        "hit_any@5": 0.25,
+        "zero_result_rate": 0.6,
+        "cold_latency_mean_ms": 40.74,
+        "cold_latency_p50_ms": 40.61,
+        "warm_latency_mean_ms": 38.06,
+        "warm_latency_p50_ms": 32.64,
+        "by_group": {
+          "A_head_category": {
+            "count": 4,
+            "ndcg@5": 0.25,
+            "mrr@5": 0.25,
+            "precision@5": 0.25,
+            "recall@5": 0.25,
+            "recall_capped@5": 0.25,
+            "hit_primary@5": 0.25,
+            "zero_result_rate": 0.0
+          },
+          "B_specific_model": {
+            "count": 4,
+            "ndcg@5": 0.7291,
+            "mrr@5": 1.0,
+            "precision@5": 0.2,
+            "recall@5": 0.3625,
+            "recall_capped@5": 0.3625,
+            "hit_primary@5": 1.0,
+            "zero_result_rate": 0.0
+          },
+          "C_unaccented_vn": {
+            "count": 4,
+            "ndcg@5": 0.0,
+            "mrr@5": 0.0,
+            "precision@5": 0.0,
+            "recall@5": 0.0,
+            "recall_capped@5": 0.0,
+            "hit_primary@5": 0.0,
+            "zero_result_rate": 1.0
+          },
+          "D_typo": {
+            "count": 4,
+            "ndcg@5": 0.0,
+            "mrr@5": 0.0,
+            "precision@5": 0.0,
+            "recall@5": 0.0,
+            "recall_capped@5": 0.0,
+            "hit_primary@5": 0.0,
+            "zero_result_rate": 1.0
+          },
+          "E_semantic_intent": {
+            "count": 4,
+            "ndcg@5": 0.0,
+            "mrr@5": 0.0,
+            "precision@5": 0.0,
+            "recall@5": 0.0,
+            "recall_capped@5": 0.0,
+            "hit_primary@5": 0.0,
+            "zero_result_rate": 1.0
+          }
+        }
+      },
+      "queries": [
+        {
+          "qid": "A1",
+          "group": "A_head_category",
+          "query": "laptop",
+          "description": "Short head query: real laptops must outrank balo/túi/đế tản nhiệt/RAM",
+          "total_returned": 107,
+          "cold_ms": 53.1,
+          "warm_ms": 31.56,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 0.0,
+          "total_rel_any": 22,
+          "total_rel_primary": 22,
+          "top5": [
+            {
+              "name": "Sản phẩm Cao Cấp Max Speed Model 0402",
+              "grade": 0,
+              "price": "2460000.00"
+            },
+            {
+              "name": "Sản phẩm Cao Cấp Max Speed Model 0302",
+              "grade": 0,
+              "price": "1110000.00"
+            },
+            {
+              "name": "Sản phẩm Cao Cấp Max Speed Model 0202",
+              "grade": 0,
+              "price": "2910000.00"
+            },
+            {
+              "name": "Sản phẩm Cao Cấp Max Speed Model 0102",
+              "grade": 0,
+              "price": "1560000.00"
+            },
+            {
+              "name": "Sản phẩm Cao Cấp Max Speed Model 0002",
+              "grade": 0,
+              "price": "210000.00"
+            }
+          ]
+        },
+        {
+          "qid": "A2",
+          "group": "A_head_category",
+          "query": "tai nghe",
+          "description": "Short head query: real headphones must outrank bộ vệ sinh/giá treo/hộp đựng",
+          "total_returned": 42,
+          "cold_ms": 42.34,
+          "warm_ms": 28.1,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 0.0,
+          "total_rel_any": 25,
+          "total_rel_primary": 25,
+          "top5": [
+            {
+              "name": "Bộ vệ sinh tai nghe và hộp sạc",
+              "grade": 0,
+              "price": "560000.00"
+            },
+            {
+              "name": "Giá treo tai nghe dưới bàn",
+              "grade": 0,
+              "price": "480000.00"
+            },
+            {
+              "name": "Hộp đựng tai nghe chống sốc",
+              "grade": 0,
+              "price": "400000.00"
+            },
+            {
+              "name": "Đệm tai thay thế cho tai nghe chụp tai",
+              "grade": 0,
+              "price": "320000.00"
+            },
+            {
+              "name": "Bộ chia tai nghe 3.5mm hai người nghe",
+              "grade": 0,
+              "price": "80000.00"
+            }
+          ]
+        },
+        {
+          "qid": "A3",
+          "group": "A_head_category",
+          "query": "điện thoại",
+          "description": "Short head query: real phones must outrank ốp lưng/giá đỡ/đai chạy bộ",
+          "total_returned": 188,
+          "cold_ms": 36.63,
+          "warm_ms": 33.16,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 0.0,
+          "total_rel_any": 32,
+          "total_rel_primary": 32,
+          "top5": [
+            {
+              "name": "Sản phẩm demo NAOH 396",
+              "grade": 0,
+              "price": "1250000.00"
+            },
+            {
+              "name": "Sản phẩm demo NAOH 391",
+              "grade": 0,
+              "price": "1125000.00"
+            },
+            {
+              "name": "Sản phẩm demo NAOH 386",
+              "grade": 0,
+              "price": "1000000.00"
+            },
+            {
+              "name": "Sản phẩm demo NAOH 381",
+              "grade": 0,
+              "price": "875000.00"
+            },
+            {
+              "name": "Sản phẩm demo NAOH 376",
+              "grade": 0,
+              "price": "750000.00"
+            }
+          ]
+        },
+        {
+          "qid": "A4",
+          "group": "A_head_category",
+          "query": "bàn phím Logitech",
+          "description": "Category + brand query: Logitech keyboards",
+          "total_returned": 5,
+          "cold_ms": 59.83,
+          "warm_ms": 53.72,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 5,
+          "top5": [
+            {
+              "name": "Bàn phím gaming Logitech RGB 104 phím",
+              "grade": 2,
+              "price": "660000.00"
+            },
+            {
+              "name": "Bàn phím Logitech văn phòng full-size yên tĩnh",
+              "grade": 2,
+              "price": "540000.00"
+            },
+            {
+              "name": "Bàn phím Logitech không dây đa thiết bị",
+              "grade": 2,
+              "price": "420000.00"
+            },
+            {
+              "name": "Bàn phím cơ Logitech 98 phím hot-swap",
+              "grade": 2,
+              "price": "300000.00"
+            },
+            {
+              "name": "Bàn phím cơ Logitech 87 phím switch linear",
+              "grade": 2,
+              "price": "180000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B1",
+          "group": "B_specific_model",
+          "query": "Laptop ASUS Zenbook 14 OLED",
+          "description": "Exact model lookup: ASUS Zenbook 14 OLED",
+          "total_returned": 1,
+          "cold_ms": 37.79,
+          "warm_ms": 30.17,
+          "ndcg@5": 0.6577,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.2,
+          "recall@5": 0.25,
+          "recall_capped@5": 0.25,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 4,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Laptop ASUS Zenbook 14 OLED 16GB 512GB",
+              "grade": 2,
+              "price": "9300000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B2",
+          "group": "B_specific_model",
+          "query": "Điện thoại Samsung Galaxy A55",
+          "description": "Exact model lookup: Samsung Galaxy A55",
+          "total_returned": 1,
+          "cold_ms": 53.19,
+          "warm_ms": 31.04,
+          "ndcg@5": 0.6062,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.2,
+          "recall@5": 0.2,
+          "recall_capped@5": 0.2,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Điện thoại Samsung Galaxy A55 5G 256GB",
+              "grade": 2,
+              "price": "4500000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B3",
+          "group": "B_specific_model",
+          "query": "Tai nghe Sony WH-CH720N chống ồn",
+          "description": "Exact model lookup: Sony WH-CH720N",
+          "total_returned": 1,
+          "cold_ms": 55.93,
+          "warm_ms": 28.97,
+          "ndcg@5": 0.8262,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.2,
+          "recall@5": 0.5,
+          "recall_capped@5": 0.5,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Tai nghe Sony WH-CH720N chống ồn",
+              "grade": 2,
+              "price": "450000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B4",
+          "group": "B_specific_model",
+          "query": "Nồi chiên không dầu 5 lít",
+          "description": "Exact variant lookup: 5L air fryer",
+          "total_returned": 1,
+          "cold_ms": 37.01,
+          "warm_ms": 29.83,
+          "ndcg@5": 0.8262,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.2,
+          "recall@5": 0.5,
+          "recall_capped@5": 0.5,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Nồi chiên không dầu 5 lít điều khiển cơ",
+              "grade": 2,
+              "price": "850000.00"
+            }
+          ]
+        },
+        {
+          "qid": "C1",
+          "group": "C_unaccented_vn",
+          "query": "dien thoai samsung",
+          "description": "Unaccented Vietnamese including đ -> d",
+          "total_returned": 0,
+          "cold_ms": 25.01,
+          "warm_ms": 36.71,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 32,
+          "total_rel_primary": 5,
+          "top5": []
+        },
+        {
+          "qid": "C2",
+          "group": "C_unaccented_vn",
+          "query": "noi chien khong dau",
+          "description": "Unaccented Vietnamese appliance query",
+          "total_returned": 0,
+          "cold_ms": 48.27,
+          "warm_ms": 55.27,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 2,
+          "top5": []
+        },
+        {
+          "qid": "C3",
+          "group": "C_unaccented_vn",
+          "query": "giay chay bo",
+          "description": "Unaccented Vietnamese footwear query",
+          "total_returned": 0,
+          "cold_ms": 20.49,
+          "warm_ms": 41.1,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 15,
+          "total_rel_primary": 15,
+          "top5": []
+        },
+        {
+          "qid": "C4",
+          "group": "C_unaccented_vn",
+          "query": "kem chong nang da nhay cam",
+          "description": "Unaccented Vietnamese skincare attribute query",
+          "total_returned": 0,
+          "cold_ms": 39.35,
+          "warm_ms": 47.43,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 3,
+          "total_rel_primary": 1,
+          "top5": []
+        },
+        {
+          "qid": "D1",
+          "group": "D_typo",
+          "query": "samsng galaxy",
+          "description": "Missing character typo in brand name (samsng)",
+          "total_returned": 0,
+          "cold_ms": 44.55,
+          "warm_ms": 45.37,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 5,
+          "top5": []
+        },
+        {
+          "qid": "D2",
+          "group": "D_typo",
+          "query": "laptpo asus",
+          "description": "Transposition typo in head noun (laptpo)",
+          "total_returned": 0,
+          "cold_ms": 51.05,
+          "warm_ms": 31.13,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 22,
+          "total_rel_primary": 4,
+          "top5": []
+        },
+        {
+          "qid": "D3",
+          "group": "D_typo",
+          "query": "chuot logitec",
+          "description": "Unaccented + missing trailing char typo (logitec)",
+          "total_returned": 0,
+          "cold_ms": 20.72,
+          "warm_ms": 32.12,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 17,
+          "total_rel_primary": 5,
+          "top5": []
+        },
+        {
+          "qid": "D4",
+          "group": "D_typo",
+          "query": "tai nghe chong on soni",
+          "description": "Unaccented + phonetic brand typo (soni -> Sony)",
+          "total_returned": 0,
+          "cold_ms": 25.41,
+          "warm_ms": 55.43,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 1,
+          "top5": []
+        },
+        {
+          "qid": "E1",
+          "group": "E_semantic_intent",
+          "query": "máy tính xách tay cho sinh viên học tập",
+          "description": "Synonym/intent query: 'máy tính xách tay' -> Laptop học tập/văn phòng",
+          "total_returned": 0,
+          "cold_ms": 61.51,
+          "warm_ms": 27.72,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 22,
+          "total_rel_primary": 17,
+          "top5": []
+        },
+        {
+          "qid": "E2",
+          "group": "E_semantic_intent",
+          "query": "dụng cụ nấu ăn ít dầu tốt cho sức khỏe",
+          "description": "Intent query: healthy low-oil cooking -> Nồi chiên không dầu",
+          "total_returned": 0,
+          "cold_ms": 34.21,
+          "warm_ms": 40.66,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 2,
+          "top5": []
+        },
+        {
+          "qid": "E3",
+          "group": "E_semantic_intent",
+          "query": "thiết bị nghe gọi họp online văn phòng",
+          "description": "Intent query: online meeting headset -> Tai nghe họp trực tuyến / micro",
+          "total_returned": 0,
+          "cold_ms": 41.87,
+          "warm_ms": 53.01,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 25,
+          "total_rel_primary": 3,
+          "top5": []
+        },
+        {
+          "qid": "E4",
+          "group": "E_semantic_intent",
+          "query": "mỹ phẩm bảo vệ da khỏi tia cực tím",
+          "description": "Intent query: UV skin protection cosmetics -> Kem chống nắng",
+          "total_returned": 0,
+          "cold_ms": 26.45,
+          "warm_ms": 28.72,
+          "ndcg@5": 0.0,
+          "mrr@5": 0.0,
+          "mrr_any@5": 0.0,
+          "precision@5": 0.0,
+          "recall@5": 0.0,
+          "recall_capped@5": 0.0,
+          "hit_primary@5": 0.0,
+          "hit_any@5": 0.0,
+          "zero_result": 1.0,
+          "total_rel_any": 6,
+          "total_rel_primary": 3,
+          "top5": []
+        }
+      ]
+    },
+    "bm25": {
+      "summary": {
+        "mode": "bm25",
+        "query_count": 20,
+        "ndcg@5": 0.8253,
+        "mrr@5": 0.8933,
+        "mrr_any@5": 0.8933,
+        "precision@5": 0.65,
+        "recall@5": 0.4748,
+        "recall_capped@5": 0.7625,
+        "hit_primary@5": 1.0,
+        "hit_any@5": 1.0,
+        "zero_result_rate": 0.0,
+        "cold_latency_mean_ms": 25.27,
+        "cold_latency_p50_ms": 23.32,
+        "warm_latency_mean_ms": 30.53,
+        "warm_latency_p50_ms": 28.9,
+        "by_group": {
+          "A_head_category": {
+            "count": 4,
+            "ndcg@5": 1.0,
+            "mrr@5": 1.0,
+            "precision@5": 1.0,
+            "recall@5": 0.3959,
+            "recall_capped@5": 1.0,
+            "hit_primary@5": 1.0,
+            "zero_result_rate": 0.0
+          },
+          "B_specific_model": {
+            "count": 4,
+            "ndcg@5": 0.871,
+            "mrr@5": 1.0,
+            "precision@5": 0.45,
+            "recall@5": 0.6875,
+            "recall_capped@5": 0.6875,
+            "hit_primary@5": 1.0,
+            "zero_result_rate": 0.0
+          },
+          "C_unaccented_vn": {
+            "count": 4,
+            "ndcg@5": 1.0,
+            "mrr@5": 1.0,
+            "precision@5": 0.75,
+            "recall@5": 0.6224,
+            "recall_capped@5": 1.0,
+            "hit_primary@5": 1.0,
+            "zero_result_rate": 0.0
+          },
+          "D_typo": {
+            "count": 4,
+            "ndcg@5": 0.9566,
+            "mrr@5": 1.0,
+            "precision@5": 0.8,
+            "recall@5": 0.5053,
+            "recall_capped@5": 0.875,
+            "hit_primary@5": 1.0,
+            "zero_result_rate": 0.0
+          },
+          "E_semantic_intent": {
+            "count": 4,
+            "ndcg@5": 0.2991,
+            "mrr@5": 0.4667,
+            "precision@5": 0.25,
+            "recall@5": 0.1631,
+            "recall_capped@5": 0.25,
+            "hit_primary@5": 1.0,
+            "zero_result_rate": 0.0
+          }
+        }
+      },
+      "queries": [
+        {
+          "qid": "A1",
+          "group": "A_head_category",
+          "query": "laptop",
+          "description": "Short head query: real laptops must outrank balo/túi/đế tản nhiệt/RAM",
+          "total_returned": 50,
+          "cold_ms": 26.06,
+          "warm_ms": 23.15,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.2273,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 22,
+          "total_rel_primary": 22,
+          "top5": [
+            {
+              "name": "Laptop văn phòng DemoBook 12",
+              "grade": 2,
+              "price": "20000000.00"
+            },
+            {
+              "name": "Laptop văn phòng DemoBook 11",
+              "grade": 2,
+              "price": "19500000.00"
+            },
+            {
+              "name": "Laptop văn phòng DemoBook 10",
+              "grade": 2,
+              "price": "19000000.00"
+            },
+            {
+              "name": "Laptop văn phòng DemoBook 09",
+              "grade": 2,
+              "price": "18500000.00"
+            },
+            {
+              "name": "Laptop văn phòng DemoBook 08",
+              "grade": 2,
+              "price": "18000000.00"
+            }
+          ]
+        },
+        {
+          "qid": "A2",
+          "group": "A_head_category",
+          "query": "tai nghe",
+          "description": "Short head query: real headphones must outrank bộ vệ sinh/giá treo/hộp đựng",
+          "total_returned": 47,
+          "cold_ms": 23.49,
+          "warm_ms": 19.52,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.2,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 25,
+          "total_rel_primary": 25,
+          "top5": [
+            {
+              "name": "Tai nghe không dây DemoSound 13",
+              "grade": 2,
+              "price": "1550000.00"
+            },
+            {
+              "name": "Tai nghe không dây DemoSound 12",
+              "grade": 2,
+              "price": "1500000.00"
+            },
+            {
+              "name": "Tai nghe không dây DemoSound 11",
+              "grade": 2,
+              "price": "1450000.00"
+            },
+            {
+              "name": "Tai nghe không dây DemoSound 10",
+              "grade": 2,
+              "price": "1400000.00"
+            },
+            {
+              "name": "Tai nghe không dây DemoSound 09",
+              "grade": 2,
+              "price": "1350000.00"
+            }
+          ]
+        },
+        {
+          "qid": "A3",
+          "group": "A_head_category",
+          "query": "điện thoại",
+          "description": "Short head query: real phones must outrank ốp lưng/giá đỡ/đai chạy bộ",
+          "total_returned": 50,
+          "cold_ms": 47.03,
+          "warm_ms": 64.77,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.1562,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 32,
+          "total_rel_primary": 32,
+          "top5": [
+            {
+              "name": "Điện thoại iPhone 13 128GB",
+              "grade": 2,
+              "price": "16500000.00"
+            },
+            {
+              "name": "Điện thoại iPhone 14 128GB",
+              "grade": 2,
+              "price": "11500000.00"
+            },
+            {
+              "name": "Điện thoại iPhone 15 128GB",
+              "grade": 2,
+              "price": "9000000.00"
+            },
+            {
+              "name": "Điện thoại Xiaomi 13T 256GB",
+              "grade": 2,
+              "price": "4800000.00"
+            },
+            {
+              "name": "Điện thoại thông minh DemoPhone 12",
+              "grade": 2,
+              "price": "9250000.00"
+            }
+          ]
+        },
+        {
+          "qid": "A4",
+          "group": "A_head_category",
+          "query": "bàn phím Logitech",
+          "description": "Category + brand query: Logitech keyboards",
+          "total_returned": 17,
+          "cold_ms": 17.61,
+          "warm_ms": 16.52,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 5,
+          "top5": [
+            {
+              "name": "Bàn phím Logitech không dây đa thiết bị",
+              "grade": 2,
+              "price": "420000.00"
+            },
+            {
+              "name": "Bàn phím Logitech văn phòng full-size yên tĩnh",
+              "grade": 2,
+              "price": "540000.00"
+            },
+            {
+              "name": "Bàn phím gaming Logitech RGB 104 phím",
+              "grade": 2,
+              "price": "660000.00"
+            },
+            {
+              "name": "Bàn phím cơ Logitech 98 phím hot-swap",
+              "grade": 2,
+              "price": "300000.00"
+            },
+            {
+              "name": "Bàn phím cơ Logitech 87 phím switch linear",
+              "grade": 2,
+              "price": "180000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B1",
+          "group": "B_specific_model",
+          "query": "Laptop ASUS Zenbook 14 OLED",
+          "description": "Exact model lookup: ASUS Zenbook 14 OLED",
+          "total_returned": 1,
+          "cold_ms": 12.22,
+          "warm_ms": 34.91,
+          "ndcg@5": 0.6577,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.2,
+          "recall@5": 0.25,
+          "recall_capped@5": 0.25,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 4,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Laptop ASUS Zenbook 14 OLED 16GB 512GB",
+              "grade": 2,
+              "price": "9300000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B2",
+          "group": "B_specific_model",
+          "query": "Điện thoại Samsung Galaxy A55",
+          "description": "Exact model lookup: Samsung Galaxy A55",
+          "total_returned": 5,
+          "cold_ms": 41.13,
+          "warm_ms": 17.1,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Điện thoại Samsung Galaxy A55 5G 256GB",
+              "grade": 2,
+              "price": "4500000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy Z Flip5 256GB",
+              "grade": 1,
+              "price": "8900000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A25 5G 128GB",
+              "grade": 1,
+              "price": "7800000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy S23 FE 256GB",
+              "grade": 1,
+              "price": "6700000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A35 5G 128GB",
+              "grade": 1,
+              "price": "5600000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B3",
+          "group": "B_specific_model",
+          "query": "Tai nghe Sony WH-CH720N chống ồn",
+          "description": "Exact model lookup: Sony WH-CH720N",
+          "total_returned": 1,
+          "cold_ms": 35.47,
+          "warm_ms": 13.95,
+          "ndcg@5": 0.8262,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.2,
+          "recall@5": 0.5,
+          "recall_capped@5": 0.5,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Tai nghe Sony WH-CH720N chống ồn",
+              "grade": 2,
+              "price": "450000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B4",
+          "group": "B_specific_model",
+          "query": "Nồi chiên không dầu 5 lít",
+          "description": "Exact variant lookup: 5L air fryer",
+          "total_returned": 3,
+          "cold_ms": 20.01,
+          "warm_ms": 34.64,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.4,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Nồi chiên không dầu 5 lít điều khiển cơ",
+              "grade": 2,
+              "price": "850000.00"
+            },
+            {
+              "name": "Nồi chiên không dầu 7 lít hai tầng",
+              "grade": 1,
+              "price": "1100000.00"
+            },
+            {
+              "name": "Nồi áp suất điện 5 lít đa chức năng",
+              "grade": 0,
+              "price": "3850000.00"
+            }
+          ]
+        },
+        {
+          "qid": "C1",
+          "group": "C_unaccented_vn",
+          "query": "dien thoai samsung",
+          "description": "Unaccented Vietnamese including đ -> d",
+          "total_returned": 50,
+          "cold_ms": 23.38,
+          "warm_ms": 35.48,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.1562,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 32,
+          "total_rel_primary": 5,
+          "top5": [
+            {
+              "name": "Điện thoại Samsung Galaxy Z Flip5 256GB",
+              "grade": 2,
+              "price": "8900000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A25 5G 128GB",
+              "grade": 2,
+              "price": "7800000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy S23 FE 256GB",
+              "grade": 2,
+              "price": "6700000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A35 5G 128GB",
+              "grade": 2,
+              "price": "5600000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A55 5G 256GB",
+              "grade": 2,
+              "price": "4500000.00"
+            }
+          ]
+        },
+        {
+          "qid": "C2",
+          "group": "C_unaccented_vn",
+          "query": "noi chien khong dau",
+          "description": "Unaccented Vietnamese appliance query",
+          "total_returned": 7,
+          "cold_ms": 18.35,
+          "warm_ms": 17.49,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.4,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 2,
+          "top5": [
+            {
+              "name": "Nồi chiên không dầu 7 lít hai tầng",
+              "grade": 2,
+              "price": "1100000.00"
+            },
+            {
+              "name": "Nồi chiên không dầu 5 lít điều khiển cơ",
+              "grade": 2,
+              "price": "850000.00"
+            },
+            {
+              "name": "Tinh dầu sả chanh thiên nhiên 10ml",
+              "grade": 0,
+              "price": "1350000.00"
+            },
+            {
+              "name": "Máy khuếch tán tinh dầu gỗ vân đá",
+              "grade": 0,
+              "price": "1130000.00"
+            },
+            {
+              "name": "Đèn ngủ cảm biến ánh sáng đầu giường",
+              "grade": 0,
+              "price": "170000.00"
+            }
+          ]
+        },
+        {
+          "qid": "C3",
+          "group": "C_unaccented_vn",
+          "query": "giay chay bo",
+          "description": "Unaccented Vietnamese footwear query",
+          "total_returned": 45,
+          "cold_ms": 21.16,
+          "warm_ms": 21.99,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.3333,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 15,
+          "total_rel_primary": 15,
+          "top5": [
+            {
+              "name": "Giày chạy bộ nhẹ DemoRun 12",
+              "grade": 2,
+              "price": "2075000.00"
+            },
+            {
+              "name": "Giày chạy bộ nhẹ DemoRun 11",
+              "grade": 2,
+              "price": "2000000.00"
+            },
+            {
+              "name": "Giày chạy bộ nhẹ DemoRun 10",
+              "grade": 2,
+              "price": "1925000.00"
+            },
+            {
+              "name": "Giày chạy bộ nhẹ DemoRun 09",
+              "grade": 2,
+              "price": "1850000.00"
+            },
+            {
+              "name": "Giày chạy bộ nhẹ DemoRun 08",
+              "grade": 2,
+              "price": "1775000.00"
+            }
+          ]
+        },
+        {
+          "qid": "C4",
+          "group": "C_unaccented_vn",
+          "query": "kem chong nang da nhay cam",
+          "description": "Unaccented Vietnamese skincare attribute query",
+          "total_returned": 26,
+          "cold_ms": 30.13,
+          "warm_ms": 19.1,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.6,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 3,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Kem chống nắng vật lý cho da nhạy cảm 50ml",
+              "grade": 2,
+              "price": "245000.00"
+            },
+            {
+              "name": "Kem chống nắng nâng tông SPF50+ 40ml",
+              "grade": 1,
+              "price": "200000.00"
+            },
+            {
+              "name": "Kem chống nắng SPF50+ dạng gel 50ml",
+              "grade": 1,
+              "price": "155000.00"
+            },
+            {
+              "name": "Nước tẩy trang micellar da nhạy cảm 400ml",
+              "grade": 0,
+              "price": "155000.00"
+            },
+            {
+              "name": "Găng tay nam chống nắng cảm ứng",
+              "grade": 0,
+              "price": "840000.00"
+            }
+          ]
+        },
+        {
+          "qid": "D1",
+          "group": "D_typo",
+          "query": "samsng galaxy",
+          "description": "Missing character typo in brand name (samsng)",
+          "total_returned": 5,
+          "cold_ms": 13.82,
+          "warm_ms": 17.68,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 5,
+          "top5": [
+            {
+              "name": "Điện thoại Samsung Galaxy Z Flip5 256GB",
+              "grade": 2,
+              "price": "8900000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A25 5G 128GB",
+              "grade": 2,
+              "price": "7800000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy S23 FE 256GB",
+              "grade": 2,
+              "price": "6700000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A35 5G 128GB",
+              "grade": 2,
+              "price": "5600000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A55 5G 256GB",
+              "grade": 2,
+              "price": "4500000.00"
+            }
+          ]
+        },
+        {
+          "qid": "D2",
+          "group": "D_typo",
+          "query": "laptpo asus",
+          "description": "Transposition typo in head noun (laptpo)",
+          "total_returned": 50,
+          "cold_ms": 34.75,
+          "warm_ms": 22.8,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.2273,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 22,
+          "total_rel_primary": 4,
+          "top5": [
+            {
+              "name": "Laptop ASUS Vivobook Go 15 Ryzen 5",
+              "grade": 2,
+              "price": "12900000.00"
+            },
+            {
+              "name": "Laptop ASUS TUF Gaming A15 RTX 4050",
+              "grade": 2,
+              "price": "11100000.00"
+            },
+            {
+              "name": "Laptop ASUS Zenbook 14 OLED 16GB 512GB",
+              "grade": 2,
+              "price": "9300000.00"
+            },
+            {
+              "name": "Laptop ASUS Vivobook 15 i5 16GB 512GB",
+              "grade": 2,
+              "price": "7500000.00"
+            },
+            {
+              "name": "Laptop văn phòng DemoBook 10",
+              "grade": 1,
+              "price": "19000000.00"
+            }
+          ]
+        },
+        {
+          "qid": "D3",
+          "group": "D_typo",
+          "query": "chuot logitec",
+          "description": "Unaccented + missing trailing char typo (logitec)",
+          "total_returned": 17,
+          "cold_ms": 27.86,
+          "warm_ms": 44.27,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.2941,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 17,
+          "total_rel_primary": 5,
+          "top5": [
+            {
+              "name": "Chuột Logitech du lịch gập gọn Bluetooth",
+              "grade": 2,
+              "price": "1260000.00"
+            },
+            {
+              "name": "Chuột Logitech văn phòng USB có dây",
+              "grade": 2,
+              "price": "1140000.00"
+            },
+            {
+              "name": "Chuột Logitech Bluetooth silent đa thiết bị",
+              "grade": 2,
+              "price": "1020000.00"
+            },
+            {
+              "name": "Chuột Logitech không dây công thái học 2.4GHz",
+              "grade": 2,
+              "price": "780000.00"
+            },
+            {
+              "name": "Chuột gaming Logitech cảm biến 12000 DPI",
+              "grade": 2,
+              "price": "900000.00"
+            }
+          ]
+        },
+        {
+          "qid": "D4",
+          "group": "D_typo",
+          "query": "tai nghe chong on soni",
+          "description": "Unaccented + phonetic brand typo (soni -> Sony)",
+          "total_returned": 50,
+          "cold_ms": 18.92,
+          "warm_ms": 39.78,
+          "ndcg@5": 0.8262,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.2,
+          "recall@5": 0.5,
+          "recall_capped@5": 0.5,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Tai nghe Sony WH-CH720N chống ồn",
+              "grade": 2,
+              "price": "450000.00"
+            },
+            {
+              "name": "Tai nghe không dây DemoSound 12",
+              "grade": 0,
+              "price": "1500000.00"
+            },
+            {
+              "name": "Tai nghe không dây DemoSound 07",
+              "grade": 0,
+              "price": "1250000.00"
+            },
+            {
+              "name": "Tai nghe không dây DemoSound 02",
+              "grade": 0,
+              "price": "1000000.00"
+            },
+            {
+              "name": "Hộp đựng tai nghe chống sốc",
+              "grade": 0,
+              "price": "400000.00"
+            }
+          ]
+        },
+        {
+          "qid": "E1",
+          "group": "E_semantic_intent",
+          "query": "máy tính xách tay cho sinh viên học tập",
+          "description": "Synonym/intent query: 'máy tính xách tay' -> Laptop học tập/văn phòng",
+          "total_returned": 49,
+          "cold_ms": 20.0,
+          "warm_ms": 39.94,
+          "ndcg@5": 0.1696,
+          "mrr@5": 0.3333,
+          "mrr_any@5": 0.3333,
+          "precision@5": 0.2,
+          "recall@5": 0.0455,
+          "recall_capped@5": 0.2,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 22,
+          "total_rel_primary": 17,
+          "top5": [
+            {
+              "name": "Sách kỹ năng sống cho học sinh tiểu học",
+              "grade": 0,
+              "price": "49000.00"
+            },
+            {
+              "name": "Máy xay sinh tố cầm tay 600W",
+              "grade": 0,
+              "price": "1850000.00"
+            },
+            {
+              "name": "Laptop học tập StudyMate 14 Ryzen 5",
+              "grade": 2,
+              "price": "16500000.00"
+            },
+            {
+              "name": "Tiểu thuyết khoa học viễn tưởng quỹ đạo xa",
+              "grade": 0,
+              "price": "97000.00"
+            },
+            {
+              "name": "Bộ thước học sinh 4 món",
+              "grade": 0,
+              "price": "61000.00"
+            }
+          ]
+        },
+        {
+          "qid": "E2",
+          "group": "E_semantic_intent",
+          "query": "dụng cụ nấu ăn ít dầu tốt cho sức khỏe",
+          "description": "Intent query: healthy low-oil cooking -> Nồi chiên không dầu",
+          "total_returned": 50,
+          "cold_ms": 23.27,
+          "warm_ms": 38.31,
+          "ndcg@5": 0.4496,
+          "mrr@5": 0.3333,
+          "mrr_any@5": 0.3333,
+          "precision@5": 0.4,
+          "recall@5": 0.4,
+          "recall_capped@5": 0.4,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 2,
+          "top5": [
+            {
+              "name": "Chì kẻ mày hai đầu màu nâu tự nhiên",
+              "grade": 0,
+              "price": "290000.00"
+            },
+            {
+              "name": "Đèn bắt muỗi lưới điện an toàn",
+              "grade": 0,
+              "price": "2050000.00"
+            },
+            {
+              "name": "Nồi chiên không dầu 7 lít hai tầng",
+              "grade": 2,
+              "price": "1100000.00"
+            },
+            {
+              "name": "Nồi chiên không dầu 5 lít điều khiển cơ",
+              "grade": 2,
+              "price": "850000.00"
+            },
+            {
+              "name": "Dầu tẩy trang thực vật 200ml",
+              "grade": 0,
+              "price": "200000.00"
+            }
+          ]
+        },
+        {
+          "qid": "E3",
+          "group": "E_semantic_intent",
+          "query": "thiết bị nghe gọi họp online văn phòng",
+          "description": "Intent query: online meeting headset -> Tai nghe họp trực tuyến / micro",
+          "total_returned": 50,
+          "cold_ms": 21.63,
+          "warm_ms": 39.07,
+          "ndcg@5": 0.4161,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.2,
+          "recall@5": 0.04,
+          "recall_capped@5": 0.2,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 25,
+          "total_rel_primary": 3,
+          "top5": [
+            {
+              "name": "Tai nghe chụp tai họp trực tuyến USB",
+              "grade": 2,
+              "price": "1250000.00"
+            },
+            {
+              "name": "Tấm tiêu âm phòng thu mini 12 miếng",
+              "grade": 0,
+              "price": "2725000.00"
+            },
+            {
+              "name": "Chuột Logitech văn phòng USB có dây",
+              "grade": 0,
+              "price": "1140000.00"
+            },
+            {
+              "name": "Laptop văn phòng NovaBook 14 i5 16GB",
+              "grade": 0,
+              "price": "14700000.00"
+            },
+            {
+              "name": "Bộ chia tai nghe 3.5mm hai người nghe",
+              "grade": 0,
+              "price": "80000.00"
+            }
+          ]
+        },
+        {
+          "qid": "E4",
+          "group": "E_semantic_intent",
+          "query": "mỹ phẩm bảo vệ da khỏi tia cực tím",
+          "description": "Intent query: UV skin protection cosmetics -> Kem chống nắng",
+          "total_returned": 50,
+          "cold_ms": 29.05,
+          "warm_ms": 50.06,
+          "ndcg@5": 0.161,
+          "mrr@5": 0.2,
+          "mrr_any@5": 0.2,
+          "precision@5": 0.2,
+          "recall@5": 0.1667,
+          "recall_capped@5": 0.2,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 6,
+          "total_rel_primary": 3,
+          "top5": [
+            {
+              "name": "Serum vitamin C 10% sáng da 30ml",
+              "grade": 0,
+              "price": "335000.00"
+            },
+            {
+              "name": "Toner rau má làm dịu da 180ml",
+              "grade": 0,
+              "price": "290000.00"
+            },
+            {
+              "name": "Kem dưỡng ẩm ceramide phục hồi da 50g",
+              "grade": 0,
+              "price": "65000.00"
+            },
+            {
+              "name": "Nước tẩy trang micellar da nhạy cảm 400ml",
+              "grade": 0,
+              "price": "155000.00"
+            },
+            {
+              "name": "Kem chống nắng vật lý cho da nhạy cảm 50ml",
+              "grade": 2,
+              "price": "245000.00"
+            }
+          ]
+        }
+      ]
+    },
+    "hybrid": {
+      "summary": {
+        "mode": "hybrid",
+        "query_count": 20,
+        "ndcg@5": 0.9027,
+        "mrr@5": 0.975,
+        "mrr_any@5": 0.975,
+        "precision@5": 0.74,
+        "recall@5": 0.5618,
+        "recall_capped@5": 0.8833,
+        "hit_primary@5": 1.0,
+        "hit_any@5": 1.0,
+        "zero_result_rate": 0.0,
+        "cold_latency_mean_ms": 1033.78,
+        "cold_latency_p50_ms": 916.0,
+        "warm_latency_mean_ms": 41.96,
+        "warm_latency_p50_ms": 33.77,
+        "by_group": {
+          "A_head_category": {
+            "count": 4,
+            "ndcg@5": 0.9672,
+            "mrr@5": 1.0,
+            "precision@5": 0.95,
+            "recall@5": 0.3859,
+            "recall_capped@5": 0.95,
+            "hit_primary@5": 1.0,
+            "zero_result_rate": 0.0
+          },
+          "B_specific_model": {
+            "count": 4,
+            "ndcg@5": 1.0,
+            "mrr@5": 1.0,
+            "precision@5": 0.65,
+            "recall@5": 1.0,
+            "recall_capped@5": 1.0,
+            "hit_primary@5": 1.0,
+            "zero_result_rate": 0.0
+          },
+          "C_unaccented_vn": {
+            "count": 4,
+            "ndcg@5": 0.8445,
+            "mrr@5": 0.875,
+            "precision@5": 0.65,
+            "recall@5": 0.5224,
+            "recall_capped@5": 0.8667,
+            "hit_primary@5": 1.0,
+            "zero_result_rate": 0.0
+          },
+          "D_typo": {
+            "count": 4,
+            "ndcg@5": 0.991,
+            "mrr@5": 1.0,
+            "precision@5": 0.85,
+            "recall@5": 0.6303,
+            "recall_capped@5": 1.0,
+            "hit_primary@5": 1.0,
+            "zero_result_rate": 0.0
+          },
+          "E_semantic_intent": {
+            "count": 4,
+            "ndcg@5": 0.7111,
+            "mrr@5": 1.0,
+            "precision@5": 0.6,
+            "recall@5": 0.2702,
+            "recall_capped@5": 0.6,
+            "hit_primary@5": 1.0,
+            "zero_result_rate": 0.0
+          }
+        }
+      },
+      "queries": [
+        {
+          "qid": "A1",
+          "group": "A_head_category",
+          "query": "laptop",
+          "description": "Short head query: real laptops must outrank balo/túi/đế tản nhiệt/RAM",
+          "total_returned": 66,
+          "cold_ms": 32.03,
+          "warm_ms": 29.4,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.2273,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 22,
+          "total_rel_primary": 22,
+          "top5": [
+            {
+              "name": "Laptop doanh nhân WorkPro 14 32GB",
+              "grade": 2,
+              "price": "21900000.00"
+            },
+            {
+              "name": "Laptop mỏng nhẹ AirLite 13 16GB",
+              "grade": 2,
+              "price": "18300000.00"
+            },
+            {
+              "name": "Laptop ASUS Vivobook 15 i5 16GB 512GB",
+              "grade": 2,
+              "price": "7500000.00"
+            },
+            {
+              "name": "Laptop gaming Arena 15 RTX 4060",
+              "grade": 2,
+              "price": "23700000.00"
+            },
+            {
+              "name": "Laptop ASUS Zenbook 14 OLED 16GB 512GB",
+              "grade": 2,
+              "price": "9300000.00"
+            }
+          ]
+        },
+        {
+          "qid": "A2",
+          "group": "A_head_category",
+          "query": "tai nghe",
+          "description": "Short head query: real headphones must outrank bộ vệ sinh/giá treo/hộp đựng",
+          "total_returned": 66,
+          "cold_ms": 41.54,
+          "warm_ms": 29.56,
+          "ndcg@5": 0.8688,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.8,
+          "recall@5": 0.16,
+          "recall_capped@5": 0.8,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 25,
+          "total_rel_primary": 25,
+          "top5": [
+            {
+              "name": "Tai nghe chụp tai StudioBeat Pro",
+              "grade": 2,
+              "price": "1250000.00"
+            },
+            {
+              "name": "Tai nghe chụp tai họp trực tuyến USB",
+              "grade": 2,
+              "price": "1250000.00"
+            },
+            {
+              "name": "Tai nghe Bluetooth thể thao FlexFit",
+              "grade": 2,
+              "price": "1650000.00"
+            },
+            {
+              "name": "Tai nghe true wireless PocketBuds 2",
+              "grade": 2,
+              "price": "2450000.00"
+            },
+            {
+              "name": "Hộp đựng tai nghe chống sốc",
+              "grade": 0,
+              "price": "400000.00"
+            }
+          ]
+        },
+        {
+          "qid": "A3",
+          "group": "A_head_category",
+          "query": "điện thoại",
+          "description": "Short head query: real phones must outrank ốp lưng/giá đỡ/đai chạy bộ",
+          "total_returned": 75,
+          "cold_ms": 49.91,
+          "warm_ms": 34.88,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.1562,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 32,
+          "total_rel_primary": 32,
+          "top5": [
+            {
+              "name": "Điện thoại Xiaomi 13T 256GB",
+              "grade": 2,
+              "price": "4800000.00"
+            },
+            {
+              "name": "Điện thoại iPhone 15 128GB",
+              "grade": 2,
+              "price": "9000000.00"
+            },
+            {
+              "name": "Điện thoại iPhone 14 128GB",
+              "grade": 2,
+              "price": "11500000.00"
+            },
+            {
+              "name": "Điện thoại iPhone 13 128GB",
+              "grade": 2,
+              "price": "16500000.00"
+            },
+            {
+              "name": "Điện thoại phổ thông KeyTalk 4G",
+              "grade": 2,
+              "price": "5000000.00"
+            }
+          ]
+        },
+        {
+          "qid": "A4",
+          "group": "A_head_category",
+          "query": "bàn phím Logitech",
+          "description": "Category + brand query: Logitech keyboards",
+          "total_returned": 62,
+          "cold_ms": 1848.17,
+          "warm_ms": 47.94,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 5,
+          "top5": [
+            {
+              "name": "Bàn phím Logitech không dây đa thiết bị",
+              "grade": 2,
+              "price": "420000.00"
+            },
+            {
+              "name": "Bàn phím gaming Logitech RGB 104 phím",
+              "grade": 2,
+              "price": "660000.00"
+            },
+            {
+              "name": "Bàn phím Logitech văn phòng full-size yên tĩnh",
+              "grade": 2,
+              "price": "540000.00"
+            },
+            {
+              "name": "Bàn phím cơ Logitech 87 phím switch linear",
+              "grade": 2,
+              "price": "180000.00"
+            },
+            {
+              "name": "Bàn phím cơ Logitech 98 phím hot-swap",
+              "grade": 2,
+              "price": "300000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B1",
+          "group": "B_specific_model",
+          "query": "Laptop ASUS Zenbook 14 OLED",
+          "description": "Exact model lookup: ASUS Zenbook 14 OLED",
+          "total_returned": 49,
+          "cold_ms": 1326.92,
+          "warm_ms": 26.27,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.8,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 4,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Laptop ASUS Zenbook 14 OLED 16GB 512GB",
+              "grade": 2,
+              "price": "9300000.00"
+            },
+            {
+              "name": "Laptop ASUS Vivobook 15 i5 16GB 512GB",
+              "grade": 1,
+              "price": "7500000.00"
+            },
+            {
+              "name": "Laptop ASUS TUF Gaming A15 RTX 4050",
+              "grade": 1,
+              "price": "11100000.00"
+            },
+            {
+              "name": "Laptop ASUS Vivobook Go 15 Ryzen 5",
+              "grade": 1,
+              "price": "12900000.00"
+            },
+            {
+              "name": "Túi chống sốc laptop 14 inch",
+              "grade": 0,
+              "price": "2000000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B2",
+          "group": "B_specific_model",
+          "query": "Điện thoại Samsung Galaxy A55",
+          "description": "Exact model lookup: Samsung Galaxy A55",
+          "total_returned": 50,
+          "cold_ms": 923.78,
+          "warm_ms": 30.02,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Điện thoại Samsung Galaxy A55 5G 256GB",
+              "grade": 2,
+              "price": "4500000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A35 5G 128GB",
+              "grade": 1,
+              "price": "5600000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A25 5G 128GB",
+              "grade": 1,
+              "price": "7800000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy S23 FE 256GB",
+              "grade": 1,
+              "price": "6700000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy Z Flip5 256GB",
+              "grade": 1,
+              "price": "8900000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B3",
+          "group": "B_specific_model",
+          "query": "Tai nghe Sony WH-CH720N chống ồn",
+          "description": "Exact model lookup: Sony WH-CH720N",
+          "total_returned": 50,
+          "cold_ms": 1505.49,
+          "warm_ms": 27.52,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.4,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Tai nghe Sony WH-CH720N chống ồn",
+              "grade": 2,
+              "price": "450000.00"
+            },
+            {
+              "name": "Tai nghe Sony WF-C700N true wireless",
+              "grade": 1,
+              "price": "850000.00"
+            },
+            {
+              "name": "Tai nghe không dây DemoSound 07",
+              "grade": 0,
+              "price": "1250000.00"
+            },
+            {
+              "name": "Sản phẩm Cao Cấp Ultra Smart Model 0273",
+              "grade": 0,
+              "price": "2955000.00"
+            },
+            {
+              "name": "Sản phẩm Cao Cấp Ultra Smart Model 0073",
+              "grade": 0,
+              "price": "255000.00"
+            }
+          ]
+        },
+        {
+          "qid": "B4",
+          "group": "B_specific_model",
+          "query": "Nồi chiên không dầu 5 lít",
+          "description": "Exact variant lookup: 5L air fryer",
+          "total_returned": 50,
+          "cold_ms": 1031.99,
+          "warm_ms": 29.64,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.4,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Nồi chiên không dầu 5 lít điều khiển cơ",
+              "grade": 2,
+              "price": "850000.00"
+            },
+            {
+              "name": "Nồi chiên không dầu 7 lít hai tầng",
+              "grade": 1,
+              "price": "1100000.00"
+            },
+            {
+              "name": "Nồi áp suất điện 5 lít đa chức năng",
+              "grade": 0,
+              "price": "3850000.00"
+            },
+            {
+              "name": "Máy xay đa năng cối thủy tinh 1.5 lít",
+              "grade": 0,
+              "price": "2100000.00"
+            },
+            {
+              "name": "Nồi cơm điện tử 1.8 lít lòng chống dính",
+              "grade": 0,
+              "price": "350000.00"
+            }
+          ]
+        },
+        {
+          "qid": "C1",
+          "group": "C_unaccented_vn",
+          "query": "dien thoai samsung",
+          "description": "Unaccented Vietnamese including đ -> d",
+          "total_returned": 73,
+          "cold_ms": 1598.73,
+          "warm_ms": 34.21,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.1562,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 32,
+          "total_rel_primary": 5,
+          "top5": [
+            {
+              "name": "Điện thoại Samsung Galaxy A55 5G 256GB",
+              "grade": 2,
+              "price": "4500000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy S23 FE 256GB",
+              "grade": 2,
+              "price": "6700000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A35 5G 128GB",
+              "grade": 2,
+              "price": "5600000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy Z Flip5 256GB",
+              "grade": 2,
+              "price": "8900000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A25 5G 128GB",
+              "grade": 2,
+              "price": "7800000.00"
+            }
+          ]
+        },
+        {
+          "qid": "C2",
+          "group": "C_unaccented_vn",
+          "query": "noi chien khong dau",
+          "description": "Unaccented Vietnamese appliance query",
+          "total_returned": 56,
+          "cold_ms": 1668.06,
+          "warm_ms": 42.34,
+          "ndcg@5": 0.6934,
+          "mrr@5": 0.5,
+          "mrr_any@5": 0.5,
+          "precision@5": 0.4,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 2,
+          "top5": [
+            {
+              "name": "Bút lông màu hai đầu bộ 24 màu",
+              "grade": 0,
+              "price": "49000.00"
+            },
+            {
+              "name": "Nồi chiên không dầu 7 lít hai tầng",
+              "grade": 2,
+              "price": "1100000.00"
+            },
+            {
+              "name": "Nồi chiên không dầu 5 lít điều khiển cơ",
+              "grade": 2,
+              "price": "850000.00"
+            },
+            {
+              "name": "Tinh dầu sả chanh thiên nhiên 10ml",
+              "grade": 0,
+              "price": "1350000.00"
+            },
+            {
+              "name": "Đèn ngủ cảm biến ánh sáng đầu giường",
+              "grade": 0,
+              "price": "170000.00"
+            }
+          ]
+        },
+        {
+          "qid": "C3",
+          "group": "C_unaccented_vn",
+          "query": "giay chay bo",
+          "description": "Unaccented Vietnamese footwear query",
+          "total_returned": 54,
+          "cold_ms": 908.22,
+          "warm_ms": 29.55,
+          "ndcg@5": 0.8539,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.8,
+          "recall@5": 0.2667,
+          "recall_capped@5": 0.8,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 15,
+          "total_rel_primary": 15,
+          "top5": [
+            {
+              "name": "Giày chạy bộ nhẹ DemoRun 01",
+              "grade": 2,
+              "price": "1250000.00"
+            },
+            {
+              "name": "Giày chạy bộ Nike Revolution 7 nam",
+              "grade": 2,
+              "price": "800000.00"
+            },
+            {
+              "name": "Giày chạy bộ nhẹ DemoRun 02",
+              "grade": 2,
+              "price": "1325000.00"
+            },
+            {
+              "name": "Tất và phụ kiện chạy bộ DemoSport 01",
+              "grade": 0,
+              "price": "90000.00"
+            },
+            {
+              "name": "Giày chạy bộ Adidas Duramo SL nữ",
+              "grade": 2,
+              "price": "1200000.00"
+            }
+          ]
+        },
+        {
+          "qid": "C4",
+          "group": "C_unaccented_vn",
+          "query": "kem chong nang da nhay cam",
+          "description": "Unaccented Vietnamese skincare attribute query",
+          "total_returned": 68,
+          "cold_ms": 1244.19,
+          "warm_ms": 30.93,
+          "ndcg@5": 0.8305,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.4,
+          "recall@5": 0.6667,
+          "recall_capped@5": 0.6667,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 3,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Kem chống nắng vật lý cho da nhạy cảm 50ml",
+              "grade": 2,
+              "price": "245000.00"
+            },
+            {
+              "name": "Nước tẩy trang micellar da nhạy cảm 400ml",
+              "grade": 0,
+              "price": "155000.00"
+            },
+            {
+              "name": "Kem dưỡng ẩm ceramide phục hồi da 50g",
+              "grade": 0,
+              "price": "65000.00"
+            },
+            {
+              "name": "Kem chống nắng nâng tông SPF50+ 40ml",
+              "grade": 1,
+              "price": "200000.00"
+            },
+            {
+              "name": "Dây đàn hồi tập thể lực có tay cầm",
+              "grade": 0,
+              "price": "1140000.00"
+            }
+          ]
+        },
+        {
+          "qid": "D1",
+          "group": "D_typo",
+          "query": "samsng galaxy",
+          "description": "Missing character typo in brand name (samsng)",
+          "total_returned": 50,
+          "cold_ms": 507.69,
+          "warm_ms": 35.73,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 5,
+          "top5": [
+            {
+              "name": "Điện thoại Samsung Galaxy A55 5G 256GB",
+              "grade": 2,
+              "price": "4500000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy S23 FE 256GB",
+              "grade": 2,
+              "price": "6700000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A35 5G 128GB",
+              "grade": 2,
+              "price": "5600000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy Z Flip5 256GB",
+              "grade": 2,
+              "price": "8900000.00"
+            },
+            {
+              "name": "Điện thoại Samsung Galaxy A25 5G 128GB",
+              "grade": 2,
+              "price": "7800000.00"
+            }
+          ]
+        },
+        {
+          "qid": "D2",
+          "group": "D_typo",
+          "query": "laptpo asus",
+          "description": "Transposition typo in head noun (laptpo)",
+          "total_returned": 93,
+          "cold_ms": 2851.63,
+          "warm_ms": 37.99,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.2273,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 22,
+          "total_rel_primary": 4,
+          "top5": [
+            {
+              "name": "Laptop ASUS Vivobook 15 i5 16GB 512GB",
+              "grade": 2,
+              "price": "7500000.00"
+            },
+            {
+              "name": "Laptop ASUS Zenbook 14 OLED 16GB 512GB",
+              "grade": 2,
+              "price": "9300000.00"
+            },
+            {
+              "name": "Laptop ASUS TUF Gaming A15 RTX 4050",
+              "grade": 2,
+              "price": "11100000.00"
+            },
+            {
+              "name": "Laptop ASUS Vivobook Go 15 Ryzen 5",
+              "grade": 2,
+              "price": "12900000.00"
+            },
+            {
+              "name": "Laptop văn phòng DemoBook 05",
+              "grade": 1,
+              "price": "16500000.00"
+            }
+          ]
+        },
+        {
+          "qid": "D3",
+          "group": "D_typo",
+          "query": "chuot logitec",
+          "description": "Unaccented + missing trailing char typo (logitec)",
+          "total_returned": 51,
+          "cold_ms": 624.01,
+          "warm_ms": 30.92,
+          "ndcg@5": 1.0,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.2941,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 17,
+          "total_rel_primary": 5,
+          "top5": [
+            {
+              "name": "Chuột Logitech Bluetooth silent đa thiết bị",
+              "grade": 2,
+              "price": "1020000.00"
+            },
+            {
+              "name": "Chuột Logitech văn phòng USB có dây",
+              "grade": 2,
+              "price": "1140000.00"
+            },
+            {
+              "name": "Chuột Logitech du lịch gập gọn Bluetooth",
+              "grade": 2,
+              "price": "1260000.00"
+            },
+            {
+              "name": "Chuột Logitech không dây công thái học 2.4GHz",
+              "grade": 2,
+              "price": "780000.00"
+            },
+            {
+              "name": "Chuột gaming Logitech cảm biến 12000 DPI",
+              "grade": 2,
+              "price": "900000.00"
+            }
+          ]
+        },
+        {
+          "qid": "D4",
+          "group": "D_typo",
+          "query": "tai nghe chong on soni",
+          "description": "Unaccented + phonetic brand typo (soni -> Sony)",
+          "total_returned": 84,
+          "cold_ms": 857.0,
+          "warm_ms": 48.05,
+          "ndcg@5": 0.9639,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.4,
+          "recall@5": 1.0,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 2,
+          "total_rel_primary": 1,
+          "top5": [
+            {
+              "name": "Tai nghe Sony WH-CH720N chống ồn",
+              "grade": 2,
+              "price": "450000.00"
+            },
+            {
+              "name": "Hộp đựng tai nghe chống sốc",
+              "grade": 0,
+              "price": "400000.00"
+            },
+            {
+              "name": "Tai nghe Sony WF-C700N true wireless",
+              "grade": 1,
+              "price": "850000.00"
+            },
+            {
+              "name": "Tai nghe chụp tai StudioBeat Pro",
+              "grade": 0,
+              "price": "1250000.00"
+            },
+            {
+              "name": "Tai nghe chụp tai họp trực tuyến USB",
+              "grade": 0,
+              "price": "1250000.00"
+            }
+          ]
+        },
+        {
+          "qid": "E1",
+          "group": "E_semantic_intent",
+          "query": "máy tính xách tay cho sinh viên học tập",
+          "description": "Synonym/intent query: 'máy tính xách tay' -> Laptop học tập/văn phòng",
+          "total_returned": 71,
+          "cold_ms": 860.3,
+          "warm_ms": 33.34,
+          "ndcg@5": 0.8152,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 1.0,
+          "recall@5": 0.2273,
+          "recall_capped@5": 1.0,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 22,
+          "total_rel_primary": 17,
+          "top5": [
+            {
+              "name": "Laptop học tập StudyMate 14 Ryzen 5",
+              "grade": 2,
+              "price": "16500000.00"
+            },
+            {
+              "name": "Laptop mỏng nhẹ AirLite 13 16GB",
+              "grade": 2,
+              "price": "18300000.00"
+            },
+            {
+              "name": "Laptop ASUS Vivobook 15 i5 16GB 512GB",
+              "grade": 2,
+              "price": "7500000.00"
+            },
+            {
+              "name": "Laptop doanh nhân WorkPro 14 32GB",
+              "grade": 1,
+              "price": "21900000.00"
+            },
+            {
+              "name": "Laptop ASUS Zenbook 14 OLED 16GB 512GB",
+              "grade": 1,
+              "price": "9300000.00"
+            }
+          ]
+        },
+        {
+          "qid": "E2",
+          "group": "E_semantic_intent",
+          "query": "dụng cụ nấu ăn ít dầu tốt cho sức khỏe",
+          "description": "Intent query: healthy low-oil cooking -> Nồi chiên không dầu",
+          "total_returned": 92,
+          "cold_ms": 863.31,
+          "warm_ms": 167.43,
+          "ndcg@5": 0.7878,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.4,
+          "recall@5": 0.4,
+          "recall_capped@5": 0.4,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 5,
+          "total_rel_primary": 2,
+          "top5": [
+            {
+              "name": "Nồi chiên không dầu 5 lít điều khiển cơ",
+              "grade": 2,
+              "price": "850000.00"
+            },
+            {
+              "name": "Nồi chiên không dầu 7 lít hai tầng",
+              "grade": 2,
+              "price": "1100000.00"
+            },
+            {
+              "name": "Đèn bắt muỗi lưới điện an toàn",
+              "grade": 0,
+              "price": "2050000.00"
+            },
+            {
+              "name": "Nồi cơm điện mini 0.8 lít cho một người",
+              "grade": 0,
+              "price": "600000.00"
+            },
+            {
+              "name": "Bộ dụng cụ vệ sinh khe hẹp 5 món",
+              "grade": 0,
+              "price": "2230000.00"
+            }
+          ]
+        },
+        {
+          "qid": "E3",
+          "group": "E_semantic_intent",
+          "query": "thiết bị nghe gọi họp online văn phòng",
+          "description": "Intent query: online meeting headset -> Tai nghe họp trực tuyến / micro",
+          "total_returned": 72,
+          "cold_ms": 1107.91,
+          "warm_ms": 57.72,
+          "ndcg@5": 0.6645,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.6,
+          "recall@5": 0.12,
+          "recall_capped@5": 0.6,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 25,
+          "total_rel_primary": 3,
+          "top5": [
+            {
+              "name": "Tai nghe chụp tai họp trực tuyến USB",
+              "grade": 2,
+              "price": "1250000.00"
+            },
+            {
+              "name": "Tai nghe chụp tai StudioBeat Pro",
+              "grade": 1,
+              "price": "1250000.00"
+            },
+            {
+              "name": "Giá treo tai nghe dưới bàn",
+              "grade": 0,
+              "price": "480000.00"
+            },
+            {
+              "name": "Laptop văn phòng NovaBook 14 i5 16GB",
+              "grade": 0,
+              "price": "14700000.00"
+            },
+            {
+              "name": "Tai nghe USB-C đàm thoại rõ tiếng",
+              "grade": 2,
+              "price": "3650000.00"
+            }
+          ]
+        },
+        {
+          "qid": "E4",
+          "group": "E_semantic_intent",
+          "query": "mỹ phẩm bảo vệ da khỏi tia cực tím",
+          "description": "Intent query: UV skin protection cosmetics -> Kem chống nắng",
+          "total_returned": 67,
+          "cold_ms": 824.8,
+          "warm_ms": 35.79,
+          "ndcg@5": 0.577,
+          "mrr@5": 1.0,
+          "mrr_any@5": 1.0,
+          "precision@5": 0.4,
+          "recall@5": 0.3333,
+          "recall_capped@5": 0.4,
+          "hit_primary@5": 1.0,
+          "hit_any@5": 1.0,
+          "zero_result": 0.0,
+          "total_rel_any": 6,
+          "total_rel_primary": 3,
+          "top5": [
+            {
+              "name": "Kem chống nắng vật lý cho da nhạy cảm 50ml",
+              "grade": 2,
+              "price": "245000.00"
+            },
+            {
+              "name": "Serum vitamin C 10% sáng da 30ml",
+              "grade": 0,
+              "price": "335000.00"
+            },
+            {
+              "name": "Kem dưỡng ẩm ceramide phục hồi da 50g",
+              "grade": 0,
+              "price": "65000.00"
+            },
+            {
+              "name": "Túi đựng mỹ phẩm du lịch nhiều ngăn",
+              "grade": 0,
+              "price": "470000.00"
+            },
+            {
+              "name": "Kem chống nắng nâng tông SPF50+ 40ml",
+              "grade": 2,
+              "price": "200000.00"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "sort_checks": [
+    {
+      "mode": "keyword",
+      "query": "laptop",
+      "sort": "price_asc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 180000.0,
+      "last_price": 350000.0
+    },
+    {
+      "mode": "keyword",
+      "query": "laptop",
+      "sort": "price_desc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 23700000.0,
+      "last_price": 17500000.0
+    },
+    {
+      "mode": "keyword",
+      "query": "điện thoại",
+      "sort": "price_asc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 45000.0,
+      "last_price": 125000.0
+    },
+    {
+      "mode": "keyword",
+      "query": "điện thoại",
+      "sort": "price_desc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 19000000.0,
+      "last_price": 8500000.0
+    },
+    {
+      "mode": "bm25",
+      "query": "laptop",
+      "sort": "price_asc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 180000.0,
+      "last_price": 750000.0
+    },
+    {
+      "mode": "bm25",
+      "query": "laptop",
+      "sort": "price_desc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 23700000.0,
+      "last_price": 17500000.0
+    },
+    {
+      "mode": "bm25",
+      "query": "điện thoại",
+      "sort": "price_asc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 125000.0,
+      "last_price": 270000.0
+    },
+    {
+      "mode": "bm25",
+      "query": "điện thoại",
+      "sort": "price_desc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 19000000.0,
+      "last_price": 8500000.0
+    },
+    {
+      "mode": "hybrid",
+      "query": "laptop",
+      "sort": "price_asc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 180000.0,
+      "last_price": 600000.0
+    },
+    {
+      "mode": "hybrid",
+      "query": "laptop",
+      "sort": "price_desc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 23700000.0,
+      "last_price": 17500000.0
+    },
+    {
+      "mode": "hybrid",
+      "query": "điện thoại",
+      "sort": "price_asc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 45000.0,
+      "last_price": 165000.0
+    },
+    {
+      "mode": "hybrid",
+      "query": "điện thoại",
+      "sort": "price_desc",
+      "count": 10,
+      "monotonic": true,
+      "first_price": 19000000.0,
+      "last_price": 8500000.0
+    }
+  ]
+}
